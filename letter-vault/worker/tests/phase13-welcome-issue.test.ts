@@ -133,20 +133,37 @@ function sentAccessCode(): string {
 }
 
 describe("welcome email template", () => {
-  it("renders html and plain text through the shared branded shell", () => {
+  it("renders the site-matched welcome html and a plain-text copy", () => {
     const content = buildWelcomeAccessEmail({
       accessCode: "LV-example-code",
       vaultEntryUrl: ENTRY_URL,
     });
     expect(content.subject).toBe("Your Letter Vault access");
     expect(content.html).toContain("The Letter Vault");
+    expect(content.html).toContain("Write today. Deliver someday.");
+    expect(content.html).toContain("Your Vault is ready.");
+    expect(content.html).toContain("#faf7f2");
+    expect(content.html).toContain("#b8956a");
+    expect(content.html).toContain("#2a2826");
+    expect(content.html).toContain(`href="${ENTRY_URL}"`);
+    expect(content.html).toContain("ENTER YOUR VAULT →");
     expect(content.html).toContain("LV-example-code");
-    expect(content.html).toContain(ENTRY_URL);
+    expect(content.html).not.toContain("<img");
     expect(content.text).toContain("LV-example-code");
     expect(content.text).toContain(ENTRY_URL);
-    expect(content.text).toContain("The Letter Vault · Becoming366");
+    expect(content.text).toContain("The Letter Vault · Becoming 366");
     expect(content.html.toLowerCase()).not.toContain("letter body");
     expect(content.text.toLowerCase()).not.toContain("letter body");
+  });
+
+  it("keeps the access code as escaped plain text", () => {
+    const content = buildWelcomeAccessEmail({
+      accessCode: "LV-<copy>",
+      vaultEntryUrl: ENTRY_URL,
+    });
+    expect(content.html).toContain("LV-&lt;copy&gt;");
+    expect(content.html).not.toContain("LV-<copy>");
+    expect(content.text).toContain("LV-<copy>");
   });
 
   it("escapes title and body in the shared shell", () => {
