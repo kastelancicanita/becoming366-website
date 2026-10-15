@@ -33,6 +33,20 @@ export function assertDummyOrderRef(ref: string): string | null {
   return null;
 }
 
+/**
+ * Welcome issuance may send only to an isolated Resend sink.
+ * Bare delivered@resend.dev is shared and must not be used.
+ */
+export function assertWelcomeSinkEmail(email: string): string | null {
+  const normalized = email.trim().toLowerCase();
+  const dummyError = assertDummyPurchaserEmail(normalized);
+  if (dummyError) return dummyError;
+  if (!/^delivered\+[a-z0-9][a-z0-9._-]{0,62}@resend\.dev$/.test(normalized)) {
+    return "Welcome issuance accepts only an isolated delivered+label@resend.dev address";
+  }
+  return null;
+}
+
 export function isDummyEmailDomain(email: string): boolean {
   const domain = email.trim().toLowerCase().split("@")[1] ?? "";
   return ALLOWED_DUMMY_DOMAINS.includes(domain);

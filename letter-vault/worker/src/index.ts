@@ -24,6 +24,7 @@ import {
   handleEntitlementStatus,
   handleEntitlementVerify,
 } from "./routes/entitlements";
+import { handleStagingWelcomeIssue } from "./routes/welcome-issue";
 import {
   handlePocRoundtrip,
   handlePocSeal,
@@ -202,6 +203,12 @@ const worker = {
 
     if (pathname === "/v1/staging/entitlements/issue" && request.method === "POST") {
       return handleEntitlementIssue(request, env);
+    }
+    if (
+      pathname === "/v1/staging/entitlements/issue-welcome" &&
+      request.method === "POST"
+    ) {
+      return handleStagingWelcomeIssue(request, env);
     }
     if (pathname === "/v1/staging/entitlements/verify" && request.method === "POST") {
       return handleEntitlementVerify(request, env);

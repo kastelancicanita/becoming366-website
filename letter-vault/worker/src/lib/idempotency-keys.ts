@@ -4,6 +4,26 @@
  */
 
 const FUTURE_LETTER_DELIVERY_PREFIX = "LV-DELIVERY-" as const;
+const WELCOME_PREFIX = "WELCOME-" as const;
+
+/**
+ * One welcome email per staging order.
+ * The entitlement unique index stops a second row; this key stops a second send.
+ */
+export function welcomeEmailIdempotencyKey(
+  source: string,
+  externalOrderRef: string,
+): string {
+  const src = source.trim();
+  const ref = externalOrderRef.trim();
+  if (src !== "manual_staging") {
+    throw new Error("welcome_source_not_supported");
+  }
+  if (!ref) {
+    throw new Error("order_ref_required_for_welcome_idempotency");
+  }
+  return `${WELCOME_PREFIX}${src}-${ref}`;
+}
 
 /** Future-letter body delivery (Resend verified / MailerSend Surprise). */
 export function futureLetterDeliveryIdempotencyKey(letterId: string): string {

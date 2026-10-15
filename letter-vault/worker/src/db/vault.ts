@@ -37,6 +37,43 @@ export interface EntitlementProductRow {
   template_config: Record<string, unknown> | null;
 }
 
+/** Migration 024. Losers of a concurrent insert receive SQLSTATE 23505 on this index. */
+export const ENTITLEMENT_SOURCE_ORDER_REF_INDEX =
+  "letter_vault_entitlements_source_order_ref_idx";
+
+export interface EntitlementOrderRow {
+  id: string;
+  source: string;
+  external_order_ref: string;
+  purchaser_email: string;
+  status: string;
+  letters_allowed: number;
+  letters_used: number;
+  product_type: string;
+  collection_mechanism: string | null;
+  display_title: string | null;
+}
+
+export class EntitlementWriteError extends Error {
+  readonly pgCode: string | null;
+  readonly details: string | null;
+
+  constructor(message: string, pgCode: string | null, details: string | null) {
+    super(message);
+    this.name = "EntitlementWriteError";
+    this.pgCode = pgCode;
+    this.details = details;
+  }
+}
+
+export function isSourceOrderRefConflict(err: unknown): boolean {
+  if (!(err instanceof EntitlementWriteError) || err.pgCode !== "23505") {
+    return false;
+  }
+  const blob = `${err.message}\n${err.details ?? ""}`;
+  return blob.includes(ENTITLEMENT_SOURCE_ORDER_REF_INDEX);
+}
+
 export interface CollectionRow {
   id: string;
   entitlement_id: string;
@@ -428,6 +465,31 @@ export async function insertEntitlementExtended(
     )
     .single();
 
-  if (error) throw new Error(error.message);
+  if (error) {
+    throw new EntitlementWriteError(
+      error.message,
+      error.code ?? null,
+      error.details ?? null,
+    );
+  }
   return data as EntitlementProductRow;
+}
+
+/** Lookup after a unique-index conflict. Does not return the access-code hash. */
+export async function findEntitlementBySourceOrderRef(
+  env: Env,
+  source: string,
+  externalOrderRef: string,
+): Promise<EntitlementOrderRow | null> {
+  const { data, error } = await client(env)
+    .from("letter_vault_entitlements")
+    .select(
+      "id, source, external_order_ref, purchaser_email, status, letters_allowed, letters_used, product_type, collection_mechanism, display_title",
+    )
+    .eq("source", source)
+    .eq("external_order_ref", externalOrderRef)
+    .maybeSingle();
+
+  if (error) throw new Error(error.message);
+  return (data as EntitlementOrderRow | null) ?? null;
 }
