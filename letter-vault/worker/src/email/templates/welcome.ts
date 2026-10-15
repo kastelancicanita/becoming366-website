@@ -14,7 +14,6 @@ const GOLD = "#b8956a";
 const CARD_BORDER = "#e6e4e1";
 const SERIF = "Georgia, 'Times New Roman', serif";
 const SANS = "Arial, Helvetica, sans-serif";
-const SCRIPT = "'Segoe Script', 'Brush Script MT', cursive";
 const MONO = "Consolas, 'Courier New', Courier, monospace";
 
 function escHtml(value: string): string {
@@ -72,7 +71,7 @@ export function buildWelcomeAccessEmail(input: {
           </td>
         </tr>
         <tr>
-          <td align="center" style="padding:0 8px 28px;font-family:${SCRIPT};font-size:26px;line-height:1.2;color:${GOLD};">
+          <td align="center" style="padding:0 8px 28px;font-family:${SERIF};font-size:22px;line-height:1.35;font-style:italic;color:${GOLD};">
             Write today. Deliver someday.
           </td>
         </tr>
