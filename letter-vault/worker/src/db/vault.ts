@@ -43,6 +43,7 @@ export interface CollectionRow {
   display_title: string;
   collection_mechanism: string;
   shared_recipient_context: Record<string, unknown> | null;
+  sender_display_name: string | null;
   base_date: string | null;
   slot_count: number;
   initialized_at: string | null;
@@ -55,6 +56,7 @@ export interface SlotRow {
   slot_index: number;
   moment_label: string | null;
   recipient_context: Record<string, unknown> | null;
+  sender_display_name: string | null;
   delivery_at: string | null;
   delivery_timezone: string;
   slot_status: string;
@@ -148,6 +150,7 @@ export async function insertCollection(
     display_title: string;
     collection_mechanism: string;
     shared_recipient_context?: Record<string, unknown> | null;
+    sender_display_name?: string | null;
     base_date?: string | null;
     slot_count: number;
   },
@@ -202,7 +205,7 @@ export async function fetchSlotsForEntitlement(
   const { data, error } = await client(env)
     .from("letter_vault_letter_slots")
     .select(
-      "id, entitlement_id, collection_id, slot_index, moment_label, recipient_context, delivery_at, delivery_timezone, slot_status, letter_id",
+      "id, entitlement_id, collection_id, slot_index, moment_label, recipient_context, sender_display_name, delivery_at, delivery_timezone, slot_status, letter_id",
     )
     .eq("entitlement_id", entitlementId)
     .order("slot_index", { ascending: true });
@@ -216,13 +219,15 @@ export async function fetchSlotsForEntitlement(
     id: string;
     slot_id: string | null;
     public_letter_id: string;
+    status: string;
     recipient_email: string | null;
     delivery_email_verified_at: string | null;
     delivery_email_mode: string | null;
+    cancelled_at: string | null;
   };
 
   const letterFields =
-    "id, slot_id, public_letter_id, recipient_email, delivery_email_verified_at, delivery_email_mode";
+    "id, slot_id, public_letter_id, status, recipient_email, delivery_email_verified_at, delivery_email_mode, cancelled_at";
 
   const { data: entitlementLetters, error: entitlementLetterErr } = await client(env)
     .from("letter_vault_letters")
@@ -241,23 +246,47 @@ export async function fetchSlotsForEntitlement(
       .map((l) => [l.slot_id, l]),
   );
 
+  const { fetchPendingDeliveryEmailChangesByLetterIds } = await import(
+    "./management"
+  );
+  const { letterDeliveryEmailPublicFields } = await import(
+    "../lib/letter-delivery-display"
+  );
+  const pendingByLetterId = await fetchPendingDeliveryEmailChangesByLetterIds(
+    env,
+    letters.map((l) => l.id),
+  );
+
   return slots.map((s) => {
     const letter =
       (s.letter_id ? letterById.get(s.letter_id) : null) ??
       letterBySlotId.get(s.id) ??
       null;
+    const pendingNewEmail = letter
+      ? pendingByLetterId.get(letter.id)
+      : undefined;
+    const deliveryFields = letter
+      ? letterDeliveryEmailPublicFields(
+          {
+            recipient_email: letter.recipient_email,
+            delivery_email_verified_at: letter.delivery_email_verified_at,
+            delivery_email_mode: letter.delivery_email_mode,
+          },
+          pendingNewEmail,
+        )
+      : {
+          has_delivery_email: false,
+          delivery_email_masked: null,
+          pending_delivery_email_masked: null,
+          delivery_email_pending_verification: false,
+          delivery_email_mode: null,
+        };
     return {
       ...s,
       public_letter_id: s.letter_id ? letter?.public_letter_id ?? null : null,
-      delivery_email_masked: letter?.recipient_email
-        ? maskEmail(letter.recipient_email)
-        : null,
-      has_delivery_email: Boolean(letter?.recipient_email),
-      delivery_email_mode: letter?.delivery_email_mode ?? null,
-      delivery_email_pending_verification:
-        Boolean(letter?.recipient_email) &&
-        letter?.delivery_email_mode === "verified" &&
-        !letter?.delivery_email_verified_at,
+      letter_status: letter?.status ?? null,
+      letter_cancelled_at: letter?.cancelled_at ?? null,
+      ...deliveryFields,
     };
   });
 }
@@ -285,6 +314,7 @@ export async function updateSlotDraftMetadata(
     moment_label?: string;
     delivery_at?: string;
     recipient_context?: Record<string, unknown>;
+    sender_display_name?: string;
   },
 ): Promise<void> {
   const { error } = await client(env)
@@ -316,6 +346,7 @@ export async function sealSlotAtomic(
       content_hash: string;
     };
     recipient_email?: string | null;
+    sender_display_name?: string | null;
   },
 ): Promise<{
   letter_id: string;
@@ -339,6 +370,7 @@ export async function sealSlotAtomic(
     p_master_key_version: params.envelope.master_key_version,
     p_content_hash: params.envelope.content_hash,
     p_recipient_email: params.recipient_email ?? null,
+    p_sender_display_name: params.sender_display_name ?? null,
   });
 
   if (error) throw new Error(error.message);

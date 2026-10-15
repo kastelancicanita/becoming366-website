@@ -48,6 +48,16 @@ function letterRow(): LetterRow {
   };
 }
 
+vi.mock("../src/lib/surprise-schema", () => ({
+  checkSurpriseDeliverySchema: vi.fn(async () => ({
+    ready: true,
+    delivery_email_mode_column: true,
+    surprise_declarations_table: true,
+    schema_version: "phase8b_s3",
+    migration_hint: null,
+  })),
+}));
+
 vi.mock("../src/db/management", () => ({
   activateSurpriseDeliveryEmail: vi.fn(async () => undefined),
   auditDeliveryEmail: vi.fn(async () => undefined),

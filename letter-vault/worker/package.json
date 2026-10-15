@@ -8,7 +8,8 @@
     "deploy:staging": "wrangler deploy --env staging",
     "deploy:dev": "wrangler deploy --env development",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "deploy:preview": "node ../scripts/deploy-preview.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1"

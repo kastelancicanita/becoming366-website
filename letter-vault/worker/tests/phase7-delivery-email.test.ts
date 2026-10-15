@@ -58,11 +58,23 @@ describe("recurring initialization", () => {
     ).toThrow("base_date_required");
   });
 
-  it("preview recurring dates from customer-provided base date", () => {
+  it("anniversary recurring requires customer-selected numbers at init", () => {
+    expect(() =>
+      generateCollectionSlots(
+        "RECURRING",
+        5,
+        "2007-03-15",
+        undefined,
+        { recurring_type: "anniversary" },
+      ),
+    ).toThrow("selected_anniversary_numbers_required");
+  });
+
+  it("preview recurring dates from customer-provided base date for birthday type", () => {
     const previews = previewRecurringSlots(
       "2015-03-20",
       5,
-      { recurring_type: "anniversary" },
+      { recurring_type: "birthday" },
       now,
     );
     expect(previews).toHaveLength(5);
@@ -113,15 +125,14 @@ describe("fixed milestones preserved", () => {
     ).toThrow("selected_milestone_ages_required");
   });
 
-  it("rejects unsupported milestone ages not in template", () => {
+  it("accepts customer-chosen ages outside legacy template list", () => {
     const validation = validateMilestoneSelection(
-      "2010-06-15",
-      [18, 21, 25, 30, 55],
+      "1970-06-15",
+      [57, 63, 70, 80, 100],
       5,
       { milestones: [16, 18, 21, 25, 30, 40, 50] },
       now,
     );
-    expect(validation.ok).toBe(false);
-    expect(validation.code).toBe("unsupported_milestone");
+    expect(validation.ok).toBe(true);
   });
 });

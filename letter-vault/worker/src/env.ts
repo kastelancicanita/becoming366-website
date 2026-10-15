@@ -33,6 +33,16 @@ export interface Env {
   SURPRISE_DELIVERY_ENABLED?: string;
   /** Staging preview UI base for management magic-link redirects (no trailing slash). */
   LETTER_VAULT_UI_BASE_URL?: string;
+  /**
+   * Retention cleanup job. Must be exactly "true" to run daily purge sweeps.
+   * Default OFF — enable only after staging verification.
+   */
+  RETENTION_CLEANUP_ENABLED?: string;
+  /**
+   * Ops alert emails to hello@becoming366.com. Default ON in staging/production.
+   * Set "false" to disable automated operational alerts.
+   */
+  OPS_ALERTS_ENABLED?: string;
 }
 
 export type VaultEnvironment = "development" | "staging" | "production";

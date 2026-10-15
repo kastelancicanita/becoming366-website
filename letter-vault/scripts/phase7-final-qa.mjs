@@ -167,15 +167,18 @@ const options = await api("/v1/vault/collection/milestone-options", {
   headers: hdr,
   body: JSON.stringify({ base_date: "2010-06-15" }),
 });
-if (options.status === 200 && options.json.future_valid_options?.length >= 5) {
+if (options.status === 200 && options.json.customer_defined_ages) {
   pass("milestone_options");
-  const ages = options.json.future_valid_options.slice(0, 5).map((o) => o.age);
+  const ages = [57, 63, 70, 80, 100];
   const init = await api("/v1/vault/collection/init", {
     method: "POST",
     headers: hdr,
     body: JSON.stringify({
-      base_date: "2010-06-15",
-      shared_recipient_context: { relationship: "My daughter" },
+      base_date: "1970-06-15",
+      shared_recipient_context: {
+        relationship: "My daughter",
+        recipient_name: "Emma",
+      },
       selected_milestone_ages: ages,
     }),
   });
@@ -193,8 +196,12 @@ const recInit = await api("/v1/vault/collection/init", {
   method: "POST",
   headers: hdr,
   body: JSON.stringify({
-    base_date: "2015-03-20",
-    shared_recipient_context: { relationship: "My partner" },
+    base_date: "2007-03-15",
+    shared_recipient_context: {
+      relationship: "My partner",
+      recipient_name: "Alex",
+    },
+    selected_anniversary_numbers: [20, 21, 25, 30, 40],
   }),
 });
 if (recInit.status === 200 && recInit.json.slots?.length === 5) pass("recurring_init_5_slots");

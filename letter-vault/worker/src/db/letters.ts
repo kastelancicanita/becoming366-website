@@ -4,6 +4,15 @@ import {
   PROCESSING_LEASE_SECONDS,
   type LetterStatus,
 } from "../delivery/status";
+import {
+  CANCELLABLE_LETTER_STATUSES,
+  describeCancellationFailure,
+} from "../lib/letter-cancellation";
+import {
+  retentionAnchorPatchForStatus,
+  type RetentionAnchorPatch,
+} from "../lib/retention-anchors";
+import { notifyIfTerminalDeliveryStatus } from "../lib/ops-alert-delivery-hooks";
 import type { Env } from "../env";
 
 export interface LetterRow {
@@ -16,20 +25,28 @@ export interface LetterRow {
   status: LetterStatus;
   delivery_email_verified_at: string | null;
   delivery_email_mode?: string | null;
-  ciphertext_b64: string;
-  ciphertext_nonce_b64: string;
-  wrapped_dek_b64: string;
-  wrap_nonce_b64: string;
+  ciphertext_b64: string | null;
+  ciphertext_nonce_b64: string | null;
+  wrapped_dek_b64: string | null;
+  wrap_nonce_b64: string | null;
   master_key_version: string;
-  content_hash: string;
+  content_hash: string | null;
+  delivered_at?: string | null;
+  undeliverable_closed_at?: string | null;
+  content_purge_due_at?: string | null;
+  content_purged_at?: string | null;
   processing_lease_until: string | null;
   processing_claimed_by: string | null;
   attempt_count: number;
   max_attempts: number;
   entitlement_ref: string | null;
+  public_letter_id?: string | null;
   last_error_category: string | null;
   provider_message_id: string | null;
   sent_at: string | null;
+  cancelled_at: string | null;
+  recipient_context?: Record<string, unknown> | null;
+  sender_display_name?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -144,6 +161,20 @@ export async function fetchLetterById(
   return (data as LetterRow | null) ?? null;
 }
 
+export async function fetchLetterByPublicId(
+  env: Env,
+  publicLetterId: string,
+): Promise<(LetterRow & { public_letter_id?: string; slot_id?: string | null }) | null> {
+  const { data, error } = await client(env)
+    .from("letter_vault_letters")
+    .select("*")
+    .eq("public_letter_id", publicLetterId.toUpperCase())
+    .maybeSingle();
+
+  if (error) throw new Error(error.message);
+  return (data as (LetterRow & { public_letter_id?: string; slot_id?: string | null }) | null) ?? null;
+}
+
 export async function fetchLetterByPublicIdForEntitlement(
   env: Env,
   publicLetterId: string,
@@ -159,6 +190,164 @@ export async function fetchLetterByPublicIdForEntitlement(
 
   if (error) throw new Error(error.message);
   return (data as LetterRow | null) ?? null;
+}
+
+export async function fetchEntitlementLetterByPublicId(
+  env: Env,
+  publicLetterId: string,
+  entitlementId: string,
+): Promise<LetterRow | null> {
+  const { data, error } = await client(env)
+    .from("letter_vault_letters")
+    .select("*")
+    .eq("public_letter_id", publicLetterId.toUpperCase())
+    .eq("entitlement_ref", entitlementId)
+    .maybeSingle();
+
+  if (error) throw new Error(error.message);
+  return (data as LetterRow | null) ?? null;
+}
+
+export interface CancelLetterResult {
+  ok: boolean;
+  letter: LetterRow | null;
+  already_cancelled?: boolean;
+  code?: string;
+  message?: string;
+}
+
+function applyRetentionAnchorsToPatch(
+  patch: Record<string, unknown>,
+  anchorPatch: RetentionAnchorPatch | null,
+): void {
+  if (!anchorPatch) return;
+  if (anchorPatch.delivered_at !== undefined) {
+    patch.delivered_at = anchorPatch.delivered_at;
+  }
+  if (anchorPatch.undeliverable_closed_at !== undefined) {
+    patch.undeliverable_closed_at = anchorPatch.undeliverable_closed_at;
+  }
+  if (anchorPatch.content_purge_due_at !== undefined) {
+    patch.content_purge_due_at = anchorPatch.content_purge_due_at;
+  }
+}
+
+export async function atomicCancelLetter(
+  env: Env,
+  letterId: string,
+  nowIso = new Date().toISOString(),
+): Promise<CancelLetterResult> {
+  const cancelPatch: Record<string, unknown> = {
+    status: "CANCELLED",
+    cancelled_at: nowIso,
+    processing_lease_until: null,
+    processing_claimed_by: null,
+    updated_at: nowIso,
+  };
+  applyRetentionAnchorsToPatch(
+    cancelPatch,
+    retentionAnchorPatchForStatus("CANCELLED", {
+      nowIso,
+      cancelled_at: nowIso,
+    }),
+  );
+
+  const { data, error } = await client(env)
+    .from("letter_vault_letters")
+    .update(cancelPatch)
+    .eq("id", letterId)
+    .in("status", [...CANCELLABLE_LETTER_STATUSES])
+    .select("*")
+    .maybeSingle();
+
+  if (error) throw new Error(error.message);
+  if (data) {
+    return { ok: true, letter: data as LetterRow };
+  }
+
+  const existing = await fetchLetterById(env, letterId);
+  if (!existing) {
+    return {
+      ok: false,
+      letter: null,
+      code: "letter_not_found",
+      message: "Letter not found.",
+    };
+  }
+  if (existing.status === "CANCELLED") {
+    return {
+      ok: true,
+      letter: existing,
+      already_cancelled: true,
+    };
+  }
+
+  const failure = describeCancellationFailure(existing.status);
+  return {
+    ok: false,
+    letter: existing,
+    code: failure.code,
+    message: failure.message,
+  };
+}
+
+export async function atomicCancelEligibleLettersForEntitlement(
+  env: Env,
+  entitlementId: string,
+  nowIso = new Date().toISOString(),
+): Promise<{
+  cancelled: LetterRow[];
+  untouched_sent_or_delivered: number;
+  not_cancelled_in_progress: number;
+}> {
+  const bulkCancelPatch: Record<string, unknown> = {
+    status: "CANCELLED",
+    cancelled_at: nowIso,
+    processing_lease_until: null,
+    processing_claimed_by: null,
+    updated_at: nowIso,
+  };
+  applyRetentionAnchorsToPatch(
+    bulkCancelPatch,
+    retentionAnchorPatchForStatus("CANCELLED", {
+      nowIso,
+      cancelled_at: nowIso,
+    }),
+  );
+
+  const { data: cancelled, error: cancelErr } = await client(env)
+    .from("letter_vault_letters")
+    .update(bulkCancelPatch)
+    .eq("entitlement_ref", entitlementId)
+    .in("status", [...CANCELLABLE_LETTER_STATUSES])
+    .select("*");
+
+  if (cancelErr) throw new Error(cancelErr.message);
+
+  const { data: remaining, error: remainErr } = await client(env)
+    .from("letter_vault_letters")
+    .select("id, status")
+    .eq("entitlement_ref", entitlementId)
+    .not("status", "eq", "CANCELLED");
+
+  if (remainErr) throw new Error(remainErr.message);
+
+  let untouched_sent_or_delivered = 0;
+  let not_cancelled_in_progress = 0;
+  for (const row of remaining ?? []) {
+    const status = row.status as LetterStatus;
+    if (status === "SENT" || status === "DELIVERED") {
+      untouched_sent_or_delivered++;
+    } else if (status === "PROCESSING") {
+      not_cancelled_in_progress++;
+    }
+  }
+
+  return {
+    cancelled: (cancelled as LetterRow[]) ?? [],
+    untouched_sent_or_delivered,
+    not_cancelled_in_progress,
+  };
 }
 
 export async function fetchLetterSummary(
@@ -185,6 +374,7 @@ export async function countDueLetters(
     .from("letter_vault_letters")
     .select("id", { count: "exact", head: true })
     .in("status", ["SEALED", "RETRY_REQUIRED"])
+    .is("content_purged_at", null)
     .lte("delivery_at", nowIso);
 
   if (error) throw new Error(error.message);
@@ -200,6 +390,7 @@ export async function fetchDueLetterCandidates(
     .from("letter_vault_letters")
     .select("*")
     .in("status", ["SEALED", "RETRY_REQUIRED"])
+    .is("content_purged_at", null)
     .lte("delivery_at", nowIso)
     .order("delivery_at", { ascending: true })
     .limit(limit);
@@ -313,10 +504,11 @@ export async function updateLetterAfterDelivery(
     clear_lease?: boolean;
   },
 ): Promise<void> {
+  const nowIso = new Date().toISOString();
   const patch: Record<string, unknown> = {
     status: update.status,
     attempt_count: update.attempt_count,
-    updated_at: new Date().toISOString(),
+    updated_at: nowIso,
   };
   if (update.provider_message_id !== undefined) {
     patch.provider_message_id = update.provider_message_id;
@@ -330,12 +522,41 @@ export async function updateLetterAfterDelivery(
     patch.processing_claimed_by = null;
   }
 
+  const existing = await fetchLetterById(env, letterId);
+  const anchorCtx = {
+    nowIso,
+    sent_at: update.sent_at ?? existing?.sent_at ?? null,
+    cancelled_at: existing?.cancelled_at ?? null,
+    delivered_at: existing?.delivered_at ?? null,
+    undeliverable_closed_at: existing?.undeliverable_closed_at ?? null,
+  };
+
+  let anchorPatch = retentionAnchorPatchForStatus(update.status, anchorCtx);
+
+  if (
+    update.status === "SENT" &&
+    (anchorCtx.delivered_at || anchorCtx.undeliverable_closed_at)
+  ) {
+    anchorPatch = null;
+  }
+
+  applyRetentionAnchorsToPatch(patch, anchorPatch);
+
   const { error } = await client(env)
     .from("letter_vault_letters")
     .update(patch)
     .eq("id", letterId);
 
   if (error) throw new Error(error.message);
+
+  if (update.status === "FAILED") {
+    void notifyIfTerminalDeliveryStatus(
+      env,
+      letterId,
+      "FAILED",
+      update.last_error_category ?? null,
+    );
+  }
 }
 
 export async function startSchedulerRun(
@@ -416,12 +637,22 @@ export async function simulateStaleLease(
 }
 
 export function letterToEnvelope(letter: LetterRow): EncryptedEnvelope {
+  if (letter.content_purged_at || !letter.ciphertext_b64) {
+    throw new Error("letter_content_purged");
+  }
   return {
     ciphertext_b64: letter.ciphertext_b64,
-    ciphertext_nonce_b64: letter.ciphertext_nonce_b64,
-    wrapped_dek_b64: letter.wrapped_dek_b64,
-    wrap_nonce_b64: letter.wrap_nonce_b64,
+    ciphertext_nonce_b64: letter.ciphertext_nonce_b64!,
+    wrapped_dek_b64: letter.wrapped_dek_b64!,
+    wrap_nonce_b64: letter.wrap_nonce_b64!,
     master_key_version: letter.master_key_version,
-    content_hash: letter.content_hash,
+    content_hash: letter.content_hash!,
   };
+}
+
+export function isLetterContentPurged(letter: {
+  content_purged_at?: string | null;
+  ciphertext_b64?: string | null;
+}): boolean {
+  return Boolean(letter.content_purged_at) || !letter.ciphertext_b64;
 }

@@ -8,6 +8,8 @@ export type SurpriseSchemaStatus = {
   surprise_declarations_table: boolean;
   schema_version: string | null;
   migration_hint: string | null;
+  mode_probe_error?: string | null;
+  declaration_probe_error?: string | null;
 };
 
 function client(env: Env) {
@@ -54,9 +56,11 @@ export async function checkSurpriseDeliverySchema(
     delivery_email_mode_column: deliveryEmailModeColumn,
     surprise_declarations_table: surpriseDeclarationsTable,
     schema_version: schemaVersion,
+    mode_probe_error: modeProbeError?.message ?? null,
+    declaration_probe_error: declarationProbeError?.message ?? null,
     migration_hint: ready
       ? null
-      : "Run letter-vault/migrations/009_phase7_delivery_email_mode.sql and 010_phase8b_surprise_declaration.sql in Supabase SQL Editor.",
+      : "Run letter-vault/migrations/009_phase7_delivery_email_mode.sql and 010_phase8b_surprise_declaration.sql in Supabase SQL Editor, then NOTIFY pgrst, 'reload schema';",
   };
 }
 

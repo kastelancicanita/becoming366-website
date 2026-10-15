@@ -17,15 +17,21 @@ vars = { VAULT_ENV = "development" }
 # --- Staging ---
 [env.staging]
 name = "letter-vault-api-staging"
-vars = { VAULT_ENV = "staging", LETTER_VAULT_UI_BASE_URL = "https://letter-vault-phase7-preview.becoming366-website.pages.dev" }
+vars = { VAULT_ENV = "staging", LETTER_VAULT_UI_BASE_URL = "https://letter-vault-phase7-preview.becoming366-website.pages.dev", RETENTION_CLEANUP_ENABLED = "true" }
 
 [env.staging.triggers]
-crons = ["* * * * *"]
+crons = ["* * * * *", "0 4 * * *"]
 
 [env.production]
 name = "letter-vault-api-production"
 # SURPRISE_DELIVERY_ENABLED intentionally omitted — fail-safe OFF until launch gate (S5/S6).
-vars = { VAULT_ENV = "production", LETTER_VAULT_UI_BASE_URL = "https://becoming366.com" }
+vars = { VAULT_ENV = "production", LETTER_VAULT_UI_BASE_URL = "https://becoming366.com", RETENTION_CLEANUP_ENABLED = "true" }
+
+# Production cron — Option B (every minute, matches staging).
+# IMPORTANT: deploying this block registers LIVE Cloudflare cron triggers.
+# Left prepared in repo; activate only via explicit production deploy approval.
+[env.production.triggers]
+crons = ["* * * * *", "0 4 * * *"]
 
 # Secrets (set per environment, never in this file):
 #   wrangler secret put SUPABASE_URL --env staging

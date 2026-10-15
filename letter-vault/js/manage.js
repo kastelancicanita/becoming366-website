@@ -8,6 +8,8 @@
     selectedMode: null,
     authChannel: null,
     deliveryCapabilities: null,
+    returnStep: "step-entry",
+    collectionWide: false,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -84,6 +86,31 @@
     }
   }
 
+  function updateManageDeliveryIntro() {
+    const el = $("manage-delivery-sub");
+    if (!el) return;
+    if (mgmt.collectionWide) {
+      el.textContent =
+        "Add or change where letters in this collection will be delivered. Your letters stay sealed.";
+    } else {
+      el.textContent =
+        "Add or change where this letter will be delivered. Your letter stays sealed.";
+    }
+  }
+
+  function collectionDeliverySummaryStatus(collection) {
+    if (!collection) return "Not added yet";
+    if (collection.delivery_email_pending_verification) {
+      const masked =
+        collection.pending_delivery_email_masked ||
+        collection.delivery_email_masked ||
+        "";
+      return masked ? "Pending verification · " + masked : "Pending verification";
+    }
+    if (!collection.has_delivery_email) return "Not added yet";
+    return collection.delivery_email_masked || "Added";
+  }
+
   function updateSaveButtonState() {
     const btn = $("btn-save-delivery-email");
     if (!btn) return;
@@ -147,15 +174,82 @@
     });
   }
 
-  function renderDeliverySummary(letterId, deliveryAt, deliveryEmailMasked) {
+  function deliveryEmailMetadataStatus(meta) {
+    if (!meta) return "Not added yet";
+    if (meta.delivery_email_pending_verification) {
+      const masked =
+        meta.pending_delivery_email_masked || meta.delivery_email_masked || "";
+      return masked ? "Pending verification · " + masked : "Pending verification";
+    }
+    if (meta.has_delivery_email) {
+      const masked = meta.delivery_email_masked || "";
+      return masked ? "Added · " + masked : "Added";
+    }
+    return "Not added yet";
+  }
+
+  function renderDeliverySummary(letterId, deliveryAt, emailStatus) {
     $("mgmt-letter-summary").innerHTML =
       "<p><strong>Letter ID</strong> " +
       (letterId || "—") +
       "</p><p><strong>Delivery</strong> " +
       formatDeliverySummaryDate(deliveryAt) +
       "</p><p><strong>Current delivery email</strong> " +
-      (deliveryEmailMasked || "Not added yet") +
+      (emailStatus || "Not added yet") +
       "</p>";
+  }
+
+  function renderManagementCancelActions(context) {
+    const wrap = $("mgmt-cancel-actions");
+    const saveBtn = $("btn-save-delivery-email");
+    if (!wrap || !window.LvCancel) return;
+    wrap.innerHTML = "";
+    const cancelled =
+      context?.letter_status === "CANCELLED" ||
+      context?.delivery_status === "CANCELLED";
+    if (cancelled) {
+      wrap.innerHTML =
+        '<p class="slot-status-cancelled">CANCELLED</p>' +
+        '<p class="vault-hint">This letter will not be delivered.</p>';
+      if (saveBtn) saveBtn.hidden = true;
+      document
+        .querySelectorAll(".mgmt-mode-btn, #mgmt-delivery-email")
+        .forEach((el) => {
+          if (el) el.disabled = true;
+        });
+      return;
+    }
+    if (saveBtn) saveBtn.hidden = false;
+    document
+      .querySelectorAll(".mgmt-mode-btn, #mgmt-delivery-email")
+      .forEach((el) => {
+        if (el) el.disabled = false;
+      });
+    if (!context?.cancellable) return;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "link-btn-destructive";
+    btn.textContent = "CANCEL THIS LETTER";
+    btn.addEventListener("click", () => {
+      LvCancel.openCancelLetter(null, {
+        publicLetterId: mgmt.letterId,
+        deliveryAt: context.delivery_at || context.scheduled_delivery_at,
+        channel: mgmt.authChannel === "management" ? "management" : "vault",
+        managementSession: mgmt.session,
+        onSuccess: () => {
+          if (mgmt.authChannel === "management") {
+            LvManage.openManagementSession();
+          } else {
+            renderManagementCancelActions({
+              letter_status: "CANCELLED",
+              delivery_status: "CANCELLED",
+            });
+          }
+        },
+        onError: showMgmtError,
+      });
+    });
+    wrap.appendChild(btn);
   }
 
   function mgmtApi(path, opts) {
@@ -222,47 +316,122 @@
     return Boolean(mgmt.session && mgmt.letterId === letterId);
   }
 
+  function deliveryEmailStatusText(slot) {
+    if (!slot) return "Not added yet";
+    if (slot.delivery_email_pending_verification) {
+      const masked =
+        slot.pending_delivery_email_masked || slot.delivery_email_masked || "";
+      return masked ? "Pending verification · " + masked : "Pending verification";
+    }
+    if (slot.has_delivery_email) {
+      const masked = slot.delivery_email_masked || "";
+      return masked ? "Added · " + masked : "Added";
+    }
+    return "Not added yet";
+  }
+
+  function deliveryEmailDashboardStatus(slot) {
+    if (!slot) return "Not added yet";
+    if (slot.delivery_email_pending_verification) {
+      const masked =
+        slot.pending_delivery_email_masked || slot.delivery_email_masked || "";
+      return masked ? "Pending verification · " + masked : "Pending verification";
+    }
+    if (!slot.has_delivery_email) return "Not added yet";
+    const masked = slot.delivery_email_masked || "";
+    if (slot.delivery_email_mode === "surprise") {
+      return masked ? "Added · " + masked : "Added";
+    }
+    if (slot.delivery_email_mode === "verified") {
+      return masked ? "Added · " + masked : "Added";
+    }
+    return masked ? "Added · " + masked : "Added";
+  }
+
+  async function refreshVaultSlotsAfterDeliverySave() {
+    if (!hasActiveVaultSession() || !window.LvVaultRefreshState) return;
+    await window.LvVaultRefreshState();
+  }
+
   window.LvManage = {
+    returnStep: "step-entry",
+    getSession: function () {
+      return mgmt.session;
+    },
+    deliveryEmailStatusText: deliveryEmailStatusText,
+
+    deliveryEmailDashboardStatus: deliveryEmailDashboardStatus,
+
+    deliveryEmailLabel: function (slot) {
+      return "Delivery email: " + deliveryEmailDashboardStatus(slot);
+    },
+
+    deliveryEmailActionLabel: function (slot) {
+      if (slot?.delivery_email_pending_verification) {
+        return "UPDATE DELIVERY EMAIL →";
+      }
+      return slot?.has_delivery_email
+        ? "CHANGE DELIVERY EMAIL →"
+        : "ADD DELIVERY EMAIL →";
+    },
+
     renderSuccessDeliveryBlock: function (slot) {
       const block = $("success-email-block");
       if (!block) return;
+      const status = deliveryEmailStatusText(slot);
       const hasEmail = Boolean(slot.has_delivery_email);
       block.innerHTML =
         '<p class="success-receipt-label">Delivery email</p>' +
         '<p class="success-receipt-value success-email-status">' +
-        (hasEmail ? slot.delivery_email_masked : "Not added yet") +
+        status +
         "</p>" +
-        (hasEmail
+        (hasEmail && !slot.delivery_email_pending_verification
           ? ""
           : '<p class="success-email-note">That\'s okay. You can add it securely whenever you\'re ready.</p>') +
         '<button type="button" class="success-delivery-link delivery-email-action" id="success-delivery-action">' +
-        (hasEmail ? "CHANGE DELIVERY EMAIL →" : "ADD DELIVERY EMAIL →") +
+        LvManage.deliveryEmailActionLabel(slot) +
         "</button>";
       $("success-delivery-action")?.addEventListener("click", () => {
         LvManage.openDeliveryEmail(slot.public_letter_id, slot);
       });
     },
 
-    openDeliveryEmail: function (letterId, slot) {
+    openDeliveryEmail: function (letterId, slot, returnStep) {
+      if (slot?.uses_collection_delivery && hasActiveVaultSession()) {
+        LvManage.openCollectionDeliveryEmail(returnStep);
+        return;
+      }
       if (hasActiveVaultSession()) {
-        LvManage.openVaultDeliveryEmail(letterId, slot);
+        LvManage.openVaultDeliveryEmail(letterId, slot, returnStep);
         return;
       }
       LvManage.requestSecureLink(letterId);
     },
 
-    openVaultDeliveryEmail: function (letterId, slot) {
+    openCollectionDeliveryEmail: function (returnStep) {
       showMgmtError("");
       mgmt.authChannel = "vault";
-      mgmt.letterId = letterId;
+      mgmt.collectionWide = true;
+      mgmt.letterId = null;
       mgmt.session = null;
       mgmt.metadata = null;
+      mgmt.returnStep =
+        returnStep ||
+        (document.getElementById("step-collection")?.classList.contains("active")
+          ? "step-collection"
+          : "step-entry");
+      window.LvManage.returnStep = mgmt.returnStep;
       storeDeliveryCapabilities(window.LvVaultState);
-      renderDeliverySummary(
-        letterId,
-        slot?.delivery_at || null,
-        slot?.has_delivery_email ? slot.delivery_email_masked : null,
-      );
+      const collection = window.LvVaultState?.collection;
+      const recipientLine =
+        collection?.shared_recipient_display || "—";
+      $("mgmt-letter-summary").innerHTML =
+        "<p><strong>Collection recipient</strong> " +
+        recipientLine +
+        "</p><p><strong>Current collection delivery email</strong> " +
+        collectionDeliverySummaryStatus(collection) +
+        "</p>";
+      updateManageDeliveryIntro();
       $("mgmt-delivery-email").value = "";
       mgmt.selectedMode = null;
       document.querySelectorAll(".mgmt-mode-btn").forEach((b) => b.classList.remove("selected"));
@@ -270,6 +439,78 @@
         $("mgmt-surprise-declaration-check").checked = false;
       }
       applySurpriseModeUi(window.LvVaultState);
+      showStep("step-manage-delivery");
+    },
+
+    renderPredefinedSuccessDeliveryBlock: function () {
+      const block = $("success-email-block");
+      if (!block) return;
+      const collection = window.LvVaultState?.collection;
+      let status = "Not added yet";
+      if (collection?.delivery_email_pending_verification) {
+        const masked =
+          collection.pending_delivery_email_masked ||
+          collection.delivery_email_masked ||
+          "";
+        status = masked ? "Pending verification · " + masked : "Pending verification";
+      } else if (collection?.has_delivery_email) {
+        const masked = collection.delivery_email_masked || "";
+        status = masked ? "Added · " + masked : "Added";
+      }
+      block.innerHTML =
+        '<p class="success-receipt-label">Collection delivery email</p>' +
+        '<p class="success-receipt-value success-email-status">' +
+        status +
+        "</p>" +
+        (collection?.has_delivery_email && !collection.delivery_email_pending_verification
+          ? ""
+          : '<p class="success-email-note">That\'s okay. You can add it for the whole collection from your dashboard whenever you\'re ready.</p>') +
+        '<button type="button" class="success-delivery-link delivery-email-action" id="success-delivery-action">' +
+        (collection?.delivery_email_pending_verification
+          ? "UPDATE COLLECTION DELIVERY EMAIL →"
+          : collection?.has_delivery_email
+            ? "CHANGE COLLECTION DELIVERY EMAIL →"
+            : "ADD COLLECTION DELIVERY EMAIL →") +
+        "</button>";
+      $("success-delivery-action")?.addEventListener("click", () => {
+        LvManage.openCollectionDeliveryEmail("step-success");
+      });
+    },
+
+    openVaultDeliveryEmail: function (letterId, slot, returnStep) {
+      showMgmtError("");
+      mgmt.authChannel = "vault";
+      mgmt.collectionWide = false;
+      mgmt.letterId = letterId;
+      mgmt.session = null;
+      mgmt.metadata = null;
+      mgmt.returnStep =
+        returnStep ||
+        (document.getElementById("step-collection")?.classList.contains("active")
+          ? "step-collection"
+          : document.getElementById("step-success")?.classList.contains("active")
+            ? "step-success"
+            : "step-entry");
+      window.LvManage.returnStep = mgmt.returnStep;
+      storeDeliveryCapabilities(window.LvVaultState);
+      renderDeliverySummary(
+        letterId,
+        slot?.delivery_at || null,
+        deliveryEmailDashboardStatus(slot),
+      );
+      updateManageDeliveryIntro();
+      $("mgmt-delivery-email").value = "";
+      mgmt.selectedMode = null;
+      document.querySelectorAll(".mgmt-mode-btn").forEach((b) => b.classList.remove("selected"));
+      if ($("mgmt-surprise-declaration-check")) {
+        $("mgmt-surprise-declaration-check").checked = false;
+      }
+      applySurpriseModeUi(window.LvVaultState);
+      renderManagementCancelActions({
+        cancellable: slot?.cancellable,
+        letter_status: slot?.letter_status,
+        delivery_at: slot?.delivery_at,
+      });
       showStep("step-manage-delivery");
     },
 
@@ -375,8 +616,9 @@
             })
           : "—") +
         "</p><p><strong>Current delivery email</strong> " +
-        (mgmt.metadata.delivery_email_masked || "Not added yet") +
+        deliveryEmailMetadataStatus(mgmt.metadata) +
         "</p>";
+      updateManageDeliveryIntro();
       $("mgmt-delivery-email").value = "";
       mgmt.selectedMode = null;
       document.querySelectorAll(".mgmt-mode-btn").forEach((b) => b.classList.remove("selected"));
@@ -384,6 +626,7 @@
         $("mgmt-surprise-declaration-check").checked = false;
       }
       applySurpriseModeUi(res.json);
+      renderManagementCancelActions(mgmt.metadata);
       persistMgmtSession();
       showStep("step-manage-delivery");
     },
@@ -438,7 +681,15 @@
 
       try {
         let res;
-        if (mgmt.authChannel === "vault" && hasActiveVaultSession()) {
+        if (mgmt.authChannel === "vault" && hasActiveVaultSession() && mgmt.collectionWide) {
+          res = await vaultApi("/v1/vault/collection/delivery-email", {
+            method: "POST",
+            body: JSON.stringify({
+              delivery_email: email,
+              ...payload,
+            }),
+          });
+        } else if (mgmt.authChannel === "vault" && hasActiveVaultSession()) {
           res = await vaultApi("/v1/vault/delivery-email", {
             method: "POST",
             body: JSON.stringify({
@@ -485,6 +736,9 @@
           detailEl.textContent =
             "Check the new address for a verification email. The current address stays active until verification succeeds.";
         }
+        if (mgmt.authChannel === "vault") {
+          await refreshVaultSlotsAfterDeliverySave();
+        }
         showStep("step-manage-done");
       } catch {
         showMgmtError("Network error — please check your connection and try again.");
@@ -508,7 +762,21 @@
     });
   });
   $("mgmt-surprise-declaration-check")?.addEventListener("change", updateSaveButtonState);
-  $("btn-manage-done")?.addEventListener("click", () => showStep("step-entry"));
+  $("btn-manage-done")?.addEventListener("click", async () => {
+    const target = mgmt.returnStep || "step-entry";
+    if (hasActiveVaultSession() && window.LvVaultRefreshState) {
+      await window.LvVaultRefreshState();
+    }
+    if (target === "step-collection" && window.LvVaultRenderCollection) {
+      window.LvVaultRenderCollection();
+    } else if (target === "step-success") {
+      const vs = window.LvVaultState;
+      if (vs?.collection?.collection_wide_delivery) {
+        LvManage.renderPredefinedSuccessDeliveryBlock();
+      }
+    }
+    showStep(target);
+  });
   $("btn-manage-mode-surprise")?.addEventListener("click", function () {
     LvManage.selectMode("surprise", this);
   });

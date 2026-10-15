@@ -12,7 +12,11 @@ import {
   validateManagementToken,
   verifyDeliveryEmailChange,
 } from "../db/management";
-import { fetchLetterById, hasVerifiedDeliveryEmail } from "../db/letters";
+import {
+  atomicCancelLetter,
+  fetchLetterById,
+  hasVerifiedDeliveryEmail,
+} from "../db/letters";
 import {
   buildDeliveryEmailVerifyHtml,
   buildDeliveryEmailVerifySubject,
@@ -360,6 +364,53 @@ export async function handleDeliveryEmailChangeRequest(
     const letter = await fetchLetterById(env, valid.letter_id);
     if (!letter) return managementDeniedResponse();
 
+    if (letter.entitlement_ref) {
+      const { fetchEntitlementProduct } = await import("../db/vault");
+      const { fetchCollectionForEntitlement } = await import(
+        "../db/collection-delivery"
+      );
+      const { applyCollectionDeliveryEmailUpdate } = await import(
+        "../lib/collection-delivery-email-update"
+      );
+      const { isPredefinedCollectionMechanism } = await import(
+        "../lib/predefined-collection"
+      );
+      const entitlement = await fetchEntitlementProduct(env, letter.entitlement_ref);
+      if (isPredefinedCollectionMechanism(entitlement?.collection_mechanism ?? null)) {
+        const collection = await fetchCollectionForEntitlement(
+          env,
+          letter.entitlement_ref,
+        );
+        if (!collection) return managementDeniedResponse();
+        const { sharedRecipientComplete } = await import(
+          "../lib/predefined-collection"
+        );
+        if (!sharedRecipientComplete(collection.shared_recipient_context)) {
+          return jsonResponse(
+            {
+              status: "error",
+              message:
+                "Please set who this collection is for before adding a delivery email.",
+            },
+            400,
+          );
+        }
+        const mode =
+          body.delivery_email_mode === "surprise" ? "surprise" : "verify_now";
+        return await applyCollectionDeliveryEmailUpdate(
+          env,
+          request,
+          collection,
+          newEmail,
+          mode,
+          {
+            surprisePersonalDeclarationAccepted:
+              body.surprise_personal_declaration_accepted,
+          },
+        );
+      }
+    }
+
     if (letter.recipient_email === newEmail && letter.delivery_email_verified_at) {
       return jsonResponse({
         status: "ok",
@@ -446,6 +497,24 @@ async function confirmDeliveryEmailToken(
   rawToken: string,
 ): Promise<Response> {
   try {
+    const { verifyCollectionDeliveryEmailChange } = await import(
+      "../db/collection-delivery"
+    );
+    const collectionActivated = await verifyCollectionDeliveryEmailChange(
+      env,
+      rawToken,
+    );
+    if (collectionActivated) {
+      return jsonResponse({
+        status: "ok",
+        phase: "phase7",
+        message: "Collection delivery email verified and activated.",
+        collection_id: collectionActivated.collection_id,
+        collection_wide: true,
+        letter_body_in_response: false,
+      });
+    }
+
     const activated = await verifyDeliveryEmailChange(env, rawToken);
     if (!activated) return managementDeniedResponse();
 
@@ -637,6 +706,57 @@ export async function handleManagementTestMintDeliveryVerify(
   } catch (err) {
     const message = err instanceof Error ? err.message : "mint_failed";
     return jsonResponse({ error: "mint_failed", message }, 500);
+  }
+}
+
+/** Cancel one letter via authenticated management session (no letter body exposed). */
+export async function handleManagementLetterCancel(
+  request: Request,
+  env: Env,
+): Promise<Response> {
+  const blocked = customerApiEnvironmentGuard(env);
+  if (blocked) return blocked;
+
+  const rawSession = sessionFromRequest(request);
+  if (!rawSession) return managementDeniedResponse();
+
+  try {
+    const valid = await validateManagementSession(env, rawSession);
+    if (!valid) return managementDeniedResponse();
+
+    const letter = await fetchLetterById(env, valid.letter_id);
+    if (!letter) return managementDeniedResponse();
+
+    const result = await atomicCancelLetter(env, letter.id);
+    if (!result.ok) {
+      return jsonResponse(
+        {
+          status: "error",
+          code: result.code,
+          message: result.message,
+          delivery_status: result.letter?.status ?? null,
+        },
+        result.code === "delivery_in_progress" ? 409 : 400,
+      );
+    }
+
+    const metadata = await getLetterManagementMetadata(env, valid.letter_id);
+
+    return jsonResponse({
+      status: "ok",
+      phase: "phase8_cancellation",
+      already_cancelled: result.already_cancelled ?? false,
+      delivery_status: "CANCELLED",
+      cancelled_at: result.letter?.cancelled_at ?? null,
+      cancellable: false,
+      management: metadata,
+      letter_body_in_response: false,
+    });
+  } catch {
+    return jsonResponse(
+      { status: "error", message: "Could not cancel this letter." },
+      500,
+    );
   }
 }
 

@@ -2,10 +2,10 @@
  * Collection slot generation — milestone, recurring, free collection.
  *
  * FIXED_MILESTONES product behavior:
- * 1. Template defines supported milestone ages (configurable per Etsy product).
- * 2. After DOB, only future-valid milestones from that set are offered.
- * 3. Customer selects exactly letters_allowed milestones — no auto-replacement ages.
- * 4. If fewer future-valid options than purchased count, return a clear validation error.
+ * 1. Customer enters date of birth, then manually chooses exactly letters_allowed
+ *    future birthday ages (any positive whole numbers — no preset list).
+ * 2. Delivery dates are calculated as DOB + age years.
+ * 3. All ages must be distinct and produce future delivery dates.
  */
 
 export type CollectionMechanism =
@@ -17,6 +17,18 @@ export type CollectionMechanism =
 export interface RecipientContext {
   relationship?: string;
   custom_label?: string;
+  /** FREE_COLLECTION: distinguishes e.g. five daughters (Emma · My daughter). */
+  recipient_name?: string;
+}
+
+/** Safe display label for dashboards and confirmation emails — never letter body. */
+export function formatRecipientDisplayLabel(
+  ctx: RecipientContext | null | undefined,
+): string | undefined {
+  if (!ctx?.relationship?.trim()) return undefined;
+  const name = ctx.recipient_name?.trim();
+  if (name) return `${name} · ${ctx.relationship.trim()}`;
+  return ctx.relationship.trim();
 }
 
 export interface SlotDraft {
@@ -46,9 +58,8 @@ export interface MilestoneOption {
 export type MilestoneValidationError =
   | "milestone_count_mismatch"
   | "duplicate_milestones"
-  | "unsupported_milestone"
-  | "milestone_in_past"
-  | "insufficient_future_milestone_options";
+  | "invalid_milestone_age"
+  | "milestone_in_past";
 
 export interface MilestoneValidationResult {
   ok: boolean;
@@ -85,7 +96,8 @@ export function formatWrittenDate(iso: string): string {
   });
 }
 
-function ordinalSuffix(age: number): string {
+/** English ordinal suffix for birthday ages (1st, 2nd, 11th, 112th, …). */
+export function ordinalSuffix(age: number): string {
   const mod100 = age % 100;
   if (mod100 >= 11 && mod100 <= 13) return "th";
   switch (age % 10) {
@@ -100,14 +112,37 @@ function ordinalSuffix(age: number): string {
   }
 }
 
+export function isValidMilestoneAge(age: number): boolean {
+  return Number.isInteger(age) && age >= 1;
+}
+
 export function supportedMilestoneAges(config?: TemplateConfig): number[] {
   return config?.milestones?.length
     ? [...config.milestones]
     : [...DEFAULT_SUPPORTED_MILESTONES];
 }
 
-export function formatMilestoneLabel(age: number, config?: TemplateConfig): string {
-  const prefix = config?.milestone_label_prefix ?? "Her";
+/** Pronoun prefix for milestone slot labels — driven by collection recipient, not product title. */
+export function milestoneLabelPrefixFromRelationship(
+  relationship: string | null | undefined,
+  config?: TemplateConfig,
+): string {
+  const rel = relationship?.trim();
+  if (rel === "My daughter") return "Her";
+  if (rel === "My son") return "His";
+  if (rel === "Myself") return "Your";
+  if (rel) return "Their";
+  return config?.milestone_label_prefix ?? "Their";
+}
+
+export function formatMilestoneLabel(
+  age: number,
+  config?: TemplateConfig,
+  recipient?: RecipientContext,
+): string {
+  const prefix = recipient?.relationship
+    ? milestoneLabelPrefixFromRelationship(recipient.relationship, config)
+    : milestoneLabelPrefixFromRelationship(null, config);
   return `${prefix} ${age}${ordinalSuffix(age)} Birthday`;
 }
 
@@ -115,6 +150,7 @@ export function listFutureValidMilestoneOptions(
   dobIso: string,
   config?: TemplateConfig,
   now = new Date(),
+  recipient?: RecipientContext,
 ): MilestoneOption[] {
   const base = new Date(`${dobIso.slice(0, 10)}T12:00:00.000Z`);
   const options: MilestoneOption[] = [];
@@ -124,7 +160,7 @@ export function listFutureValidMilestoneOptions(
     if (!isFutureDelivery(iso, now)) continue;
     options.push({
       age,
-      moment_label: formatMilestoneLabel(age, config),
+      moment_label: formatMilestoneLabel(age, config, recipient),
       delivery_at: iso,
       delivery_written: formatWrittenDate(iso),
     });
@@ -137,28 +173,14 @@ export function validateMilestoneSelection(
   dobIso: string,
   selectedAges: number[],
   requiredCount: number,
-  config?: TemplateConfig,
+  _config?: TemplateConfig,
   now = new Date(),
 ): MilestoneValidationResult {
-  const supported = supportedMilestoneAges(config);
-  const futureValid = listFutureValidMilestoneOptions(dobIso, config, now);
-  const futureValidAges = new Set(futureValid.map((o) => o.age));
-
-  if (futureValid.length < requiredCount) {
-    return {
-      ok: false,
-      code: "insufficient_future_milestone_options",
-      message: `Only ${futureValid.length} future milestone birthdays are available for this date of birth, but this collection includes ${requiredCount} letters. Additional supported milestones may need to be added to this product.`,
-      future_valid_count: futureValid.length,
-      required_count: requiredCount,
-    };
-  }
-
   if (selectedAges.length !== requiredCount) {
     return {
       ok: false,
       code: "milestone_count_mismatch",
-      message: `Select exactly ${requiredCount} milestone birthdays.`,
+      message: `Enter exactly ${requiredCount} birthday ages.`,
       required_count: requiredCount,
     };
   }
@@ -167,28 +189,47 @@ export function validateMilestoneSelection(
     return {
       ok: false,
       code: "duplicate_milestones",
-      message: "Each milestone birthday can only be selected once.",
+      message: "Each birthday age can only be used once.",
     };
   }
 
   for (const age of selectedAges) {
-    if (!supported.includes(age)) {
+    if (!isValidMilestoneAge(age)) {
       return {
         ok: false,
-        code: "unsupported_milestone",
-        message: `Milestone age ${age} is not supported for this product.`,
+        code: "invalid_milestone_age",
+        message: "Each birthday age must be a positive whole number.",
       };
     }
-    if (!futureValidAges.has(age)) {
+    if (!milestoneDeliveryFromDob(dobIso, age, now)) {
       return {
         ok: false,
         code: "milestone_in_past",
-        message: `The ${age}${ordinalSuffix(age)} birthday has already passed. Choose future milestones only.`,
+        message: `The ${age}${ordinalSuffix(age)} birthday has already passed. Choose future birthdays only.`,
       };
     }
   }
 
   return { ok: true };
+}
+
+/** Preview one customer-chosen birthday age from DOB. */
+export function previewCustomerMilestoneBirthday(
+  dobIso: string,
+  age: number,
+  config?: TemplateConfig,
+  recipient?: RecipientContext,
+  now = new Date(),
+): MilestoneOption | null {
+  if (!isValidMilestoneAge(age)) return null;
+  const iso = milestoneDeliveryFromDob(dobIso, age, now);
+  if (!iso) return null;
+  return {
+    age,
+    moment_label: formatMilestoneLabel(age, config, recipient),
+    delivery_at: iso,
+    delivery_written: formatWrittenDate(iso),
+  };
 }
 
 export function generateFixedMilestoneSlotsFromSelection(
@@ -209,18 +250,134 @@ export function generateFixedMilestoneSlotsFromSelection(
     throw new Error(validation.code ?? "milestone_selection_invalid");
   }
 
-  const sorted = [...selectedAges].sort((a, b) => a - b);
   const base = new Date(`${dobIso.slice(0, 10)}T12:00:00.000Z`);
 
-  return sorted.map((age, index) => {
+  return selectedAges.map((age, index) => {
     const iso = toUtcNoonIso(addYears(base, age));
     return {
       slot_index: index + 1,
-      moment_label: formatMilestoneLabel(age, config),
+      moment_label: formatMilestoneLabel(age, config, sharedRecipient),
       delivery_at: iso,
       recipient_context: sharedRecipient,
     };
   });
+}
+
+export function isAnniversaryRecurring(config?: TemplateConfig): boolean {
+  return config?.recurring_type === "anniversary";
+}
+
+export function formatAnniversaryLabel(anniversaryNumber: number): string {
+  return `${anniversaryNumber}${ordinalSuffix(anniversaryNumber)} Anniversary`;
+}
+
+export type AnniversaryValidationError =
+  | "anniversary_count_mismatch"
+  | "duplicate_anniversaries"
+  | "invalid_anniversary_number"
+  | "anniversary_in_past";
+
+export interface AnniversaryValidationResult {
+  ok: boolean;
+  code?: AnniversaryValidationError;
+  message?: string;
+  required_count?: number;
+}
+
+export function anniversaryDeliveryFromBaseDate(
+  baseDateIso: string,
+  anniversaryNumber: number,
+  now = new Date(),
+): string | null {
+  return milestoneDeliveryFromDob(baseDateIso, anniversaryNumber, now);
+}
+
+export function validateAnniversarySelection(
+  baseDateIso: string,
+  selectedNumbers: number[],
+  requiredCount: number,
+  now = new Date(),
+): AnniversaryValidationResult {
+  if (selectedNumbers.length !== requiredCount) {
+    return {
+      ok: false,
+      code: "anniversary_count_mismatch",
+      message: `Enter exactly ${requiredCount} anniversary numbers.`,
+      required_count: requiredCount,
+    };
+  }
+
+  if (new Set(selectedNumbers).size !== selectedNumbers.length) {
+    return {
+      ok: false,
+      code: "duplicate_anniversaries",
+      message: "Each anniversary number can only be used once.",
+    };
+  }
+
+  for (const number of selectedNumbers) {
+    if (!isValidMilestoneAge(number)) {
+      return {
+        ok: false,
+        code: "invalid_anniversary_number",
+        message: "Each anniversary number must be a positive whole number.",
+      };
+    }
+    if (!anniversaryDeliveryFromBaseDate(baseDateIso, number, now)) {
+      return {
+        ok: false,
+        code: "anniversary_in_past",
+        message: `The ${number}${ordinalSuffix(number)} anniversary has already passed. Choose future anniversaries only.`,
+      };
+    }
+  }
+
+  return { ok: true };
+}
+
+export function generateRecurringAnniversarySlotsFromSelection(
+  baseDateIso: string,
+  selectedNumbers: number[],
+  sharedRecipient: RecipientContext | undefined,
+  now = new Date(),
+): SlotDraft[] {
+  const validation = validateAnniversarySelection(
+    baseDateIso,
+    selectedNumbers,
+    selectedNumbers.length,
+    now,
+  );
+  if (!validation.ok) {
+    throw new Error(validation.code ?? "anniversary_selection_invalid");
+  }
+
+  const base = new Date(`${baseDateIso.slice(0, 10)}T12:00:00.000Z`);
+
+  return selectedNumbers.map((number, index) => {
+    const iso = toUtcNoonIso(addYears(base, number));
+    return {
+      slot_index: index + 1,
+      moment_label: formatAnniversaryLabel(number),
+      delivery_at: iso,
+      recipient_context: sharedRecipient,
+    };
+  });
+}
+
+export function previewCustomerAnniversary(
+  baseDateIso: string,
+  anniversaryNumber: number,
+  now = new Date(),
+): MilestoneOption | null {
+  if (!isValidMilestoneAge(anniversaryNumber)) return null;
+  const iso = anniversaryDeliveryFromBaseDate(baseDateIso, anniversaryNumber, now);
+  if (!iso) return null;
+  return {
+    age: anniversaryNumber,
+    moment_label: formatAnniversaryLabel(anniversaryNumber),
+    delivery_at: iso,
+    delivery_written: formatWrittenDate(iso),
+  };
 }
 
 export function previewRecurringSlots(
@@ -229,6 +386,9 @@ export function previewRecurringSlots(
   config?: TemplateConfig,
   now = new Date(),
 ): MilestoneOption[] {
+  if (isAnniversaryRecurring(config)) {
+    throw new Error("anniversary_requires_customer_selection");
+  }
   const drafts = generateRecurringSlots(
     baseDateIso,
     count,
@@ -244,7 +404,7 @@ export function previewRecurringSlots(
   }));
 }
 
-/** Next N future anniversary/birthday occurrences from base month/day. */
+/** Next N future birthday occurrences from base month/day (RECURRING birthday only). */
 export function generateRecurringSlots(
   baseDateIso: string,
   count: number,
@@ -304,6 +464,7 @@ export function generateCollectionSlots(
   sharedRecipient: RecipientContext | undefined,
   config?: TemplateConfig,
   selectedMilestoneAges?: number[],
+  selectedAnniversaryNumbers?: number[],
 ): SlotDraft[] {
   switch (mechanism) {
     case "FIXED_MILESTONES":
@@ -319,6 +480,16 @@ export function generateCollectionSlots(
       );
     case "RECURRING":
       if (!baseDateIso) throw new Error("base_date_required");
+      if (isAnniversaryRecurring(config)) {
+        if (!selectedAnniversaryNumbers?.length) {
+          throw new Error("selected_anniversary_numbers_required");
+        }
+        return generateRecurringAnniversarySlotsFromSelection(
+          baseDateIso,
+          selectedAnniversaryNumbers,
+          sharedRecipient,
+        );
+      }
       return generateRecurringSlots(
         baseDateIso,
         slotCount,

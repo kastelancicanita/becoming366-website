@@ -9,7 +9,8 @@ export type LetterStatus =
   | "BLOCKED"
   | "FAILED"
   | "RETRY_REQUIRED"
-  | "AWAITING_DELIVERY_EMAIL";
+  | "AWAITING_DELIVERY_EMAIL"
+  | "CANCELLED";
 
 export const LETTER_STATUS_RANK: Record<LetterStatus, number> = {
   SEALED: 10,
@@ -21,6 +22,7 @@ export const LETTER_STATUS_RANK: Record<LetterStatus, number> = {
   BOUNCED: 100,
   BLOCKED: 100,
   FAILED: 100,
+  CANCELLED: 100,
 };
 
 export function shouldAdvanceLetterStatus(

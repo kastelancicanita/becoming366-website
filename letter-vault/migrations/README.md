@@ -11,6 +11,7 @@ Run migrations manually in the Supabase SQL Editor (staging project first).
 | `005_phase5_delivery.sql` | Scheduled delivery letters |
 | `006_phase6_management.sql` | Management tokens, sessions, delivery email changes |
 | `007_phase7_collections.sql` | Collections, letter slots, vault sessions, atomic seal RPC |
+| `020_access_recovery.sql` | Access code recovery tokens + atomic reset RPC |
 
 ## How to apply
 

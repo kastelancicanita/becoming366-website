@@ -19,10 +19,15 @@ import {
   buildInternalTestOrderRef,
 } from "../lib/internal-test-entitlement";
 import { requireProductionAdmin } from "../lib/env-secrets";
+import { countDueLetters, fetchLatestSchedulerRun } from "../db/letters";
+import { createServiceSupabaseClient } from "../db/service-client";
 import {
   assertProductionPurchaserEmail,
   productionOnlyResponse,
 } from "../lib/production-data-guard";
+import { checkSurpriseDeliverySchema } from "../lib/surprise-schema";
+import { isSurpriseDeliveryFeatureEnabled } from "../lib/surprise-delivery-policy";
+import { INTERNAL_TEST_SOURCE } from "../lib/internal-test-entitlement";
 
 function mapInsertError(err: unknown): Response {
   const message = err instanceof Error ? err.message : "insert_failed";
@@ -30,6 +35,80 @@ function mapInsertError(err: unknown): Response {
     return jsonResponse({ error: "duplicate_order_ref" }, 409);
   }
   return jsonResponse({ error: "insert_failed", message: "internal_error" }, 500);
+}
+
+/** GET /v1/production/ops/surprise-e2e-precheck — read-only Surprise E2E safety snapshot. */
+export async function handleProductionSurpriseE2ePrecheck(
+  request: Request,
+  env: Env,
+): Promise<Response> {
+  const blocked = productionOnlyResponse(env);
+  if (blocked) return blocked;
+  if (!requireProductionAdmin(request, env)) return accessDeniedResponse();
+
+  try {
+    const schema = await checkSurpriseDeliverySchema(env);
+    const nowIso = new Date().toISOString();
+    const dueNow = await countDueLetters(env, nowIso);
+    const sb = createServiceSupabaseClient(env);
+
+    const { count: surpriseSealed, error: surpriseErr } = await sb
+      .from("letter_vault_letters")
+      .select("id", { count: "exact", head: true })
+      .eq("delivery_email_mode", "surprise")
+      .in("status", ["SEALED", "RETRY_REQUIRED", "PROCESSING"]);
+
+    if (surpriseErr) throw new Error(surpriseErr.message);
+
+    const { count: internalTestEntitlements, error: entErr } = await sb
+      .from("letter_vault_entitlements")
+      .select("id", { count: "exact", head: true })
+      .eq("source", INTERNAL_TEST_SOURCE);
+
+    if (entErr) throw new Error(entErr.message);
+
+    const { count: nonInternalEntitlements, error: realErr } = await sb
+      .from("letter_vault_entitlements")
+      .select("id", { count: "exact", head: true })
+      .neq("source", INTERNAL_TEST_SOURCE);
+
+    if (realErr) throw new Error(realErr.message);
+
+    const latestSchedulerRun = await fetchLatestSchedulerRun(env);
+
+    const { data: dueLetters, error: dueErr } = await sb
+      .from("letter_vault_letters")
+      .select("public_letter_id, status, delivery_at, delivery_email_mode")
+      .in("status", ["SEALED", "RETRY_REQUIRED"])
+      .lte("delivery_at", nowIso);
+
+    if (dueErr) throw new Error(dueErr.message);
+
+    let supabaseRef: string | null = null;
+    try {
+      supabaseRef = new URL(env.SUPABASE_URL ?? "").hostname.split(".")[0] ?? null;
+    } catch {
+      supabaseRef = null;
+    }
+
+    return jsonResponse({
+      status: "ok",
+      phase: "surprise-e2e-precheck",
+      surprise_delivery_enabled: isSurpriseDeliveryFeatureEnabled(env),
+      production_cron_schedule: "* * * * *",
+      supabase_ref_fingerprint: supabaseRef,
+      surprise_delivery_schema: schema,
+      letters_due_now: dueNow,
+      due_letters: dueLetters ?? [],
+      latest_scheduler_run: latestSchedulerRun,
+      surprise_sealed_letters: surpriseSealed ?? 0,
+      internal_test_entitlements: internalTestEntitlements ?? 0,
+      non_internal_test_entitlements: nonInternalEntitlements ?? 0,
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "precheck_failed";
+    return jsonResponse({ status: "error", error: "precheck_failed", message }, 500);
+  }
 }
 
 /** POST /v1/production/ops/issue-internal-test-entitlement */

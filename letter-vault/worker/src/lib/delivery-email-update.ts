@@ -156,7 +156,21 @@ export async function applyDeliveryEmailUpdate(
 
     }
 
-
+    const { checkSurpriseDeliverySchema } = await import("./surprise-schema");
+    const schema = await checkSurpriseDeliverySchema(env);
+    if (!schema.ready) {
+      return jsonResponse(
+        {
+          status: "error",
+          error: "surprise_schema_not_ready",
+          message:
+            schema.migration_hint ??
+            "Surprise delivery is not set up on production yet. Run migrations 009 and 010 in the production Supabase SQL Editor.",
+          surprise_delivery_schema: schema,
+        },
+        503,
+      );
+    }
 
     const saveSafeguard = evaluateSurpriseSaveSafeguards({
 

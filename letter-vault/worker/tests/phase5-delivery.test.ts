@@ -61,10 +61,11 @@ describe("future delivery template", () => {
     const html = buildFutureDeliveryHtml({
       letterBodyPlaintext: "DUMMY: test letter body",
       deliveryDateFormatted: "June 15, 2027",
+      variant: "myself",
     });
     expect(html).toContain("You asked us to send you this today");
     expect(html).toContain("DUMMY: test letter body");
-    expect(buildFutureDeliverySubject()).toBe(
+    expect(buildFutureDeliverySubject("myself")).toBe(
       "You asked us to send you this today",
     );
   });
@@ -73,6 +74,7 @@ describe("future delivery template", () => {
     const text = buildFutureDeliveryText({
       letterBodyPlaintext: "DUMMY: plaintext in email only",
       deliveryDateFormatted: "June 15, 2027",
+      variant: "myself",
     });
     expect(text).toContain("DUMMY: plaintext in email only");
   });

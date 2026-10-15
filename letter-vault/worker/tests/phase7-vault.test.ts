@@ -10,6 +10,8 @@ import {
 
   generateRecurringSlots,
 
+  formatRecipientDisplayLabel,
+
   formatWrittenDate,
 
   isFutureDelivery,
@@ -164,18 +166,17 @@ describe("collection slot generation", () => {
 
 
 
-  it("rejects selection when fewer future-valid options than purchased count", () => {
+  it("accepts customer-defined ages not limited by template milestone list", () => {
     const narrow = { milestones: [13, 16, 18] };
+    const ages = [57, 63, 70, 80, 100];
     const validation = validateMilestoneSelection(
-      "2012-06-15",
-      [],
+      "1970-06-15",
+      ages,
       5,
       narrow,
       now,
     );
-    expect(validation.ok).toBe(false);
-    expect(validation.code).toBe("insufficient_future_milestone_options");
-    expect(validation.future_valid_count).toBeLessThan(5);
+    expect(validation.ok).toBe(true);
   });
 
 
@@ -205,25 +206,15 @@ describe("collection slot generation", () => {
 
 
   it("rejects past milestone in selection", () => {
-
     const validation = validateMilestoneSelection(
-
       "2010-06-15",
-
       [16, 18, 21, 25, 30],
-
       5,
-
       config,
-
       now,
-
     );
-
     expect(validation.ok).toBe(false);
-
     expect(validation.code).toBe("milestone_in_past");
-
   });
 
 
@@ -560,6 +551,23 @@ describe("phase 7 customer UI exists", () => {
 });
 
 
+
+describe("recipient display label", () => {
+  it("combines name and relationship for FREE_COLLECTION slots", () => {
+    expect(
+      formatRecipientDisplayLabel({
+        relationship: "My daughter",
+        recipient_name: "Emma",
+      }),
+    ).toBe("Emma · My daughter");
+  });
+
+  it("falls back to relationship only when name absent", () => {
+    expect(formatRecipientDisplayLabel({ relationship: "My daughter" })).toBe(
+      "My daughter",
+    );
+  });
+});
 
 describe("draft local storage contract", () => {
 

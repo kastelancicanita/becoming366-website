@@ -27,6 +27,16 @@ function stagingEnv(overrides: Partial<Env> = {}): Env {
   };
 }
 
+vi.mock("../src/lib/surprise-schema", () => ({
+  checkSurpriseDeliverySchema: vi.fn(async () => ({
+    ready: true,
+    delivery_email_mode_column: true,
+    surprise_declarations_table: true,
+    schema_version: "phase8b_s3",
+    migration_hint: null,
+  })),
+}));
+
 vi.mock("../src/db/service-client", () => ({
   createServiceSupabaseClient: vi.fn(),
 }));
@@ -137,7 +147,9 @@ describe("management session client reuse", () => {
 describe("progress indicator encoding regression", () => {
   it("uses CSS middle-dot separators instead of raw unicode in app.js", () => {
     const appJs = readFileSync(join(LETTER_VAULT_ROOT, "js", "app.js"), "utf8");
-    expect(appJs).toContain("<span>Recipient</span><span>Date</span>");
+    expect(appJs).toContain(
+      "<span>Recipient</span><span>Your name</span><span>Date</span>",
+    );
     expect(appJs).not.toMatch(/Recipient\s[\u00b7\u2022·]\sDate/);
   });
 

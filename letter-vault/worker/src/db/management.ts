@@ -9,6 +9,7 @@ import {
   maskEmail,
 } from "../crypto/management-token";
 import type { Env } from "../env";
+import { getAccessPepper } from "../lib/env-secrets";
 
 function client(env: Env) {
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
@@ -20,9 +21,7 @@ function client(env: Env) {
 }
 
 function pepper(env: Env): string {
-  const p = env.LETTER_VAULT_STAGING_ADMIN_TOKEN;
-  if (!p) throw new Error("management_pepper_not_configured");
-  return p;
+  return getAccessPepper(env);
 }
 
 export async function findLetterByIdAndPurchaser(
@@ -152,12 +151,83 @@ export async function getLetterManagementMetadata(
   const { data, error } = await client(env)
     .from("letter_vault_letters")
     .select(
-      "id, purchaser_email, recipient_email, delivery_at, delivery_timezone, status, delivery_email_verified_at, delivery_email_mode, sent_at, created_at",
+      "id, purchaser_email, recipient_email, delivery_at, delivery_timezone, status, delivery_email_verified_at, delivery_email_mode, sent_at, created_at, entitlement_ref",
     )
     .eq("id", letterId)
     .maybeSingle();
 
   if (error || !data) return null;
+
+  const { letterDeliveryEmailPublicFields } = await import(
+    "../lib/letter-delivery-display"
+  );
+
+  let pendingNewEmail: string | null =
+    (await fetchPendingDeliveryEmailChange(env, letterId))?.new_email ?? null;
+
+  let resolvedLetter = {
+    recipient_email: data.recipient_email as string | null,
+    delivery_email_verified_at: data.delivery_email_verified_at as string | null,
+    delivery_email_mode: data.delivery_email_mode as string | null,
+  };
+
+  if (data.entitlement_ref) {
+    const { fetchEntitlementProduct } = await import("./vault");
+    const { resolveScheduledDeliveryRecipient } = await import(
+      "./collection-delivery"
+    );
+    const { isPredefinedCollectionMechanism } = await import(
+      "../lib/predefined-collection"
+    );
+    const entitlement = await fetchEntitlementProduct(
+      env,
+      data.entitlement_ref as string,
+    );
+    if (
+      isPredefinedCollectionMechanism(entitlement?.collection_mechanism ?? null)
+    ) {
+      const resolved = await resolveScheduledDeliveryRecipient(env, {
+        id: data.id as string,
+        entitlement_ref: data.entitlement_ref as string,
+        recipient_email: data.recipient_email as string | null,
+        delivery_email_verified_at: data.delivery_email_verified_at as
+          | string
+          | null,
+        delivery_email_mode: data.delivery_email_mode as string | null,
+      });
+      resolvedLetter = {
+        recipient_email: resolved.recipient_email,
+        delivery_email_verified_at: resolved.delivery_email_verified_at,
+        delivery_email_mode: resolved.delivery_email_mode,
+      };
+      const { fetchPendingCollectionDeliveryChange } = await import(
+        "./collection-delivery"
+      );
+      const { fetchCollectionForEntitlement } = await import(
+        "./collection-delivery"
+      );
+      const collection = await fetchCollectionForEntitlement(
+        env,
+        data.entitlement_ref as string,
+      );
+      if (collection) {
+        const collectionPending = await fetchPendingCollectionDeliveryChange(
+          env,
+          collection.id,
+        );
+        if (collectionPending) {
+          pendingNewEmail = collectionPending.new_email;
+        }
+      }
+    }
+  }
+
+  const deliveryFields = letterDeliveryEmailPublicFields(
+    resolvedLetter,
+    pendingNewEmail,
+  );
+
+  const { isLetterCancellable } = await import("../lib/letter-cancellation");
 
   return {
     letter_id: data.id,
@@ -165,14 +235,54 @@ export async function getLetterManagementMetadata(
     scheduled_delivery_at: data.delivery_at,
     delivery_timezone: data.delivery_timezone,
     delivery_status: data.status,
-    delivery_email_masked: data.recipient_email
-      ? maskEmail(data.recipient_email)
-      : null,
-    delivery_email_verified: Boolean(data.delivery_email_verified_at),
-    delivery_email_mode: data.delivery_email_mode ?? null,
-    has_delivery_email: Boolean(data.recipient_email),
+    cancellable: isLetterCancellable(data.status),
+    delivery_email_masked: deliveryFields.delivery_email_masked,
+    pending_delivery_email_masked: deliveryFields.pending_delivery_email_masked,
+    delivery_email_verified: Boolean(resolvedLetter.delivery_email_verified_at),
+    delivery_email_mode: deliveryFields.delivery_email_mode,
+    has_delivery_email: deliveryFields.has_delivery_email,
+    delivery_email_pending_verification:
+      deliveryFields.delivery_email_pending_verification,
     letter_body_in_response: false,
   };
+}
+
+export async function fetchPendingDeliveryEmailChange(
+  env: Env,
+  letterId: string,
+): Promise<{ new_email: string } | null> {
+  const { data, error } = await client(env)
+    .from("letter_vault_delivery_email_changes")
+    .select("new_email, expires_at")
+    .eq("letter_id", letterId)
+    .eq("status", "pending")
+    .maybeSingle();
+
+  if (error || !data || isExpired(data.expires_at)) return null;
+  return { new_email: data.new_email as string };
+}
+
+export async function fetchPendingDeliveryEmailChangesByLetterIds(
+  env: Env,
+  letterIds: string[],
+): Promise<Map<string, string>> {
+  if (letterIds.length === 0) return new Map();
+
+  const { data, error } = await client(env)
+    .from("letter_vault_delivery_email_changes")
+    .select("letter_id, new_email, expires_at")
+    .in("letter_id", letterIds)
+    .eq("status", "pending");
+
+  if (error) throw new Error(error.message);
+
+  const map = new Map<string, string>();
+  for (const row of data ?? []) {
+    if (!isExpired(row.expires_at as string)) {
+      map.set(row.letter_id as string, row.new_email as string);
+    }
+  }
+  return map;
 }
 
 export async function createDeliveryEmailChange(

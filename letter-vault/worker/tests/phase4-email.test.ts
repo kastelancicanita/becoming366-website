@@ -96,6 +96,29 @@ describe("seal confirmation template", () => {
     expect(html).toContain("Then forget about it. We'll remember.");
   });
 
+  it("includes collection context when provided", () => {
+    const html = buildSealConfirmationHtml({
+      deliveryDateIso: "2027-06-15",
+      publicLetterId: "LV-ABCD1234",
+      collectionSlotIndex: 2,
+      collectionSlotTotal: 5,
+      recipientLabel: "My daughter",
+    });
+    const text = buildSealConfirmationText({
+      deliveryDateIso: "2027-06-15",
+      publicLetterId: "LV-ABCD1234",
+      collectionSlotIndex: 2,
+      collectionSlotTotal: 5,
+      recipientLabel: "My daughter",
+    });
+    expect(html).toContain("Letter 2 of 5 in your collection has been sealed.");
+    expect(html).toContain("For:</strong> My daughter");
+    expect(html).toContain("LV-ABCD1234");
+    expect(text).toContain("Letter 2 of 5 in your collection has been sealed.");
+    expect(text).toContain("For: My daughter");
+    expect(text).toContain("Your Letter ID: LV-ABCD1234");
+  });
+
   it("includes operational instructions only", () => {
     const text = buildSealConfirmationText({ deliveryDateIso: "2027-06-15" });
     expect(text).toContain("letters@vault.becoming366.com");

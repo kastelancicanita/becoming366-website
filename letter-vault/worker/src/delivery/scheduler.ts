@@ -5,6 +5,7 @@ import {
   fetchDueLetterCandidates,
   finishDeliveryAttempt,
   finishSchedulerRun,
+  isLetterContentPurged,
   letterToEnvelope,
   recoverStaleProcessingLetters,
   startDeliveryAttempt,
@@ -26,6 +27,7 @@ import {
   buildFutureDeliverySubject,
   buildFutureDeliveryText,
 } from "../email/templates/future-delivery";
+import { resolveFutureDeliveryEnvelopeVariant } from "../lib/future-delivery-envelope";
 import { futureLetterDeliveryIdempotencyKey } from "../lib/idempotency-keys";
 import {
   evaluateSurpriseSendGate,
@@ -35,7 +37,23 @@ import {
   evaluateRecipientBodyDelivery,
   type DeliveryProviderId,
 } from "../lib/surprise-delivery-policy";
+import { resolveScheduledDeliveryRecipient } from "../db/collection-delivery";
+import { alertSchedulerRunFailed } from "../db/ops-alerts";
 import type { Env } from "../env";
+import { recipientPrivacyNoticeUrl } from "../lib/privacy-policy-constants";
+
+async function letterWithResolvedDelivery(
+  env: Env,
+  letter: LetterRow,
+): Promise<LetterRow> {
+  const resolved = await resolveScheduledDeliveryRecipient(env, letter);
+  return {
+    ...letter,
+    recipient_email: resolved.recipient_email,
+    delivery_email_verified_at: resolved.delivery_email_verified_at,
+    delivery_email_mode: resolved.delivery_email_mode,
+  };
+}
 
 export interface SchedulerResult {
   run_id: string;
@@ -85,11 +103,16 @@ export async function processClaimedLetter(
   masterKey: string,
   providerId: DeliveryProviderId,
 ): Promise<"sent" | "failed"> {
-  const attemptNumber = letter.attempt_count + 1;
-  const attempt = await startDeliveryAttempt(env, letter.id, attemptNumber);
+  const effectiveLetter = await letterWithResolvedDelivery(env, letter);
+  if (isLetterContentPurged(effectiveLetter)) {
+    return "failed";
+  }
+
+  const attemptNumber = effectiveLetter.attempt_count + 1;
+  const attempt = await startDeliveryAttempt(env, effectiveLetter.id, attemptNumber);
 
   try {
-    const envelope = letterToEnvelope(letter);
+    const envelope = letterToEnvelope(effectiveLetter);
     const valid = await verifyEnvelope(masterKey, envelope);
     if (!valid) {
       await finishDeliveryAttempt(env, attempt.id, {
@@ -97,8 +120,11 @@ export async function processClaimedLetter(
         error_category: "decrypt_verify",
         error_code: "content_hash_mismatch",
       });
-      await updateLetterAfterDelivery(env, letter.id, {
-        status: letter.attempt_count + 1 >= letter.max_attempts ? "FAILED" : "RETRY_REQUIRED",
+      await updateLetterAfterDelivery(env, effectiveLetter.id, {
+        status:
+          effectiveLetter.attempt_count + 1 >= effectiveLetter.max_attempts
+            ? "FAILED"
+            : "RETRY_REQUIRED",
         attempt_count: attemptNumber,
         last_error_category: "decrypt_verify",
         clear_lease: true,
@@ -130,21 +156,33 @@ export async function processClaimedLetter(
     const deliveryFormatted = formatDeliveryDate(
       letter.delivery_at.slice(0, 10),
     );
+    const envelopeVariant = await resolveFutureDeliveryEnvelopeVariant(
+      env,
+      effectiveLetter,
+    );
+    const noticeUrl =
+      envelopeVariant === "other" ? recipientPrivacyNoticeUrl(env) : null;
     const html = buildFutureDeliveryHtml({
       letterBodyPlaintext: letterBody,
       deliveryDateFormatted: deliveryFormatted,
+      variant: envelopeVariant,
+      recipientPrivacyNoticeUrl: noticeUrl,
+      senderDisplayName: effectiveLetter.sender_display_name ?? null,
     });
     const text = buildFutureDeliveryText({
       letterBodyPlaintext: letterBody,
       deliveryDateFormatted: deliveryFormatted,
+      variant: envelopeVariant,
+      recipientPrivacyNoticeUrl: noticeUrl,
+      senderDisplayName: effectiveLetter.sender_display_name ?? null,
     });
 
-    const idempotencyKey = futureLetterDeliveryIdempotencyKey(letter.id);
+    const idempotencyKey = futureLetterDeliveryIdempotencyKey(effectiveLetter.id);
     const { row: outbound, duplicate } = await insertOutboundQueued(env, {
       idempotency_key: idempotencyKey,
-      recipient_email: letter.recipient_email!,
-      delivery_date: letter.delivery_at.slice(0, 10),
-      letter_ref: letter.id,
+      recipient_email: effectiveLetter.recipient_email!,
+      delivery_date: effectiveLetter.delivery_at.slice(0, 10),
+      letter_ref: effectiveLetter.id,
       email_type: "future_delivery",
       provider: providerId,
     });
@@ -168,11 +206,11 @@ export async function processClaimedLetter(
 
     const provider = getDeliveryProvider(providerId);
     const sendResult = await provider.sendFutureDelivery(env, {
-      to: letter.recipient_email!,
-      subject: buildFutureDeliverySubject(),
+      to: effectiveLetter.recipient_email!,
+      subject: buildFutureDeliverySubject(envelopeVariant),
       html,
       text,
-      letterId: letter.id,
+      letterId: effectiveLetter.id,
     });
 
     if (outbound) {
@@ -254,7 +292,8 @@ export async function runDeliveryScheduler(
     const candidates = await fetchDueLetterCandidates(env, nowIso, 20);
 
     for (const candidate of candidates) {
-      const deliveryDecision = evaluateRecipientBodyDelivery(env, candidate);
+      const resolvedCandidate = await letterWithResolvedDelivery(env, candidate);
+      const deliveryDecision = evaluateRecipientBodyDelivery(env, resolvedCandidate);
       if (!deliveryDecision.allowed) {
         if (deliveryDecision.reason === "recipient_not_ready") {
           await markAwaitingDeliveryEmail(env, candidate.id);
@@ -264,7 +303,7 @@ export async function runDeliveryScheduler(
         continue;
       }
 
-      if (await deferSurpriseSendIfBlocked(env, candidate)) {
+      if (await deferSurpriseSendIfBlocked(env, resolvedCandidate)) {
         lettersDeferredSafeguard++;
         continue;
       }
@@ -310,6 +349,7 @@ export async function runDeliveryScheduler(
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : "scheduler_failed";
+    void alertSchedulerRunFailed(env, message);
     await finishSchedulerRun(env, run.id, {
       letters_due_count: lettersDue,
       letters_claimed: lettersClaimed,
@@ -351,8 +391,16 @@ export async function processSingleLetter(
   const letter = await fetchLetterById(env, letterId);
   if (!letter) return { claimed: false, outcome: "failed" };
 
+  if (isLetterContentPurged(letter)) {
+    return { claimed: false, outcome: "failed" };
+  }
+
   if (letter.status === "SENT" || letter.status === "DELIVERED") {
     return { claimed: false, outcome: "already_sent" };
+  }
+
+  if (letter.status === "CANCELLED") {
+    return { claimed: false, outcome: "failed" };
   }
 
   const nowIso = new Date().toISOString();
@@ -363,7 +411,8 @@ export async function processSingleLetter(
   const masterKey = env.LETTER_VAULT_MASTER_KEY_V1;
   if (!masterKey) return { claimed: false, outcome: "failed" };
 
-  const deliveryDecision = evaluateRecipientBodyDelivery(env, letter);
+  const resolvedLetter = await letterWithResolvedDelivery(env, letter);
+  const deliveryDecision = evaluateRecipientBodyDelivery(env, resolvedLetter);
   if (!deliveryDecision.allowed) {
     if (deliveryDecision.reason === "recipient_not_ready") {
       await markAwaitingDeliveryEmail(env, letterId);
@@ -372,7 +421,7 @@ export async function processSingleLetter(
     return { claimed: false, outcome: "blocked_compliant_provider" };
   }
 
-  if (await deferSurpriseSendIfBlocked(env, letter)) {
+  if (await deferSurpriseSendIfBlocked(env, resolvedLetter)) {
     return { claimed: false, outcome: "blocked_compliant_provider" };
   }
 

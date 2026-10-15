@@ -36,6 +36,7 @@ import {
   handleManagementActivateGet,
   handleManagementActivatePost,
   handleManagementRequest,
+  handleManagementLetterCancel,
   handleManagementSessionView,
   handleManagementTestAudit,
   handleManagementTestMintToken,
@@ -44,11 +45,20 @@ import {
   handleManagementTestTokenStorage,
 } from "./routes/management";
 import {
+  handleAccessRecoveryComplete,
+  handleAccessRecoveryPreview,
+  handleAccessRecoveryRequest,
+} from "./routes/access-recovery";
+import {
+  handleVaultCollectionCancelRemaining,
+  handleVaultCollectionDeliveryEmail,
   handleVaultCollectionInit,
   handleVaultCollectionMilestoneOptions,
+  handleVaultCollectionRecipientSetup,
   handleVaultCollectionRecurringPreview,
   handleVaultDeliveryEmailRequest,
   handleVaultEnter,
+  handleVaultLetterCancel,
   handleVaultSinglePrepare,
   handleVaultSlotSeal,
   handleVaultSlotUpdate,
@@ -58,12 +68,39 @@ import {
 import {
   handleProductionIssueInternalTestEntitlement,
   handleProductionRevokeInternalTestEntitlement,
+  handleProductionSurpriseE2ePrecheck,
 } from "./routes/production-entitlements";
+import {
+  handleProductionCloseUndeliverable,
+  handleProductionExpeditedPurge,
+} from "./routes/production-retention-ops";
+import { handleProductionRecipientObjection } from "./routes/production-privacy-ops";
+import {
+  handleVaultAcceptMinorGuardian,
+  handleVaultAcceptPurchaserPolicy,
+  handleVaultPrivacyStatus,
+} from "./routes/privacy";
+import { handleStagingRecipientObjection } from "./routes/staging-privacy-ops";
+import { handleStagingOpsTestAlert } from "./routes/staging-ops-alerts";
+import {
+  handleStagingRetentionBackdatePurgeDue,
+  handleStagingRetentionCloseUndeliverable,
+  handleStagingRetentionExpeditedPurge,
+  handleStagingRetentionLetterSnapshot,
+  handleStagingRetentionMarkSentForTest,
+  handleStagingRetentionRunCleanup,
+} from "./routes/staging-retention-ops";
+import {
+  handleProductionInternalTestLetterStatus,
+  handleProductionTriggerInternalTestSurpriseDelivery,
+} from "./routes/production-surprise-ops";
 import {
   handleMailerSendWebhook,
   handleResendWebhook,
   handleStagingWebhookSimulate,
 } from "./routes/webhooks";
+import { isCronSchedulerEnvironment } from "./lib/cron-scheduler-env";
+import { runRetentionCleanupJob } from "./retention/cleanup";
 
 function notFound(): Response {
   return Response.json(
@@ -104,6 +141,42 @@ const worker = {
       request.method === "POST"
     ) {
       return handleProductionRevokeInternalTestEntitlement(request, env);
+    }
+    if (
+      pathname === "/v1/production/ops/surprise-e2e-precheck" &&
+      request.method === "GET"
+    ) {
+      return handleProductionSurpriseE2ePrecheck(request, env);
+    }
+    if (
+      pathname === "/v1/production/ops/internal-test-letter-status" &&
+      request.method === "GET"
+    ) {
+      return handleProductionInternalTestLetterStatus(request, env);
+    }
+    if (
+      pathname === "/v1/production/ops/trigger-internal-test-surprise-delivery" &&
+      request.method === "POST"
+    ) {
+      return handleProductionTriggerInternalTestSurpriseDelivery(request, env);
+    }
+    if (
+      pathname === "/v1/production/ops/privacy/expedited-purge" &&
+      request.method === "POST"
+    ) {
+      return handleProductionExpeditedPurge(request, env);
+    }
+    if (
+      pathname === "/v1/production/ops/letters/close-undeliverable" &&
+      request.method === "POST"
+    ) {
+      return handleProductionCloseUndeliverable(request, env);
+    }
+    if (
+      pathname === "/v1/production/ops/privacy/recipient-objection" &&
+      request.method === "POST"
+    ) {
+      return handleProductionRecipientObjection(request, env);
     }
 
     if (pathname === "/v1/webhooks/resend" && request.method === "POST") {
@@ -224,6 +297,49 @@ const worker = {
       return handleSimulateStaleLease(request, env, staleMatch[1]);
     }
 
+    if (
+      pathname === "/v1/staging/ops/test-alert" &&
+      request.method === "POST"
+    ) {
+      return handleStagingOpsTestAlert(request, env);
+    }
+    if (
+      pathname === "/v1/staging/retention/run-cleanup" &&
+      request.method === "POST"
+    ) {
+      return handleStagingRetentionRunCleanup(request, env);
+    }
+    if (
+      pathname === "/v1/staging/retention/backdate-purge-due" &&
+      request.method === "POST"
+    ) {
+      return handleStagingRetentionBackdatePurgeDue(request, env);
+    }
+    if (
+      pathname === "/v1/staging/retention/mark-sent-for-test" &&
+      request.method === "POST"
+    ) {
+      return handleStagingRetentionMarkSentForTest(request, env);
+    }
+    if (
+      pathname === "/v1/staging/retention/expedited-purge" &&
+      request.method === "POST"
+    ) {
+      return handleStagingRetentionExpeditedPurge(request, env);
+    }
+    if (
+      pathname === "/v1/staging/retention/close-undeliverable" &&
+      request.method === "POST"
+    ) {
+      return handleStagingRetentionCloseUndeliverable(request, env);
+    }
+    if (
+      pathname === "/v1/staging/retention/letter-snapshot" &&
+      request.method === "GET"
+    ) {
+      return handleStagingRetentionLetterSnapshot(request, env);
+    }
+
     // Phase 6 — management access + delivery email updates (staging dummy data)
     if (
       pathname === "/v1/staging/management/request" &&
@@ -248,6 +364,12 @@ const worker = {
       request.method === "GET"
     ) {
       return respond(handleManagementSessionView(request, env));
+    }
+    if (
+      pathname === "/v1/staging/management/letters/cancel" &&
+      request.method === "POST"
+    ) {
+      return respond(handleManagementLetterCancel(request, env));
     }
     if (
       pathname === "/v1/staging/management/delivery-email/request" &&
@@ -310,6 +432,24 @@ const worker = {
     if (pathname === "/v1/vault/enter" && request.method === "POST") {
       return respond(handleVaultEnter(request, env));
     }
+    if (
+      pathname === "/v1/vault/access-recovery/request" &&
+      request.method === "POST"
+    ) {
+      return respond(handleAccessRecoveryRequest(request, env));
+    }
+    if (
+      pathname === "/v1/vault/access-recovery/preview" &&
+      request.method === "POST"
+    ) {
+      return respond(handleAccessRecoveryPreview(request, env));
+    }
+    if (
+      pathname === "/v1/vault/access-recovery/complete" &&
+      request.method === "POST"
+    ) {
+      return respond(handleAccessRecoveryComplete(request, env));
+    }
     if (pathname === "/v1/vault/state" && request.method === "GET") {
       return respond(handleVaultState(request, env));
     }
@@ -328,6 +468,27 @@ const worker = {
     ) {
       return respond(handleVaultCollectionRecurringPreview(request, env));
     }
+    if (
+      pathname === "/v1/vault/collection/recipient-setup" &&
+      request.method === "POST"
+    ) {
+      return respond(handleVaultCollectionRecipientSetup(request, env));
+    }
+    if (
+      pathname === "/v1/vault/collection/delivery-email" &&
+      request.method === "POST"
+    ) {
+      return respond(handleVaultCollectionDeliveryEmail(request, env));
+    }
+    if (
+      pathname === "/v1/vault/collection/cancel-remaining" &&
+      request.method === "POST"
+    ) {
+      return respond(handleVaultCollectionCancelRemaining(request, env));
+    }
+    if (pathname === "/v1/vault/letters/cancel" && request.method === "POST") {
+      return respond(handleVaultLetterCancel(request, env));
+    }
     if (pathname === "/v1/vault/single/prepare" && request.method === "POST") {
       return respond(handleVaultSinglePrepare(request, env));
     }
@@ -339,6 +500,31 @@ const worker = {
     }
     if (pathname === "/v1/vault/unicode-test" && request.method === "POST") {
       return respond(handleVaultUnicodeTest(request, env));
+    }
+    if (pathname === "/v1/vault/support/contact" && request.method === "POST") {
+      const { handleVaultSupportContact } = await import("./routes/support");
+      return respond(handleVaultSupportContact(request, env));
+    }
+    if (pathname === "/v1/vault/privacy/status" && request.method === "GET") {
+      return respond(handleVaultPrivacyStatus(request, env));
+    }
+    if (
+      pathname === "/v1/vault/privacy/accept-purchaser-policy" &&
+      request.method === "POST"
+    ) {
+      return respond(handleVaultAcceptPurchaserPolicy(request, env));
+    }
+    if (
+      pathname === "/v1/vault/privacy/accept-minor-guardian" &&
+      request.method === "POST"
+    ) {
+      return respond(handleVaultAcceptMinorGuardian(request, env));
+    }
+    if (
+      pathname === "/v1/staging/ops/privacy/recipient-objection" &&
+      request.method === "POST"
+    ) {
+      return handleStagingRecipientObjection(request, env);
     }
     const vaultSlotMatch = pathname.match(
       /^\/v1\/vault\/slots\/([0-9a-f-]{36})$/,
@@ -357,11 +543,15 @@ const worker = {
   },
 
   async scheduled(
-    _event: ScheduledEvent,
+    event: ScheduledEvent,
     env: Env,
     ctx: ExecutionContext,
   ): Promise<void> {
-    if (env.VAULT_ENV?.toLowerCase() !== "staging") return;
+    if (!isCronSchedulerEnvironment(env)) return;
+    if (event.cron === "0 4 * * *") {
+      ctx.waitUntil(runRetentionCleanupJob(env, "cron"));
+      return;
+    }
     ctx.waitUntil(runDeliveryScheduler(env, "cron"));
   },
 };

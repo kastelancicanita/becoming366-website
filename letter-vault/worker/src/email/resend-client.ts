@@ -17,6 +17,7 @@ export async function sendViaResend(
     subject: string;
     html: string;
     text: string;
+    replyTo?: string;
   },
 ): Promise<ResendSendResult> {
   const apiKey = env.RESEND_API_KEY;
@@ -38,6 +39,7 @@ export async function sendViaResend(
     body: JSON.stringify({
       from: VAULT_SENDER,
       to: [input.to],
+      ...(input.replyTo ? { reply_to: [input.replyTo] } : {}),
       subject: input.subject,
       html: input.html,
       text: input.text,

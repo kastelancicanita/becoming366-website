@@ -5,6 +5,10 @@
 
 export interface SealConfirmationTemplateInput {
   deliveryDateIso: string;
+  publicLetterId?: string;
+  collectionSlotIndex?: number;
+  collectionSlotTotal?: number;
+  recipientLabel?: string;
 }
 
 export function formatDeliveryDate(isoDate: string): string {
@@ -18,6 +22,45 @@ export function formatDeliveryDate(isoDate: string): string {
   });
 }
 
+function buildCollectionHeadline(input: SealConfirmationTemplateInput): string {
+  if (
+    input.collectionSlotIndex != null &&
+    input.collectionSlotTotal != null &&
+    input.collectionSlotTotal > 1
+  ) {
+    return `Letter ${input.collectionSlotIndex} of ${input.collectionSlotTotal} in your collection has been sealed.`;
+  }
+  return "Your letter is sealed.";
+}
+
+function buildContextHtml(input: SealConfirmationTemplateInput): string {
+  const parts: string[] = [];
+  if (input.recipientLabel?.trim()) {
+    parts.push(`<p><strong>For:</strong> ${input.recipientLabel.trim()}</p>`);
+  }
+  parts.push(
+    `<p><strong>Scheduled delivery:</strong> ${formatDeliveryDate(input.deliveryDateIso)}</p>`,
+  );
+  if (input.publicLetterId?.trim()) {
+    parts.push(
+      `<p><strong>Your Letter ID:</strong> ${input.publicLetterId.trim()}</p>`,
+    );
+  }
+  return parts.join("\n  ");
+}
+
+function buildContextTextLines(input: SealConfirmationTemplateInput): string[] {
+  const lines: string[] = [];
+  if (input.recipientLabel?.trim()) {
+    lines.push(`For: ${input.recipientLabel.trim()}`);
+  }
+  lines.push(`Scheduled delivery: ${formatDeliveryDate(input.deliveryDateIso)}`);
+  if (input.publicLetterId?.trim()) {
+    lines.push(`Your Letter ID: ${input.publicLetterId.trim()}`);
+  }
+  return lines;
+}
+
 export function buildSealConfirmationSubject(): string {
   return "Your letter is sealed";
 }
@@ -25,15 +68,16 @@ export function buildSealConfirmationSubject(): string {
 export function buildSealConfirmationHtml(
   input: SealConfirmationTemplateInput,
 ): string {
-  const deliveryFormatted = formatDeliveryDate(input.deliveryDateIso);
+  const headline = buildCollectionHeadline(input);
+  const contextHtml = buildContextHtml(input);
 
   return `<!DOCTYPE html>
 <html lang="en">
 <head><meta charset="utf-8"><title>Your letter is sealed</title></head>
 <body style="font-family: Georgia, 'Times New Roman', serif; color: #1a1a1a; line-height: 1.6; max-width: 560px; margin: 0 auto; padding: 24px;">
-  <p style="font-size: 18px;">Your letter is sealed.</p>
+  <p style="font-size: 18px;">${headline}</p>
   <p>Then forget about it. We'll remember.</p>
-  <p><strong>Scheduled delivery:</strong> ${deliveryFormatted}</p>
+  ${contextHtml}
   <hr style="border: none; border-top: 1px solid #ddd; margin: 24px 0;">
   <p style="font-size: 14px; color: #444;">
     <strong>Please add</strong> <a href="mailto:letters@vault.becoming366.com">letters@vault.becoming366.com</a>
@@ -55,14 +99,15 @@ export function buildSealConfirmationHtml(
 export function buildSealConfirmationText(
   input: SealConfirmationTemplateInput,
 ): string {
-  const deliveryFormatted = formatDeliveryDate(input.deliveryDateIso);
+  const headline = buildCollectionHeadline(input);
+  const contextLines = buildContextTextLines(input);
 
   return [
-    "Your letter is sealed.",
+    headline,
     "",
     "Then forget about it. We'll remember.",
     "",
-    `Scheduled delivery: ${deliveryFormatted}`,
+    ...contextLines,
     "",
     "Please add letters@vault.becoming366.com to your contacts.",
     "If this message is in Spam/Junk, mark it as Not Spam.",

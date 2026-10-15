@@ -6,6 +6,16 @@ const deferSurpriseLetterForSafeguard = vi.fn(async () => {});
 const fetchSurpriseDeclaration = vi.fn(async () => null as null);
 const auditDeliveryEmail = vi.fn(async () => {});
 
+vi.mock("../src/lib/surprise-schema", () => ({
+  checkSurpriseDeliverySchema: vi.fn(async () => ({
+    ready: true,
+    delivery_email_mode_column: true,
+    surprise_declarations_table: true,
+    schema_version: "phase8b_s3",
+    migration_hint: null,
+  })),
+}));
+
 vi.mock("../src/db/recipient-suppression", () => ({
   isRecipientSuppressed: vi.fn(async () => false),
   upsertRecipientSuppression: vi.fn(async () => {}),

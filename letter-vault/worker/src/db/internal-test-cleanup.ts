@@ -191,6 +191,14 @@ export async function deleteInternalTestEntitlement(
     (await db.from("letter_vault_vault_sessions").delete().eq("entitlement_id", entitlementId))
       .error,
   );
+  throwIfError(
+    (
+      await db
+        .from("letter_vault_access_recovery_tokens")
+        .delete()
+        .eq("entitlement_id", entitlementId)
+    ).error,
+  );
 
   throwIfError(
     (await db.from("letter_vault_entitlements").delete().eq("id", entitlementId)).error,
