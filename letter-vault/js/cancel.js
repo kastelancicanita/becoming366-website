@@ -5,14 +5,25 @@
 
   let pendingAction = null;
 
+  function tr(message) {
+    return window.LvI18n && typeof LvI18n.t === "function" ? LvI18n.t(message) : message;
+  }
+
   function formatCancelDate(iso) {
-    if (!iso) return "its scheduled date";
-    return new Date(iso).toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-      timeZone: "UTC",
-    });
+    if (!iso) return tr("its scheduled date");
+    const locale =
+      window.LvI18n && typeof LvI18n.getLang === "function" && LvI18n.getLang() === "hr"
+        ? "hr-HR"
+        : "en-US";
+    return new Date(iso)
+      .toLocaleDateString(locale, {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+        timeZone: "UTC",
+      })
+      .replace(/\.\s*$/, "")
+      .replace(/\.\./g, ".");
   }
 
   function showCancelModal(config) {
@@ -21,11 +32,13 @@
     const title = $("cancel-modal-title");
     const body = $("cancel-modal-body");
     const confirmBtn = $("cancel-modal-confirm");
+    const keepBtn = $("cancel-modal-keep");
     if (!modal || !title || !body || !confirmBtn) return;
 
-    title.textContent = config.title;
+    title.textContent = tr(config.title);
     body.innerHTML = config.bodyHtml;
-    confirmBtn.textContent = config.confirmLabel || "CANCEL LETTER";
+    confirmBtn.textContent = tr(config.confirmLabel || "CANCEL LETTER");
+    if (keepBtn) keepBtn.textContent = tr(config.keepLabel || "KEEP LETTER");
     modal.hidden = false;
     modal.setAttribute("aria-hidden", "false");
     document.body.classList.add("cancel-modal-open");
@@ -98,12 +111,17 @@
       if (!publicLetterId && channel === "vault") return;
 
       showCancelModal({
-        title: "CANCEL THIS LETTER?",
+        title: "Do you want to cancel this letter?",
         bodyHtml:
-          "<p>This letter is scheduled for <strong>" +
-          formatCancelDate(deliveryAt) +
-          "</strong>.</p>" +
-          "<p>If you cancel it, it will not be delivered.</p>",
+          "<p>" +
+          tr("This letter is scheduled for {date}.").replace(
+            "{date}",
+            "<strong>" + formatCancelDate(deliveryAt) + "</strong>",
+          ) +
+          "</p>" +
+          "<p>" +
+          tr("If you cancel it, it will not be delivered.") +
+          "</p>",
         confirmLabel: "CANCEL LETTER",
         async onConfirm() {
           let res;
@@ -136,18 +154,35 @@
       const eligibleCount =
         options?.eligibleCount ??
         (window.LvVaultState?.slots || []).filter((s) => s.cancellable).length;
+      const isHr =
+        window.LvI18n && typeof LvI18n.getLang === "function" && LvI18n.getLang() === "hr";
+      const countPhrase = isHr
+        ? eligibleCount === 1
+          ? "1 zapečaćeno pismo koje još nije poslano"
+          : eligibleCount >= 5
+            ? eligibleCount + " zapečaćenih pisama koja još nisu poslana"
+            : eligibleCount + " zapečaćena pisma koja još nisu poslana"
+        : eligibleCount === 1
+          ? "1 sealed letter that has not been sent yet"
+          : eligibleCount + " sealed letters that have not been sent yet";
 
       showCancelModal({
-        title: "CANCEL ALL REMAINING LETTERS?",
+        title: "Cancel sealed letters only?",
         bodyHtml:
-          "<p>This will cancel every eligible future unsent letter in this collection (" +
-          eligibleCount +
-          " letter" +
-          (eligibleCount === 1 ? "" : "s") +
-          ").</p>" +
-          "<p>Letters that have already been sent or delivered will not be affected.</p>" +
-          "<p>Cancelled letters remain visible in your Vault as historical records — nothing is deleted.</p>",
-        confirmLabel: "CANCEL ALL REMAINING LETTERS",
+          "<p>" +
+          tr("You're about to cancel {count}.").replace("{count}", countPhrase) +
+          "</p>" +
+          "<p>" +
+          tr("Empty slots you have not written yet will stay unused. They are not cancelled.") +
+          "</p>" +
+          "<p>" +
+          tr("Letters already sent or delivered won't be affected.") +
+          "</p>" +
+          "<p>" +
+          tr("Cancelled letters will remain visible in your collection.") +
+          "</p>",
+        confirmLabel: "CANCEL SEALED LETTERS ONLY",
+        keepLabel: "KEEP LETTERS",
         async onConfirm() {
           const res = await vaultApi("/v1/vault/collection/cancel-remaining", {});
           hideCancelModal();

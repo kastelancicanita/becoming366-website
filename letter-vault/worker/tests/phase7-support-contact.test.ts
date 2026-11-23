@@ -153,7 +153,7 @@ describe("handleVaultSupportContact", () => {
 
 describe("support UI", () => {
   it("registers support modal and link injection on all vault screens", () => {
-    const html = readFileSync(join(LETTER_VAULT_ROOT, "index.html"), "utf8");
+    const html = readFileSync(join(LETTER_VAULT_ROOT, "app", "index.html"), "utf8");
     const supportJs = readFileSync(join(LETTER_VAULT_ROOT, "js", "support.js"), "utf8");
     expect(html).toContain('id="support-modal"');
     expect(supportJs).toContain("NEED HELP? CONTACT US →");

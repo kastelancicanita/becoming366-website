@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { assertComplianceExcludedFromPagesDeploy } from "./assert-compliance-pagesignore.mjs";
 import {
   assertDistExcludesCompliance,
+  assertDistExcludesSensitive,
   buildPagesPublicOutput,
   DIST_DIR,
 } from "../../scripts/pages-public-build.mjs";
@@ -26,12 +27,6 @@ console.log("");
 console.log("Running full test suite...");
 execSync("npm test", { stdio: "inherit", cwd: workerDir });
 
-console.log("Deploying production Worker...");
-execSync("npx wrangler deploy --env production", {
-  stdio: "inherit",
-  cwd: workerDir,
-});
-
 try {
   assertComplianceExcludedFromPagesDeploy(repoRoot);
 } catch (err) {
@@ -40,15 +35,22 @@ try {
   process.exit(1);
 }
 
-console.log("Building public Pages output (compliance/ excluded)...");
+console.log("Building public Pages output (private paths excluded)...");
 execSync("npm run pages:build", { stdio: "inherit", cwd: repoRoot });
 try {
   assertDistExcludesCompliance(DIST_DIR);
+  assertDistExcludesSensitive(DIST_DIR);
 } catch (err) {
   const message = err instanceof Error ? err.message : String(err);
   console.error(`FATAL: ${message}`);
   process.exit(1);
 }
+
+console.log("Deploying production Worker...");
+execSync("npx wrangler deploy --env production", {
+  stdio: "inherit",
+  cwd: workerDir,
+});
 
 console.log("Deploying frontend to becoming366.com (Pages main branch)...");
 console.log(`Pages deploy directory: ${DIST_DIR}`);

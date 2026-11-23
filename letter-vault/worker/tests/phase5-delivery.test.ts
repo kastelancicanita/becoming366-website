@@ -63,10 +63,10 @@ describe("future delivery template", () => {
       deliveryDateFormatted: "June 15, 2027",
       variant: "myself",
     });
-    expect(html).toContain("You asked us to send you this today");
+    expect(html).toContain("A letter. Saved for this day");
     expect(html).toContain("DUMMY: test letter body");
     expect(buildFutureDeliverySubject("myself")).toBe(
-      "You asked us to send you this today",
+      "A letter. Saved for this day",
     );
   });
 

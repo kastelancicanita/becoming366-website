@@ -66,6 +66,20 @@ function minorGuardianRequiredResponse(): Response {
   );
 }
 
+/** Birthday collections and fixed milestones both schedule from a date of birth. */
+function guardianUsesDateOfBirth(
+  mechanism: string | null | undefined,
+  templateConfig: TemplateConfig | Record<string, unknown> | null | undefined,
+  baseDate: string | null | undefined,
+): baseDate is string {
+  if (!baseDate) return false;
+  if (mechanism === "FIXED_MILESTONES") return true;
+  return (
+    mechanism === "RECURRING" &&
+    !isAnniversaryRecurring(templateConfig as TemplateConfig | undefined)
+  );
+}
+
 function anniversaryPartnerUnder18Response(): Response {
   return jsonResponse(
     {
@@ -139,7 +153,13 @@ export async function requireGuardianForCollectionInit(
 
   let needsGuardian = false;
 
-  if (params.mechanism === "FIXED_MILESTONES" && params.baseDate) {
+  if (
+    guardianUsesDateOfBirth(
+      params.mechanism,
+      params.templateConfig,
+      params.baseDate,
+    )
+  ) {
     needsGuardian = isCurrentlyUnder18FromDob(params.baseDate);
   } else if (isExplicitMinorRecipientContext(ctx ?? undefined)) {
     needsGuardian = true;
@@ -182,7 +202,13 @@ export async function requireGuardianForSlotOperation(
   let needsGuardian = false;
   let scopeKey = minorGuardianScopeForSlot(params.slotId);
 
-  if (mechanism === "FIXED_MILESTONES" && params.collectionBaseDate) {
+  if (
+    guardianUsesDateOfBirth(
+      mechanism,
+      templateConfig,
+      params.collectionBaseDate,
+    )
+  ) {
     needsGuardian = isCurrentlyUnder18FromDob(params.collectionBaseDate);
     scopeKey = MINOR_GUARDIAN_SCOPE_COLLECTION;
   } else if (

@@ -18,7 +18,7 @@ vi.mock("../src/db/collection-delivery", () => ({
 }));
 
 describe("future delivery envelope variant from recipient_context", () => {
-  it("Myself receives existing You asked us template", () => {
+  it("Myself receives the saved-for-this-day envelope", () => {
     const variant = futureDeliveryEnvelopeVariantFromContext({
       relationship: "Myself",
     });
@@ -32,9 +32,32 @@ describe("future delivery envelope variant from recipient_context", () => {
       variant,
     });
     expect(html).toContain(FUTURE_DELIVERY_COPY.myself.introLead);
-    expect(html).toContain(FUTURE_DELIVERY_COPY.myself.introBody);
+    expect(html).toContain("THE LETTER VAULT");
+    expect(html).not.toContain("Years ago, you wrote a letter");
     expect(html).not.toContain(FUTURE_DELIVERY_COPY.other.subject);
     expect(html).toContain("Dear Emma");
+    expect(html.match(/Dear Emma/g)).toHaveLength(1);
+  });
+
+  it("legacy delivery does not add a second greeting", () => {
+    const html = buildFutureDeliveryHtml({
+      letterBodyPlaintext: LETTER_BODY,
+      deliveryDateFormatted: "June 15, 2028",
+      variant: "other",
+      recipientPrivacyNoticeUrl: "https://becoming366.com/letter-vault/privacy-safety/",
+      senderDisplayName: "Mom",
+    });
+    expect(html.match(/Dear Emma/g)).toHaveLength(1);
+    expect(html).toContain("You are loved.");
+
+    const withoutGreeting = buildFutureDeliveryHtml({
+      letterBodyPlaintext: "You are loved.\n\nLove, Mom",
+      deliveryDateFormatted: "June 15, 2028",
+      variant: "other",
+      recipientPrivacyNoticeUrl: "https://becoming366.com/letter-vault/privacy-safety/",
+    });
+    expect(withoutGreeting).not.toContain("Dear Emma");
+    expect(withoutGreeting).toContain("You are loved.");
   });
 
   it("My daughter receives Someone wrote this for you template", () => {
@@ -52,7 +75,8 @@ describe("future delivery envelope variant from recipient_context", () => {
       variant,
     });
     expect(html).toContain(FUTURE_DELIVERY_COPY.other.introLead);
-    expect(html).toContain(FUTURE_DELIVERY_COPY.other.introBody);
+    expect(html).toContain("Someone wrote this letter for you.");
+    expect(html).not.toContain("A long time ago, someone wrote you a letter");
     expect(html).not.toContain("You wrote a letter");
     expect(html).toContain("Dear Emma");
   });
@@ -68,7 +92,7 @@ describe("future delivery envelope variant from recipient_context", () => {
       deliveryDateFormatted: "June 15, 2028",
       variant,
     });
-    expect(text).toContain(FUTURE_DELIVERY_COPY.other.subject);
+    expect(text).toContain(FUTURE_DELIVERY_COPY.other.introLead);
     expect(text).toContain(LETTER_BODY);
   });
 
@@ -79,7 +103,7 @@ describe("future delivery envelope variant from recipient_context", () => {
     });
     expect(variant).toBe("other");
     expect(buildFutureDeliverySubject(variant)).toBe(
-      "Someone wrote this for you a long time ago",
+      "Someone wrote this letter for you",
     );
   });
 

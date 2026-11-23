@@ -1400,13 +1400,39 @@ a {
   opacity: 0.75;
 }
 
+/* Homepage: hide header B logo to open space for the hero composition */
+.page-home .site-header .logo-image-link,
+.page-home .site-header .logo-img {
+  display: none !important;
+}
+
+.page-home .site-header .header-inner {
+  justify-content: flex-end;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
 /* Home hero */
 .home-hero {
   position: relative;
-  padding: 80px 0 120px;
-  text-align: center;
+  padding: 28px 0 56px;
+  text-align: left;
   background: var(--cream);
   overflow: hidden;
+}
+
+.home-hero-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 20px;
+  position: relative;
+  z-index: 1;
+}
+
+.home-hero-copy {
+  max-width: 34rem;
+  order: 1;
 }
 
 .home-hero-title {
@@ -1415,7 +1441,7 @@ a {
   font-weight: 400;
   letter-spacing: 0.02em;
   color: var(--charcoal);
-  margin-bottom: 28px;
+  margin-bottom: 18px;
   line-height: 1.05;
 }
 
@@ -1441,7 +1467,7 @@ a {
   font-weight: 400;
   color: var(--charcoal-soft);
   max-width: 480px;
-  margin: 0 auto 20px;
+  margin: 0 0 14px;
   line-height: 1.55;
 }
 
@@ -1454,179 +1480,57 @@ a {
   opacity: 0.75;
 }
 
-.home-hero-waves {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: 115px;
-  pointer-events: none;
+.home-hero-art {
+  order: 2;
+  width: min(100%, 460px);
+  max-width: 96vw;
+  margin: 4px 0 0 -12px;
+  align-self: flex-start;
 }
 
-.home-hero-waves svg {
+.home-hero-art picture,
+.home-hero-art img {
+  display: block;
   width: 100%;
-  height: 100%;
-  display: block;
-}
-
-.hero-wave {
-  fill: none;
-  stroke-width: 2;
-  stroke-linecap: round;
-}
-
-.hero-wave--1 { stroke: var(--chapter-1); }
-.hero-wave--2 { stroke: var(--chapter-2); }
-.hero-wave--3 { stroke: var(--chapter-3); }
-.hero-wave--4 { stroke: var(--chapter-4); }
-.hero-wave--5 { stroke: var(--chapter-5); }
-
-/* The Becoming Path */
-.home-path {
-  padding: 56px 0 64px;
-  border-bottom: 1px solid var(--line);
-}
-
-.home-path-label {
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  text-align: center;
-  color: var(--charcoal);
-  margin-bottom: 12px;
-}
-
-.home-path-heading {
-  font-family: var(--font-serif);
-  font-size: clamp(1.5rem, 3.5vw, 2rem);
-  font-weight: 500;
-  text-align: center;
-  color: var(--charcoal);
-  margin-bottom: 8px;
-}
-
-.home-path-lead {
-  text-align: center;
-  color: var(--charcoal-soft);
-  font-weight: 300;
-  font-size: 0.9375rem;
-  margin-bottom: 48px;
-}
-
-.becoming-path {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  position: relative;
-  max-width: 960px;
-  margin-inline: auto;
-}
-
-.becoming-path::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 1px;
-  background: var(--line);
-}
-
-.path-stage {
-  --stage-color: var(--chapter-1);
-  position: relative;
-  padding: 28px 0 28px 28px;
-}
-
-.path-stage::before {
-  content: "";
-  position: absolute;
-  left: -1px;
-  top: 32px;
-  width: 3px;
-  height: 24px;
-  background: var(--stage-color);
-}
-
-.path-stage--1 { --stage-color: var(--chapter-1); }
-.path-stage--2 { --stage-color: var(--chapter-2); }
-.path-stage--3 { --stage-color: var(--chapter-3); }
-.path-stage--4 { --stage-color: var(--chapter-4); }
-.path-stage--5 { --stage-color: var(--chapter-5); }
-
-.path-num {
-  display: block;
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  color: var(--stage-color);
-  margin-bottom: 10px;
-}
-
-.path-name {
-  font-family: var(--font-sans);
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--charcoal);
-  margin-bottom: 6px;
-  line-height: 1.35;
-}
-
-.path-principle {
-  font-family: var(--font-serif);
-  font-size: 1.0625rem;
-  font-style: italic;
-  font-weight: 400;
-  color: var(--charcoal-soft);
-}
-
-.path-desc {
-  font-size: 0.8125rem;
-  line-height: 1.55;
-  font-weight: 300;
-  color: var(--charcoal-soft);
-  opacity: 0.8;
-  margin-top: 10px;
-  max-width: 24ch;
+  height: auto;
+  max-height: none;
+  object-fit: contain;
+  object-position: left center;
+  background: transparent;
+  opacity: 0.95;
 }
 
 @media (min-width: 900px) {
-  .becoming-path {
+  .home-hero {
+    padding: 48px 0 64px;
+  }
+
+  .home-hero-inner {
     flex-direction: row;
-    align-items: flex-start;
-    max-width: none;
-    padding-top: 0;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 28px;
   }
 
-  .becoming-path::before {
-    left: 8%;
-    right: 8%;
-    top: 0;
-    bottom: auto;
+  .home-hero-art {
+    order: 0;
+    flex: 0 1 52%;
+    width: min(52%, 560px);
+    max-width: 560px;
+    margin: 0 0 0 -28px;
+  }
+
+  .home-hero-copy {
+    order: 1;
+    flex: 1 1 0;
+    max-width: 28rem;
+  }
+
+  .home-hero-art picture,
+  .home-hero-art img {
+    max-height: min(82vh, 680px);
     width: auto;
-    height: 1px;
-  }
-
-  .path-stage {
-    flex: 1;
-    padding: 32px 10px 0;
-    text-align: center;
-  }
-
-  .path-desc {
-    margin-inline: auto;
-    max-width: 20ch;
-  }
-
-  .path-stage::before {
-    left: 50%;
-    top: -1px;
-    transform: translateX(-50%);
-    width: 56px;
-    height: 2px;
+    max-width: 100%;
   }
 }
 
@@ -1657,6 +1561,88 @@ a {
 
 .home-intro p:last-of-type {
   margin-bottom: 24px;
+}
+
+/* Letter Vault on the homepage */
+.home-vault {
+  padding: 64px 0 72px;
+  text-align: center;
+  border-bottom: 1px solid var(--line);
+}
+
+.home-vault-kicker {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 16px;
+}
+
+.home-vault h2 {
+  font-family: var(--font-serif);
+  font-size: clamp(2rem, 5vw, 3rem);
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--charcoal);
+  max-width: 14em;
+  margin: 0 auto 14px;
+}
+
+.home-vault-lead {
+  font-size: 1.0625rem;
+  line-height: 1.7;
+  font-weight: 300;
+  color: var(--charcoal-soft);
+  max-width: 36em;
+  margin: 0 auto;
+}
+
+.home-vault-photo {
+  margin: 28px auto 32px;
+}
+
+.home-vault-photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 8 / 3;
+  object-fit: contain;
+}
+
+@media (max-width: 600px) {
+  .home-vault {
+    padding: 40px 0 48px;
+  }
+
+  .home-vault-kicker {
+    letter-spacing: 0.14em;
+    line-height: 1.6;
+    margin-bottom: 12px;
+  }
+
+  .home-vault h2 {
+    font-size: 1.85rem;
+    max-width: 10em;
+  }
+
+  .home-vault-lead {
+    font-size: 1rem;
+    line-height: 1.65;
+  }
+
+  .home-vault-photo {
+    margin: 22px auto 24px;
+  }
+
+  .home-vault-photo img {
+    aspect-ratio: 3 / 2;
+  }
+
+  .home-vault .btn {
+    width: 100%;
+    max-width: 320px;
+  }
 }
 
 /* Journal editorial grid */

@@ -1,5 +1,6 @@
 import type { Env } from "../../env";
 import { getVaultEnvironment } from "../../env";
+import { UNCONFIRMED_DELIVERY_CATEGORY } from "../../lib/delivery-attempt-conflict";
 
 export interface OpsAlertEmailContent {
   subject: string;
@@ -134,6 +135,25 @@ export function buildLetterDeliveryTerminalAlert(
     ["3. Customer / recipient action needed?", customerAction],
     ["4. What you need to do next", nextSteps],
   ]);
+}
+
+export function buildUnconfirmedDeliveryAlert(
+  env: Env,
+  input: { publicLetterId: string; deliveryAtUtc: string },
+): OpsAlertEmailContent {
+  return wrapEmail(
+    env,
+    `Letter Vault — delivery confirmation missing (${input.publicLetterId})`,
+    [
+      ["1. Letter ID", input.publicLetterId],
+      ["2. Scheduled delivery (UTC)", input.deliveryAtUtc],
+      ["3. Problem category", UNCONFIRMED_DELIVERY_CATEGORY],
+      [
+        "4. What you need to do next",
+        "Do not automatically resend this letter. Leave it parked until a person confirms whether the provider already accepted the send.",
+      ],
+    ],
+  );
 }
 
 export function buildWebhookProcessingFailedAlert(

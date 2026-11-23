@@ -104,7 +104,10 @@ describe("management magic link URL", () => {
       },
       "test-token-value",
     );
-    expect(url).toContain("letter-vault/index.html");
+    expect(url).toContain(
+      "https://letter-vault-phase7-preview.becoming366-website.pages.dev/app/",
+    );
+    expect(url).not.toContain("/letter-vault/app/");
     expect(url).toContain("management_token=test-token-value");
     expect(url).not.toContain("/v1/staging/management/activate");
   });

@@ -28,6 +28,8 @@ import { sendViaResend } from "../email/resend-client";
 
 import type { Env } from "../env";
 
+import { resolveManagementEmailLocale } from "./email-locale";
+
 import { jsonResponse } from "./management-response";
 
 import {
@@ -71,6 +73,9 @@ export type DeliveryEmailRequestMode = "surprise" | "verify_now";
 export type DeliveryEmailUpdateOptions = {
 
   surprisePersonalDeclarationAccepted?: boolean;
+
+  /** Purchaser UI language (en|hr); falls back to letter recipient_context.email_locale. */
+  locale?: string | null;
 
 };
 
@@ -322,15 +327,20 @@ export async function applyDeliveryEmailUpdate(
 
   const verifyUrl = `${managementBaseUrl(request)}/v1/staging/management/delivery-email/confirm?token=${encodeURIComponent(rawVerifyToken)}`;
 
+  const locale = resolveManagementEmailLocale({
+    explicit: options.locale,
+    recipientContext: letter.recipient_context,
+  });
+
   await sendViaResend(env, {
 
     to: newEmail,
 
-    subject: buildDeliveryEmailVerifySubject(),
+    subject: buildDeliveryEmailVerifySubject(locale),
 
-    html: buildDeliveryEmailVerifyHtml(verifyUrl),
+    html: buildDeliveryEmailVerifyHtml(verifyUrl, locale),
 
-    text: buildDeliveryEmailVerifyText(verifyUrl),
+    text: buildDeliveryEmailVerifyText(verifyUrl, locale),
 
   });
 

@@ -74,13 +74,13 @@ describe("future delivery recipient privacy notice", () => {
       "https://preview.example.com/privacy-safety/#recipient-privacy",
   };
 
-  it("includes privacy layer before letter body for non-myself delivery", () => {
+  it("includes privacy layer after letter body for non-myself delivery", () => {
     const html = buildFutureDeliveryHtml({ ...input, variant: "other" });
     const text = buildFutureDeliveryText({ ...input, variant: "other" });
     const bodyIdx = html.indexOf("Hello");
     const whyIdx = html.indexOf(RECIPIENT_DELIVERY_PRIVACY_HEADING);
     expect(whyIdx).toBeGreaterThan(-1);
-    expect(whyIdx).toBeLessThan(bodyIdx);
+    expect(bodyIdx).toBeLessThan(whyIdx);
     expect(html).toContain(RECIPIENT_DELIVERY_SOURCE_HEADING);
     expect(html).toContain("Recipient Privacy Notice");
     expect(html).not.toMatch(/utm_|tracking|newsletter|discount/i);
@@ -159,7 +159,7 @@ describe("privacy safety public copy", () => {
 
   it("has no prohibited affirmative security claims in vault UI", () => {
     const indexHtml = readFileSync(
-      join(letterVaultRoot, "index.html"),
+      join(letterVaultRoot, "app", "index.html"),
       "utf8",
     );
     const appJs = readFileSync(join(letterVaultRoot, "js", "app.js"), "utf8");
@@ -178,7 +178,7 @@ describe("privacy safety public copy", () => {
 describe("global minor recipient rule — all products", () => {
   const appJs = readFileSync(join(letterVaultRoot, "js", "app.js"), "utf8");
   const indexHtml = readFileSync(
-    join(letterVaultRoot, "index.html"),
+    join(letterVaultRoot, "app", "index.html"),
     "utf8",
   );
 
@@ -273,11 +273,15 @@ describe("global minor recipient rule — all products", () => {
     expect(appJs).toContain('"collection_shared"');
   });
 
-  it("RECURRING birthday collections still ask explicit age at init", () => {
-    expect(appJs).toContain('state.mechanism === "RECURRING"');
-    expect(appJs).toMatch(
-      /showRecipientAgePanel\("collection-init-age-panel"/,
+  it("RECURRING birthday init uses the date of birth for the guardian gate", () => {
+    expect(appJs).toContain("function maybeRevealBirthdayRecurringPreview()");
+    const reveal = appJs.slice(
+      appJs.indexOf("function maybeRevealBirthdayRecurringPreview()"),
+      appJs.indexOf("async function loadRecurringPreview()"),
     );
+    expect(reveal).toContain("isCurrentlyUnder18FromDob");
+    expect(reveal).toContain("showCollectionInitGuardianModal");
+    expect(reveal).not.toContain("showRecipientAgePanel");
   });
 
   it("RECURRING anniversary My partner gates setup before anniversary fields", () => {

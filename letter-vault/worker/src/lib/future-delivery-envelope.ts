@@ -1,23 +1,58 @@
 import { fetchCollectionForEntitlement } from "../db/collection-delivery";
 import type { Env } from "../env";
+import {
+  normalizeEmailLocale,
+  type EmailLocale,
+} from "./email-locale";
 import { isMyselfRelationship } from "./predefined-collection";
 
 export type FutureDeliveryEnvelopeVariant = "myself" | "other";
 
-export const FUTURE_DELIVERY_COPY = {
+export type FutureDeliveryCopyPack = {
+  subject: string;
+  introLead: string;
+  introBody: string;
+};
+
+const FUTURE_DELIVERY_COPY_EN = {
   myself: {
-    subject: "You asked us to send you this today",
-    introLead: "You asked us to send you this today.",
-    introBody:
-      "Years ago, you wrote a letter. You asked us to keep it safe until today. We did.",
+    subject: "A letter. Saved for this day",
+    introLead: "A letter. Saved for this day.",
+    introBody: "",
   },
   other: {
-    subject: "Someone wrote this for you a long time ago",
-    introLead: "Someone wrote this for you a long time ago.",
-    introBody:
-      "A long time ago, someone wrote you a letter and asked us to keep it safe until today. We did.",
+    subject: "Someone wrote this letter for you",
+    introLead: "Someone wrote this letter for you.",
+    introBody: "",
   },
-} as const;
+} as const satisfies Record<FutureDeliveryEnvelopeVariant, FutureDeliveryCopyPack>;
+
+/** Matches letter-design-preview.js intro() strings (UI + designed delivery). */
+const FUTURE_DELIVERY_COPY_HR = {
+  myself: {
+    subject: "Jedno pismo. Sačuvano za ovaj dan",
+    introLead: "Jedno pismo. Sačuvano za ovaj dan.",
+    introBody: "",
+  },
+  other: {
+    subject: "Netko je napisao ovo pismo za tebe",
+    introLead: "Netko je napisao ovo pismo za tebe.",
+    introBody: "",
+  },
+} as const satisfies Record<FutureDeliveryEnvelopeVariant, FutureDeliveryCopyPack>;
+
+/** @deprecated Prefer futureDeliveryCopy(variant, locale). Default EN pack for older tests. */
+export const FUTURE_DELIVERY_COPY = FUTURE_DELIVERY_COPY_EN;
+
+export function futureDeliveryCopy(
+  variant: FutureDeliveryEnvelopeVariant,
+  locale?: EmailLocale | string | null,
+): FutureDeliveryCopyPack {
+  const lang = normalizeEmailLocale(locale);
+  return lang === "hr"
+    ? FUTURE_DELIVERY_COPY_HR[variant]
+    : FUTURE_DELIVERY_COPY_EN[variant];
+}
 
 export function futureDeliveryEnvelopeVariantFromContext(
   recipientContext: Record<string, unknown> | null | undefined,

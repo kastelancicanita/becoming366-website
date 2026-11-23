@@ -24,36 +24,52 @@ function pepper(env: Env): string {
   return getAccessPepper(env);
 }
 
+export type ManagementLetterLookup = {
+  id: string;
+  purchaser_email: string;
+  recipient_email: string | null;
+  delivery_at: string;
+  status: string;
+  delivery_email_verified_at: string | null;
+  slot_id: string | null;
+  entitlement_ref: string | null;
+  recipient_context: Record<string, unknown> | null;
+};
+
 export async function findLetterByIdAndPurchaser(
   env: Env,
   letterId: string,
   purchaserEmail: string,
-): Promise<{ id: string; purchaser_email: string; recipient_email: string | null; delivery_at: string; status: string; delivery_email_verified_at: string | null; slot_id: string | null; entitlement_ref: string | null } | null> {
+): Promise<ManagementLetterLookup | null> {
   const { data, error } = await client(env)
     .from("letter_vault_letters")
-    .select("id, purchaser_email, recipient_email, delivery_at, status, delivery_email_verified_at, slot_id, entitlement_ref")
+    .select(
+      "id, purchaser_email, recipient_email, delivery_at, status, delivery_email_verified_at, slot_id, entitlement_ref, recipient_context",
+    )
     .eq("id", letterId)
     .eq("purchaser_email", purchaserEmail.trim().toLowerCase())
     .maybeSingle();
 
   if (error) throw new Error(error.message);
-  return data;
+  return data as ManagementLetterLookup | null;
 }
 
 export async function findLetterByPublicIdAndPurchaser(
   env: Env,
   publicLetterId: string,
   purchaserEmail: string,
-): Promise<{ id: string; purchaser_email: string; recipient_email: string | null; delivery_at: string; status: string; delivery_email_verified_at: string | null; slot_id: string | null; entitlement_ref: string | null } | null> {
+): Promise<ManagementLetterLookup | null> {
   const { data, error } = await client(env)
     .from("letter_vault_letters")
-    .select("id, purchaser_email, recipient_email, delivery_at, status, delivery_email_verified_at, slot_id, entitlement_ref")
+    .select(
+      "id, purchaser_email, recipient_email, delivery_at, status, delivery_email_verified_at, slot_id, entitlement_ref, recipient_context",
+    )
     .eq("public_letter_id", publicLetterId.toUpperCase())
     .eq("purchaser_email", purchaserEmail.trim().toLowerCase())
     .maybeSingle();
 
   if (error) throw new Error(error.message);
-  return data;
+  return data as ManagementLetterLookup | null;
 }
 
 export async function createManagementToken(

@@ -12,7 +12,9 @@ import {
   retentionAnchorPatchForStatus,
   type RetentionAnchorPatch,
 } from "../lib/retention-anchors";
+import { UNCONFIRMED_DELIVERY_CATEGORY } from "../lib/delivery-attempt-conflict";
 import { notifyIfTerminalDeliveryStatus } from "../lib/ops-alert-delivery-hooks";
+import { PUBLIC_LETTER_ID_PATTERN } from "../lib/ops-alert-constants";
 import type { Env } from "../env";
 
 export interface LetterRow {
@@ -47,6 +49,7 @@ export interface LetterRow {
   cancelled_at: string | null;
   recipient_context?: Record<string, unknown> | null;
   sender_display_name?: string | null;
+  letter_design_key?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -428,11 +431,84 @@ export async function atomicClaimLetter(
   return (data as LetterRow | null) ?? null;
 }
 
+export async function listExpiredProcessingLetters(
+  env: Env,
+  nowIso: string,
+): Promise<Array<{ id: string; attempt_count: number }>> {
+  const { data, error } = await client(env)
+    .from("letter_vault_letters")
+    .select("id, attempt_count")
+    .eq("status", "PROCESSING")
+    .lt("processing_lease_until", nowIso);
+
+  if (error) throw new Error(error.message);
+  return (data as Array<{ id: string; attempt_count: number }> | null) ?? [];
+}
+
+export interface ParkedUnconfirmedLetterRef {
+  public_letter_id: string;
+  delivery_at: string | null;
+}
+
+const PARKED_UNCONFIRMED_SCAN_LIMIT = 25;
+
+/**
+ * Letters already parked because the send outcome was not confirmed.
+ * Read-only. Does not claim, retry, or change status.
+ */
+export async function listParkedUnconfirmedLetters(
+  env: Env,
+): Promise<ParkedUnconfirmedLetterRef[]> {
+  const { data, error } = await client(env)
+    .from("letter_vault_letters")
+    .select("public_letter_id, delivery_at")
+    .eq("status", "PROCESSING")
+    .eq("last_error_category", UNCONFIRMED_DELIVERY_CATEGORY)
+    .order("delivery_at", { ascending: true })
+    .limit(PARKED_UNCONFIRMED_SCAN_LIMIT);
+
+  if (error) throw new Error(error.message);
+  const rows =
+    (data as Array<{ public_letter_id?: string | null; delivery_at?: string | null }> | null) ??
+    [];
+  const refs: ParkedUnconfirmedLetterRef[] = [];
+  for (const row of rows) {
+    const publicLetterId = row.public_letter_id?.trim().toUpperCase() ?? "";
+    if (!PUBLIC_LETTER_ID_PATTERN.test(publicLetterId)) continue;
+    refs.push({
+      public_letter_id: publicLetterId,
+      delivery_at: row.delivery_at ?? null,
+    });
+  }
+  return refs;
+}
+
+/** Keep the letter PROCESSING and visible. Does not set SENT or attempt_count. */
+export async function noteUnconfirmedDelivery(
+  env: Env,
+  letterId: string,
+  category: string,
+): Promise<void> {
+  const { error } = await client(env)
+    .from("letter_vault_letters")
+    .update({
+      last_error_category: category,
+      processing_lease_until: null,
+      processing_claimed_by: null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", letterId)
+    .eq("status", "PROCESSING");
+
+  if (error) throw new Error(error.message);
+}
+
 export async function recoverStaleProcessingLetters(
   env: Env,
   nowIso: string,
+  excludeLetterIds: string[] = [],
 ): Promise<number> {
-  const { data, error } = await client(env)
+  let query = client(env)
     .from("letter_vault_letters")
     .update({
       status: "RETRY_REQUIRED",
@@ -442,11 +518,34 @@ export async function recoverStaleProcessingLetters(
       updated_at: nowIso,
     })
     .eq("status", "PROCESSING")
-    .lt("processing_lease_until", nowIso)
-    .select("id");
+    .lt("processing_lease_until", nowIso);
+
+  if (excludeLetterIds.length > 0) {
+    query = query.not("id", "in", `(${excludeLetterIds.join(",")})`);
+  }
+
+  const { data, error } = await query.select("id");
 
   if (error) throw new Error(error.message);
   return data?.length ?? 0;
+}
+
+export async function findDeliveryAttempt(
+  env: Env,
+  letterId: string,
+  attemptNumber: number,
+): Promise<DeliveryAttemptRow | null> {
+  const { data, error } = await client(env)
+    .from("letter_vault_delivery_attempts")
+    .select(
+      "id, letter_id, attempt_number, started_at, finished_at, provider_message_id, result_status, error_category, error_code",
+    )
+    .eq("letter_id", letterId)
+    .eq("attempt_number", attemptNumber)
+    .maybeSingle();
+
+  if (error) throw new Error(error.message);
+  return (data as DeliveryAttemptRow | null) ?? null;
 }
 
 export async function startDeliveryAttempt(

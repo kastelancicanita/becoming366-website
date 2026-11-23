@@ -23,31 +23,70 @@
   <meta name="twitter:description" content="Cookie Policy for Becoming 366 — cookies, local storage and similar technologies used on becoming366.com.">
   <meta name="twitter:image" content="https://becoming366.com/images/og-default.png">
   <link rel="stylesheet" href="css/style.css">
+  <style>
+    .page-hero .container { position: relative; }
+    .page-hero .lv-lang {
+      position: absolute;
+      top: 0;
+      right: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 0;
+      padding: 3px;
+      border: 1px solid rgba(42, 40, 38, 0.12);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.45);
+    }
+    .page-hero .lv-lang-btn {
+      appearance: none;
+      background: transparent;
+      border: none;
+      border-radius: 999px;
+      min-width: 2.1rem;
+      padding: 5px 9px;
+      margin: 0;
+      font-family: inherit;
+      font-size: 0.6875rem;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #4a4744;
+      cursor: pointer;
+      line-height: 1;
+    }
+    .page-hero .lv-lang-btn.is-active,
+    .page-hero .lv-lang-btn[aria-pressed="true"] {
+      color: #2a2826;
+      background: rgba(250, 247, 242, 0.95);
+      box-shadow: 0 1px 2px rgba(42, 40, 38, 0.06);
+      font-weight: 600;
+    }
+  </style>
 </head>
 <body>
 
 <header class="site-header">
   <div class="container header-inner">
-    <a href="index.html" class="logo logo-image-link" aria-label="Becoming 366 home">
+    <a href="index.html" class="logo logo-image-link" aria-label="Becoming 366 home" data-i18n-attr="aria-label:Becoming 366 home">
       <img src="images/logo_becoming.png" alt="Becoming 366" class="logo-img" width="120" height="120">
     </a>
     <nav class="site-nav">
       <ul class="nav-desktop">
-        <li><a href="index.html">Home</a></li>
-        <li><a href="blog.html">Journal</a></li>
+        <li><a href="index.html" data-i18n="Home">Home</a></li>
+        <li><a href="blog.html" data-i18n="Journal">Journal</a></li>
         <li><a href="https://www.etsy.com/shop/becoming366" target="_blank" rel="noopener noreferrer">Etsy</a></li>
-        <li><a href="about.html">About</a></li>
-        <li><a href="index.html#becoming-letter">Join the Letter</a></li>
+        <li><a href="about.html" data-i18n="About">About</a></li>
+        <li><a href="index.html#becoming-letter" data-i18n="Join the Letter">Join the Letter</a></li>
 
         <li><a href="/letter-vault/">The Letter Vault</a></li>
       </ul>
-      <button class="menu-toggle" aria-label="Open menu"><span></span><span></span><span></span></button>
+      <button class="menu-toggle" aria-label="Open menu" data-i18n-attr="aria-label:Open menu"><span></span><span></span><span></span></button>
       <ul class="nav-mobile">
-        <li><a href="index.html">Home</a></li>
-        <li><a href="blog.html">Journal</a></li>
+        <li><a href="index.html" data-i18n="Home">Home</a></li>
+        <li><a href="blog.html" data-i18n="Journal">Journal</a></li>
         <li><a href="https://www.etsy.com/shop/becoming366" target="_blank" rel="noopener noreferrer">Etsy</a></li>
-        <li><a href="about.html">About</a></li>
-        <li><a href="index.html#becoming-letter">Join the Letter</a></li>
+        <li><a href="about.html" data-i18n="About">About</a></li>
+        <li><a href="index.html#becoming-letter" data-i18n="Join the Letter">Join the Letter</a></li>
 
         <li><a href="/letter-vault/">The Letter Vault</a></li>
       </ul>
@@ -58,10 +97,15 @@
 <main>
   <section class="page-hero">
     <div class="container">
-      <h1>Cookie Policy</h1>
+      <div class="lv-lang" role="group" aria-label="Language" data-i18n-attr="aria-label:Language">
+        <button type="button" class="lv-lang-btn" data-lv-lang="en" aria-pressed="true">EN</button>
+        <button type="button" class="lv-lang-btn" data-lv-lang="hr" aria-pressed="false">HR</button>
+      </div>
+      <h1 data-i18n="Cookie Policy">Cookie Policy</h1>
     </div>
   </section>
   <div class="container legal-content">
+    <div id="cookie-pane-en" data-cookie-pane="en">
     <p class="legal-updated"><strong>Last updated: August 31, 2026</strong></p>
 
     <p>This Cookie Policy explains how Becoming 366 uses cookies, local browser storage and similar technologies when you visit becoming366.com.</p>
@@ -73,7 +117,7 @@
     Croatia</p>
     <p>Email: <strong><a href="mailto:hello@becoming366.com">hello@becoming366.com</a></strong></p>
 
-    <p>For more information about how we process personal data, please read our <a href="privacy-policy.html">Privacy Policy</a>.</p>
+    <p>For more information about how we process personal data, please read our <a href="privacy-policy.html" data-lv-lang-href>Privacy Policy</a>.</p>
 
     <h2>1. What Are Cookies and Similar Technologies?</h2>
     <p>Cookies are small text files that websites may store on your device when you visit them.</p>
@@ -158,27 +202,87 @@
     Podstrana – Sveti Martin<br>
     Croatia</p>
     <p>Email: <strong><a href="mailto:hello@becoming366.com">hello@becoming366.com</a></strong></p>
+    </div>
+    <div id="cookie-pane-hr" data-cookie-pane="hr" hidden></div>
   </div>
 </main>
 
 <footer class="site-footer">
   <div class="container">
     <ul class="footer-nav">
-      <li><a href="index.html">Home</a></li>
-      <li><a href="blog.html">Journal</a></li>
+      <li><a href="index.html" data-i18n="Home">Home</a></li>
+      <li><a href="blog.html" data-i18n="Journal">Journal</a></li>
       <li><a href="https://www.etsy.com/shop/becoming366" target="_blank" rel="noopener noreferrer">Etsy</a></li>
-      <li><a href="about.html">About</a></li>
+      <li><a href="about.html" data-i18n="About">About</a></li>
       <li><a href="https://www.instagram.com/becoming_366/" target="_blank" rel="noopener noreferrer">Instagram</a></li>
     </ul>
     <ul class="footer-legal">
-      <li><a href="privacy-policy.html">Privacy Policy</a></li>
-      <li><a href="terms.html">Terms &amp; Conditions</a></li>
-      <li><a href="cookie-policy.html">Cookie Policy</a></li>
-      <li><a href="refund-policy.html">Refund &amp; Digital Products Policy</a></li>
+      <li><a href="privacy-policy.html" data-lv-lang-href data-i18n="Privacy Policy">Privacy Policy</a></li>
+      <li><a href="terms.html" data-lv-lang-href data-i18n="Terms & Conditions">Terms &amp; Conditions</a></li>
+      <li><a href="cookie-policy.html" data-lv-lang-href data-i18n="Cookie Policy">Cookie Policy</a></li>
+      <li><a href="refund-policy.html" data-lv-lang-href data-i18n="Refund & Digital Products Policy">Refund &amp; Digital Products Policy</a></li>
     </ul>
-    <p class="footer-copy">&copy; 2026 Becoming 366. All rights reserved.</p>
+    <p class="footer-copy" data-i18n="© 2026 Becoming 366. All rights reserved.">&copy; 2026 Becoming 366. All rights reserved.</p>
   </div>
 </footer>
 <script src="js/main.js"></script>
+<script src="letter-vault/js/lv-i18n.js"></script>
+<script src="letter-vault/js/i18n/hr-cookie-body.js"></script>
+<script>
+  (function () {
+    if (!window.LV_I18N) window.LV_I18N = {};
+    window.LV_I18N.hr = Object.assign(window.LV_I18N.hr || {}, {
+      "Cookie Policy": "Politika kolačića",
+      Language: "Jezik",
+      Home: "Početna",
+      Journal: "Dnevnik",
+      About: "O nama",
+      "Join the Letter": "Pridruži se Letteru",
+      "Open menu": "Otvori izbornik",
+      "Becoming 366 home": "Početna Becoming 366",
+      "Privacy Policy": "Politika privatnosti",
+      "Terms & Conditions": "Uvjeti korištenja",
+      "Refund & Digital Products Policy": "Politika povrata i digitalnih proizvoda",
+      "© 2026 Becoming 366. All rights reserved.":
+        "© 2026 Becoming 366. Sva prava pridržana.",
+    });
+
+    var TITLE_EN = "Cookie Policy — Becoming 366";
+    var TITLE_HR = "Politika kolačića — Becoming 366";
+
+    function injectHrBody() {
+      var pane = document.getElementById("cookie-pane-hr");
+      if (!pane || pane.getAttribute("data-ready") === "1") return;
+      if (!window.LV_COOKIE_BODY_HR) return;
+      pane.innerHTML = window.LV_COOKIE_BODY_HR;
+      pane.setAttribute("data-ready", "1");
+    }
+
+    function syncCookiePanes() {
+      injectHrBody();
+      var en = document.getElementById("cookie-pane-en");
+      var hr = document.getElementById("cookie-pane-hr");
+      if (!en || !hr || !window.LvI18n) return;
+      var useHr = LvI18n.getLang() === "hr";
+      en.hidden = useHr;
+      hr.hidden = !useHr;
+      document.documentElement.lang = useHr ? "hr" : "en";
+      document.title = useHr ? TITLE_HR : TITLE_EN;
+      LvI18n.apply(document);
+    }
+
+    document.addEventListener("lv:langchange", syncCookiePanes);
+    function bootCookiePanes() {
+      if (!window.LvI18n) return;
+      LvI18n.apply(document);
+      syncCookiePanes();
+    }
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", bootCookiePanes);
+    } else {
+      bootCookiePanes();
+    }
+  })();
+</script>
 </body>
 </html>

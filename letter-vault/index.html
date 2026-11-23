@@ -2,486 +2,424 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>The Letter Vault · Becoming 366</title>
-  <meta name="description" content="Write today. Deliver someday. The Letter Vault by Becoming 366.">
+    <script>
+    /* Legacy entry bridge: old emails use /letter-vault/ or /letter-vault/index.html
+       (+ #enter / tokens). Cloudflare 308s index.html → /letter-vault/; fragment is
+       client-only, so this must run on the sales page before anything else. */
+    (function () {
+      var params = new URLSearchParams(window.location.search || "");
+      var hash = window.location.hash || "";
+      var needsApp =
+        hash === "#enter" ||
+        params.has("recovery_token") ||
+        params.has("management_token") ||
+        params.has("management_session") ||
+        params.get("v") === "enter";
+      if (!needsApp) return;
+      var target = new URL("/letter-vault/app/", window.location.origin);
+      target.search = window.location.search || "";
+      target.hash = hash;
+      window.location.replace(target.pathname + target.search + target.hash);
+    })();
+  </script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The Letter Vault &mdash; Becoming 366</title>
+  <meta name="description" content="The Letter Vault is a Becoming 366 creation. Write a private letter today and choose the day it arrives.">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="icon" href="/favicon-16.png" type="image/png" sizes="16x16">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <meta name="theme-color" content="#faf7f2">
-  <link rel="stylesheet" href="css/vault.css">
-  <link rel="stylesheet" href="css/vault-privacy.css">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/vault-sales.css">
 </head>
 <body>
-  <div class="vault-wrap">
-    <header class="vault-brand">
-      <h1>The Letter Vault</h1>
-      <p class="vault-tagline">Write today. Deliver someday.</p>
-    </header>
 
-    <p class="vault-intro" id="intro-copy">
-      You're about to write something that won't arrive&nbsp;today.<br>
-      Choose the moment. Write the words. Seal the&nbsp;letter.<br>
-      We'll keep it safe until the day you&nbsp;chose.
-    </p>
+<header class="site-header">
+  <div class="container header-inner">
+    <a href="/letter-vault/" class="logo lv-sales-brand">The Letter Vault</a>
+    <nav class="site-nav" aria-label="The Letter Vault">
+      <ul class="nav-desktop">
+        <li><a href="#how-it-works" data-i18n="How It Works">How It Works</a></li>
+        <li><a href="#letters" data-i18n="Pricing">Pricing</a></li>
+        <li><a href="#faq" data-i18n="FAQ">FAQ</a></li>
+      </ul>
+      <div class="lv-lang lv-lang--header" role="group" aria-label="Language" data-i18n-attr="aria-label:Language">
+        <button type="button" class="lv-lang-btn" data-lv-lang="en" aria-pressed="true">EN</button>
+        <span class="lv-lang-sep" aria-hidden="true">|</span>
+        <button type="button" class="lv-lang-btn" data-lv-lang="hr" aria-pressed="false">HR</button>
+      </div>
+      <button class="menu-toggle" aria-label="Open menu" data-i18n-attr="aria-label:Open menu" aria-expanded="false"><span></span><span></span><span></span></button>
+      <ul class="nav-mobile">
+        <li><a href="#how-it-works" data-i18n="How It Works">How It Works</a></li>
+        <li><a href="#letters" data-i18n="Pricing">Pricing</a></li>
+        <li><a href="#faq" data-i18n="FAQ">FAQ</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
 
-    <div id="vault-error" class="vault-error" hidden role="alert"></div>
-    <div id="vault-progress" class="vault-progress" hidden aria-live="polite"></div>
+<main class="vault-sales">
 
-    <main class="vault-card">
-      <!-- PURCHASER FIRST-USE PROMISE -->
-      <section class="vault-step" id="step-purchaser-promise" aria-labelledby="purchaser-promise-heading">
-        <div class="privacy-promise-card">
-          <h2 id="purchaser-promise-heading">A SMALL PROMISE BEFORE WE BEGIN</h2>
-          <p class="vault-sub" id="purchaser-promise-body"></p>
-          <button type="button" class="btn" id="btn-purchaser-promise-continue">CONTINUE →</button>
-          <p class="privacy-promise-links">
-            <a href="privacy-safety/">Privacy &amp; Safety</a>
-            ·
-            <a href="privacy-safety/#terms-of-service">Terms</a>
-          </p>
-        </div>
-      </section>
+  <section class="vault-sales-hero" aria-labelledby="vault-sales-title">
+    <div class="container">
+      <p class="vault-sales-kicker" data-i18n="A Becoming 366 creation">A Becoming 366 creation</p>
+      <p class="vault-sales-name">The Letter Vault</p>
+      <h1 id="vault-sales-title" data-i18n="Some words are worth waiting for.">Some words are worth waiting for.</h1>
+      <p class="vault-sales-lead" data-i18n="The Letter Vault keeps a private letter until the day you choose. You write it now. Someone you love receives it later, by email, on the date you set.">The Letter Vault keeps a private letter until the day you choose. You write it now. Someone you love receives it later, by email, on the date you set.</p>
+      <p class="vault-sales-explore"><a class="btn btn-primary" href="#letters" data-i18n="Explore the letters">Explore the letters</a></p>
+      <figure class="vault-sales-photo">
+        <picture>
+          <source media="(max-width: 600px)" type="image/webp" srcset="../images/home/letter-vault-home-mobile.webp">
+          <source media="(max-width: 600px)" srcset="../images/home/letter-vault-home-mobile.jpg">
+          <source type="image/webp" srcset="../images/home/letter-vault-home.webp">
+          <img src="../images/home/letter-vault-home.jpg" alt="Cream envelopes tied with a linen ribbon and a gold wax seal" data-i18n-attr="alt:Cream envelopes tied with a linen ribbon and a gold wax seal" width="2400" height="900">
+        </picture>
+      </figure>
+    </div>
+  </section>
 
-      <!-- MINOR GUARDIAN CONFIRMATION -->
-      <section class="vault-step" id="step-minor-guardian" aria-labelledby="minor-guardian-heading">
-        <h2 id="minor-guardian-heading">A LETTER FOR THEIR FUTURE</h2>
-        <p class="vault-sub">Letters for a minor can only be created by their parent or legal guardian.</p>
-        <p class="vault-sub">If you are not this child&rsquo;s parent or legal guardian, you won&rsquo;t be able to create a Letter Vault delivery for them while they are under 18.</p>
-        <label class="minor-guardian-check">
-          <input type="checkbox" id="minor-guardian-check">
-          <span>I confirm that I am this child&rsquo;s parent or legal guardian and that the information I provide is accurate.</span>
-        </label>
-        <div class="recipient-age-modal-guardian-actions">
-          <button type="button" class="btn btn-secondary" id="btn-minor-guardian-choose-recipient">← CHOOSE A DIFFERENT RECIPIENT</button>
-          <button type="button" class="btn" id="btn-minor-guardian-continue">CONTINUE →</button>
-        </div>
-      </section>
+  <section class="vault-sales-sample" aria-labelledby="vault-sales-sample-title">
+    <div class="container">
+      <h2 id="vault-sales-sample-title" data-i18n="Your words. Beautifully delivered.">Your words. Beautifully delivered.</h2>
+      <p class="vault-sales-sample-lead" data-i18n-html="sales.sample.lead">Choose a design, write your letter, and select the day it arrives.<br>We'll take care of the rest.</p>
+      <p class="vault-sales-sample-note" data-i18n="Delivered by email. Not physical mail.">Delivered by email. Not physical mail.</p>
+      <div class="vault-sales-designs" role="radiogroup" aria-label="Letter design" data-i18n-attr="aria-label:Letter design">
+        <button type="button" class="vault-sales-design is-selected" data-design="timeless" aria-pressed="true">Timeless</button>
+        <button type="button" class="vault-sales-design" data-design="minimal" aria-pressed="false">Minimal</button>
+        <button type="button" class="vault-sales-design" data-design="romantic" aria-pressed="false">Romantic</button>
+        <button type="button" class="vault-sales-design" data-design="midnight" aria-pressed="false">Midnight</button>
+      </div>
+      <div class="vault-sales-sample-stage" id="vault-sales-letter"></div>
+      <div class="vault-sales-ways">
+        <h3 data-i18n="Write in your own way.">Write in your own way.</h3>
+        <ul class="vault-sales-ways-list">
+          <li>
+            <strong data-i18n="Up to 15,000 characters">Up to 15,000 characters</strong>
+            <p data-i18n="Make it as short or as detailed as you like.">Make it as short or as detailed as you like.</p>
+          </li>
+          <li>
+            <strong data-i18n="Any language">Any language</strong>
+            <p data-i18n="Write in the language that feels most natural to you.">Write in the language that feels most natural to you.</p>
+          </li>
+          <li>
+            <strong data-i18n="Emojis welcome">Emojis welcome</strong>
+            <p data-i18n="Because sometimes ❤️ says it better.">Because sometimes &#10084;&#65039; says it better.</p>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </section>
 
-      <!-- ENTRY -->
-      <section class="vault-step active" id="step-entry" aria-labelledby="entry-heading">
-        <h2 id="entry-heading">Enter your Vault</h2>
-        <form id="form-entry" novalidate>
-          <label for="access-code">Access code</label>
-          <input type="text" id="access-code" name="access_code" autocomplete="off" required>
-          <label for="purchase-email">Email used for your purchase</label>
-          <input type="email" id="purchase-email" name="purchaser_email" autocomplete="email" required>
-          <button type="submit" class="btn">ENTER THE VAULT →</button>
-        </form>
-        <p class="vault-footer vault-entry-helper">
-          Your access code was included with your purchase.<br>
-          Use the same email address you used at checkout.
-        </p>
-        <p class="vault-footer">
-          <button type="button" class="link-btn" id="go-recovery-request">Forgot your access code?</button>
-        </p>
-        <p class="vault-footer">
-          <button type="button" class="link-btn" id="go-manage">MANAGE A SEALED LETTER →</button>
-        </p>
-        <p class="vault-footer vault-support-footer">
-          <button type="button" class="link-btn vault-support-open">NEED HELP? CONTACT US →</button>
-        </p>
-      </section>
+  <section class="vault-sales-how" id="how-it-works" aria-labelledby="vault-sales-how-title">
+    <div class="container">
+      <h2 id="vault-sales-how-title" data-i18n="Write today. Arrive later.">Write today. Arrive later.</h2>
+      <p class="vault-sales-how-lead" data-i18n="Three quiet steps. No account to build, and no letter sent before its day.">Three quiet steps. No account to build, and no letter sent before its day.</p>
+      <ol class="vault-sales-steps">
+        <li>
+          <span class="vault-sales-step-num">01</span>
+          <h3 data-i18n="Write the letter">Write the letter</h3>
+          <p data-i18n="In your own words, to anyone you choose. One letter, or five.">In your own words, to anyone you choose. One letter, or five.</p>
+        </li>
+        <li>
+          <span class="vault-sales-step-num">02</span>
+          <h3 data-i18n="Choose the day">Choose the day</h3>
+          <p data-i18n="A birthday, an anniversary, or a date that belongs only to the two of you.">A birthday, an anniversary, or a date that belongs only to the two of you.</p>
+        </li>
+        <li>
+          <span class="vault-sales-step-num">03</span>
+          <h3 data-i18n="We deliver it">We deliver it</h3>
+          <p data-i18n="The Letter Vault holds the letter and sends it by email when that day arrives.">The Letter Vault holds the letter and sends it by email when that day arrives.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
 
-      <!-- ACCESS RECOVERY REQUEST -->
-      <section class="vault-step" id="step-recovery-request" aria-labelledby="recovery-request-heading">
-        <h2 id="recovery-request-heading">Reset your access code</h2>
-        <p class="vault-sub">Enter the email address you used when you purchased your Letter Vault.</p>
-        <form id="form-recovery-request" novalidate>
-          <label for="recovery-email">Email used for your purchase</label>
-          <input type="email" id="recovery-email" name="purchaser_email" autocomplete="email" required>
-          <button type="submit" class="btn">SEND RECOVERY INSTRUCTIONS →</button>
-        </form>
-        <p class="vault-footer"><button type="button" class="link-btn" id="back-entry-from-recovery">← Back to Vault entry</button></p>
-      </section>
+  <section class="vault-sales-moments" aria-labelledby="vault-sales-moments-title">
+    <div class="container">
+      <h2 id="vault-sales-moments-title" data-i18n="For the days that are not here yet">For the days that are not here yet</h2>
+      <p class="vault-sales-moments-lead" data-i18n="A few reasons to write.">A few reasons to write.</p>
+      <ul class="vault-sales-moments-list">
+        <li>
+          <h3 data-i18n="A child">A child</h3>
+          <p data-i18n="For the year they turn eighteen, or a birthday you want your words to reach.">For the year they turn eighteen, or a birthday you want your words to reach.</p>
+        </li>
+        <li>
+          <h3 data-i18n="Someone you love">Someone you love</h3>
+          <p data-i18n="An anniversary, a first day in a new place, or a date only the two of you know.">An anniversary, a first day in a new place, or a date only the two of you know.</p>
+        </li>
+        <li>
+          <h3 data-i18n="A friend">A friend</h3>
+          <p data-i18n="The week they move, start a new job, or could use a letter from you.">The week they move, start a new job, or could use a letter from you.</p>
+        </li>
+        <li>
+          <h3 data-i18n="Your future self">Your future self</h3>
+          <p data-i18n="Next year, or five years from now. A few lines about what you hope you still remember.">Next year, or five years from now. A few lines about what you hope you still remember.</p>
+        </li>
+      </ul>
+    </div>
+  </section>
 
-      <!-- ACCESS RECOVERY CONFIRM -->
-      <section class="vault-step" id="step-recovery-confirm" aria-labelledby="recovery-confirm-heading">
-        <h2 id="recovery-confirm-heading">Confirm access reset</h2>
-        <div id="recovery-confirm-summary" class="review-summary"></div>
-        <p class="vault-sub">This will generate a <strong>new</strong> access code. Your old code will stop working immediately.</p>
-        <button type="button" class="btn" id="btn-recovery-complete">RESET MY ACCESS CODE</button>
-        <p class="vault-footer"><button type="button" class="link-btn" id="back-entry-from-recovery-confirm">← Back to Vault entry</button></p>
-      </section>
-
-      <!-- ACCESS RECOVERY SUCCESS -->
-      <section class="vault-step" id="step-recovery-success" aria-labelledby="recovery-success-heading">
-        <h2 id="recovery-success-heading">Access code reset</h2>
-        <p class="vault-sub" id="recovery-success-message">Your new access code has been sent to your purchase email. Use it with the same email address to enter your Vault.</p>
-        <button type="button" class="btn" id="btn-recovery-success-entry">ENTER THE VAULT →</button>
-      </section>
-
-      <!-- MANAGE ENTRY -->
-      <section class="vault-step" id="step-manage-entry" aria-labelledby="manage-heading">
-        <h2 id="manage-heading">Manage a sealed letter</h2>
-        <p class="vault-sub">Use this when you need to add or change a <strong>delivery email</strong> for one sealed letter and you are not inside your Vault session.</p>
-        <p class="vault-hint">To continue writing letters in a collection, go back and enter with your <strong>access code</strong> instead.</p>
-        <form id="form-manage" novalidate>
-          <label for="manage-letter-id">Letter ID</label>
-          <input type="text" id="manage-letter-id" name="letter_id" placeholder="LV-XXXXXXXX" required>
-          <p class="vault-hint">Your Letter ID was emailed when you sealed the letter.</p>
-          <label for="manage-email">Email used for your purchase</label>
-          <input type="email" id="manage-email" name="purchaser_email" required>
-          <button type="submit" class="btn">SEND ME A SECURE LINK →</button>
-        </form>
-        <p class="vault-footer"><button type="button" class="link-btn" id="back-entry">← Back to Vault entry</button></p>
-      </section>
-
-      <!-- COLLECTION INIT -->
-      <section class="vault-step" id="step-collection-init" aria-labelledby="coll-init-heading">
-        <h2 id="coll-init-heading">Your Letter Collection</h2>
-        <p class="vault-sub" id="collection-title-display"></p>
-        <p class="vault-sub" id="collection-init-copy"></p>
-        <div id="collection-init-fields"></div>
-        <button type="button" class="btn" id="btn-collection-init">CREATE MY COLLECTION</button>
-      </section>
-
-      <!-- PREDEFINED COLLECTION RECIPIENT SETUP (re-entry / legacy) -->
-      <section class="vault-step" id="step-collection-recipient-setup" aria-labelledby="coll-recipient-heading">
-        <h2 id="coll-recipient-heading">Who is this collection for?</h2>
-        <p class="vault-sub">These letters share one recipient for the entire collection.</p>
-        <div class="choice-grid" id="collection-recipient-choices"></div>
-        <div id="collection-recipient-someone-else" hidden>
-          <label for="collection-custom-relationship">Who is this person to you?</label>
-          <input type="text" id="collection-custom-relationship" placeholder="e.g. Sister, grandmother, colleague">
-        </div>
-        <div id="collection-recipient-name-fields" hidden>
-          <label for="collection-recipient-name" id="collection-recipient-name-label">Their name</label>
-          <input type="text" id="collection-recipient-name" placeholder="e.g. Emma" autocomplete="name">
-        </div>
-        <div id="collection-recipient-age-panel" class="recipient-age-panel" hidden>
-          <p class="vault-sub">Is this person under 18?</p>
-          <div class="choice-grid recipient-age-grid">
-            <button type="button" class="choice-btn" data-collection-age="no">
-              <span class="choice-label">NO</span>
-            </button>
-            <button type="button" class="choice-btn" data-collection-age="yes">
-              <span class="choice-label">YES</span>
-            </button>
+  <section class="vault-sales-products" id="letters" aria-labelledby="vault-sales-products-title">
+    <div class="container">
+      <h2 id="vault-sales-products-title" data-i18n="Two ways to begin">Two ways to begin</h2>
+      <p class="vault-sales-products-lead" data-i18n="Digital letters, delivered by email on a future date you choose. The price includes every letter design. After payment, your access code arrives by email.">Digital letters, delivered by email on a future date you choose. The price includes every letter design. After payment, your access code arrives by email.</p>
+      <ul class="vault-sales-products-list">
+        <li class="vault-sales-product">
+          <img src="images/collections/single-letter.png" alt="A single cream envelope with a gold wax seal" data-i18n-attr="alt:A single cream envelope with a gold wax seal" width="1200" height="800">
+          <div class="vault-sales-product-body">
+            <h3 data-i18n="Single Letter">Single Letter</h3>
+            <p class="vault-sales-price">&euro;4.90</p>
+            <p data-i18n="One letter. Anyone you choose. Any future date.">One letter. Anyone you choose. Any future date.</p>
+            <button type="button" class="btn btn-primary" data-checkout-package="single" aria-describedby="vault-error" data-i18n="Buy single letter">Buy single letter</button>
           </div>
-        </div>
-        <button type="button" class="btn" id="btn-collection-recipient-save">SAVE RECIPIENT →</button>
-      </section>
-
-      <!-- COLLECTION VIEW -->
-      <section class="vault-step" id="step-collection" aria-labelledby="coll-heading">
-        <h2 id="coll-heading">Your Letter Collection</h2>
-        <p class="vault-sub" id="collection-subtitle"></p>
-        <p class="vault-sub" id="collection-progress"></p>
-        <div id="collection-delivery-panel" class="review-summary-card collection-delivery-panel" hidden></div>
-        <ul class="slot-list" id="slot-list"></ul>
-        <p class="vault-sub" id="collection-emotional" hidden></p>
-        <div id="collection-cancel-actions" class="vault-cancel-actions" hidden></div>
-      </section>
-
-      <!-- RECIPIENT -->
-      <section class="vault-step" id="step-recipient" aria-labelledby="recipient-heading">
-        <h2 id="recipient-heading">Who is this letter for?</h2>
-        <p class="vault-sub">Choose the person you want these words to find someday.</p>
-        <div class="choice-grid" id="recipient-choices"></div>
-        <div id="someone-else-fields" hidden>
-          <label for="custom-relationship">Who is this person to you?</label>
-          <input type="text" id="custom-relationship" placeholder="e.g. Sister, grandmother, colleague">
-        </div>
-        <div id="free-collection-name-fields" hidden>
-          <label for="recipient-name" id="recipient-name-label">Their name</label>
-          <input type="text" id="recipient-name" placeholder="e.g. Emma" autocomplete="name">
-          <button type="button" class="btn" id="btn-recipient-continue">CONTINUE →</button>
-        </div>
-        <div id="recipient-age-panel" class="recipient-age-panel" hidden>
-          <p class="vault-sub">Is this person under 18?</p>
-          <div class="choice-grid recipient-age-grid">
-            <button type="button" class="choice-btn" id="recipient-age-no" data-minor="false">
-              <span class="choice-label">NO</span>
-            </button>
-            <button type="button" class="choice-btn" id="recipient-age-yes" data-minor="true">
-              <span class="choice-label">YES</span>
-            </button>
+        </li>
+        <li class="vault-sales-product">
+          <img src="images/collections/five-letters.png" alt="A stack of cream envelopes tied with a gold ribbon" data-i18n-attr="alt:A stack of cream envelopes tied with a gold ribbon" width="1200" height="800">
+          <div class="vault-sales-product-body">
+            <h3 data-i18n="5 Letters for the Future">5 Letters for the Future</h3>
+            <p class="vault-sales-price">&euro;12.90</p>
+            <p data-i18n="Five letters. Anyone you choose. Any future dates. Any reason.">Five letters. Anyone you choose. Any future dates. Any reason.</p>
+            <button type="button" class="btn btn-primary" data-checkout-package="free_collection" aria-describedby="vault-error" data-i18n="Buy 5 letters">Buy 5 letters</button>
           </div>
-        </div>
-      </section>
+        </li>
+      </ul>
+      <p id="vault-error" class="vault-sales-note" hidden></p>
+      <p class="vault-sales-signin vault-sales-signin-after"><a class="text-link" href="app/#enter" data-lv-lang-href data-i18n="Already have a Vault? Sign in">Already have a Vault? Sign in</a></p>
+    </div>
+  </section>
 
-      <!-- SENDER DISPLAY NAME -->
-      <section class="vault-step" id="step-sender-name" aria-labelledby="sender-name-heading">
-        <h2 id="sender-name-heading">YOUR NAME</h2>
-        <p class="vault-sub">How should your name appear to this recipient?</p>
-        <label for="sender-display-name">Your name</label>
-        <input type="text" id="sender-display-name" maxlength="80" autocomplete="name">
-        <p class="vault-hint">This is the name they&rsquo;ll see when their letter is delivered.</p>
-        <button type="button" class="btn" id="btn-sender-name-continue">CONTINUE →</button>
-      </section>
-
-      <!-- DATE -->
-      <section class="vault-step" id="step-date" aria-labelledby="date-heading">
-        <h2 id="date-heading">When should this letter arrive?</h2>
-        <p class="vault-sub">Choose a day that means something — or simply let time do its thing.</p>
-        <div class="choice-grid" id="date-choices"></div>
-        <div id="date-extra" hidden></div>
-        <div id="date-confirm-panel" class="date-confirm-panel" hidden>
-          <p class="date-confirm-label">Your letter will arrive</p>
-          <p class="date-confirm-value" id="confirm-date-display"></p>
-          <p class="vault-hint" id="confirm-date-sub"></p>
-        </div>
-        <button type="button" class="btn" id="btn-confirm-date" hidden>CONFIRM THIS DATE →</button>
-      </section>
-
-      <!-- WRITE -->
-      <section class="vault-step" id="step-write" aria-labelledby="write-heading">
-        <h2 id="write-heading">Write what you want them to find someday.</h2>
-        <p class="vault-sub" id="write-delivery-note"></p>
-        <p class="vault-draft-note" id="draft-saved" hidden>Saved on this device ✓</p>
-        <label for="dear-line">Dear ________,</label>
-        <input type="text" id="dear-line" placeholder="(optional)">
-        <label for="letter-body" class="visually-hidden">Letter body</label>
-        <textarea class="letter-paper" id="letter-body" maxlength="150000" placeholder="Begin writing…"></textarea>
-        <p class="vault-char-count"><span id="char-count">0</span> / 15,000</p>
-        <div class="write-language-note" aria-label="Language information">
-          <p class="write-language-note-lead"><span class="write-language-mark" aria-hidden="true">✦</span> Write in any language.</p>
-          <p class="write-language-note-sub">Your letter will be delivered exactly as you write it.</p>
-        </div>
-        <p class="vault-privacy">Your sealed letter is encrypted, never displayed in our admin dashboard, and automatically accessed only when it's time for delivery.</p>
-        <div class="write-inspiration">
-          <button type="button" class="write-inspiration-toggle" id="toggle-prompts" aria-expanded="false" aria-controls="write-prompts">Need a little inspiration?</button>
-          <div id="write-prompts" class="write-inspiration-panel" hidden>
-            <p class="write-inspiration-heading">A few words to get you started</p>
-            <ul class="write-inspiration-list">
-              <li>What do you hope they remember about this time?</li>
-              <li>What do you want them to know about you today?</li>
-              <li>What do you hope life looks like when they read this?</li>
-            </ul>
-          </div>
-        </div>
-        <button type="button" class="btn write-continue-btn" id="btn-to-review">Continue to seal →</button>
-      </section>
-
-      <!-- REVIEW -->
-      <section class="vault-step" id="step-review" aria-labelledby="review-heading">
-        <h2 id="review-heading">Ready to seal it?</h2>
-        <p class="vault-sub review-intro">Once you seal this letter, you won't be able to open it again.</p>
-        <div id="review-meta" class="review-summary-card"></div>
-        <div id="review-delivery-section" class="review-delivery-section">
-          <p class="review-delivery-heading">Delivery email</p>
-          <p class="vault-sub review-delivery-intro">Where should this letter be delivered on its scheduled date? You can always add or change it later.</p>
-          <div class="choice-grid review-delivery-choices" id="review-delivery-choices">
-            <button type="button" class="choice-btn review-delivery-choice" data-choice="now" id="review-delivery-now">
-              <span class="choice-label">ADD DELIVERY EMAIL NOW</span>
-              <span class="choice-hint">Enter the recipient's email before you seal.</span>
-            </button>
-            <button type="button" class="choice-btn review-delivery-choice" data-choice="later" id="review-delivery-later">
-              <span class="choice-label">I'LL ADD IT LATER</span>
-              <span class="choice-hint" id="review-delivery-later-hint">Seal now — add the delivery email whenever you're ready.</span>
-            </button>
-          </div>
-          <div id="review-delivery-fields" class="review-delivery-fields" hidden>
-            <label for="review-delivery-email">Delivery email address</label>
-            <input type="email" id="review-delivery-email" autocomplete="email" placeholder="recipient@example.com">
-            <p class="vault-sub review-delivery-mode-label">How should we handle this address?</p>
-            <p class="vault-hint" id="review-surprise-unavailable" hidden>
-              Keep It a Surprise is not available yet while we finalize compliant surprise delivery. Please verify the delivery address now.
-            </p>
-            <div class="choice-grid">
-              <button type="button" class="choice-btn review-mode-btn" id="review-mode-surprise">
-                <span class="choice-label">KEEP IT A SURPRISE</span>
-                <span class="choice-hint">No message will be sent to this address now.</span>
-              </button>
-              <button type="button" class="choice-btn review-mode-btn" id="review-mode-verify">
-                <span class="choice-label">VERIFY THE ADDRESS NOW</span>
-                <span class="choice-hint">Send a verification email to this address now.</span>
-              </button>
-            </div>
-            <div id="review-surprise-declaration" class="vault-sub" hidden>
-              <label class="mgmt-declaration-label">
-                <input type="checkbox" id="review-surprise-declaration-check">
-                <span id="review-surprise-declaration-text"></span>
-              </label>
-            </div>
-          </div>
-        </div>
-        <label class="checkbox-row seal-checkbox-row">
-          <input type="checkbox" id="seal-understand">
-          <span>I understand that once sealed, I won't be able to read or edit this letter.</span>
-        </label>
-        <p class="vault-sub review-emotional-line">Take one last moment. These words are about to leave today behind.</p>
-        <button type="button" class="btn" id="btn-seal" disabled>SEAL MY LETTER 🔒</button>
-        <button type="button" class="btn btn-secondary" id="btn-back-write">Back to my letter</button>
-      </section>
-
-      <!-- SUCCESS -->
-      <section class="vault-step" id="step-success" aria-labelledby="success-heading">
-        <div class="success-hero">
-          <h2 id="success-heading">It's sealed. 🔒</h2>
-          <p class="vault-sub">Your letter is no longer part of today.</p>
-          <p class="vault-sub">We'll keep it safe until</p>
-          <p class="vault-success-date" id="success-date"></p>
-          <p class="vault-sub success-forget">Now forget about it.<br>We'll remember.</p>
-        </div>
-        <div class="success-receipt">
-          <div class="success-receipt-item">
-            <p class="success-receipt-label">Your Letter ID</p>
-            <p class="success-receipt-value" id="success-letter-id"></p>
-            <button type="button" class="success-copy-link" id="btn-copy-id">COPY LETTER ID</button>
-          </div>
-          <div class="success-receipt-item success-delivery-email" id="success-email-block"></div>
-          <p class="success-receipt-item success-inbox-note">Check your inbox<br>We've sent your seal confirmation and Letter ID to your purchase email.</p>
-        </div>
-        <div class="success-closing">
-          <p class="vault-footer success-closing-copy">You wrote it. You sealed it. We'll take it from here.<br><em>Becoming 366</em></p>
-          <button type="button" class="btn" id="btn-return-collection" hidden>RETURN TO MY COLLECTION →</button>
-          <div id="success-cancel-actions" class="vault-cancel-actions"></div>
-        </div>
-      </section>
-
-      <!-- MANAGE SUCCESS REQUEST -->
-      <section class="vault-step" id="step-manage-sent" aria-labelledby="manage-sent-heading">
-        <h2 id="manage-sent-heading">Check your inbox</h2>
-        <p class="vault-sub">If those details match a Letter Vault item, we've sent you a secure link to manage it.</p>
-        <p class="vault-hint">Letter ID: <span id="manage-request-letter-id"></span></p>
-        <button type="button" class="link-btn" id="manage-sent-back">← Back</button>
-      </section>
-
-      <!-- MANAGE DELIVERY EMAIL (authenticated session) -->
-      <section class="vault-step" id="step-manage-delivery" aria-labelledby="manage-delivery-heading">
-        <h2 id="manage-delivery-heading">Delivery email</h2>
-        <p class="vault-sub" id="manage-delivery-sub">Add or change where this letter will be delivered. Your letter stays sealed.</p>
-        <div id="mgmt-error" class="vault-error" hidden role="alert"></div>
-        <div id="mgmt-letter-summary" class="vault-sub"></div>
-        <label for="mgmt-delivery-email">Delivery email address</label>
-        <input type="email" id="mgmt-delivery-email" autocomplete="email" placeholder="recipient@example.com">
-        <p class="vault-sub" style="margin-top:20px;">How should we handle this address?</p>
-        <p class="vault-hint" id="mgmt-surprise-unavailable" hidden>
-          Keep It a Surprise is not available yet while we finalize compliant surprise delivery. Please verify the delivery address now so your letter can be delivered when the day arrives.
-        </p>
-        <div class="choice-grid">
-          <button type="button" class="choice-btn mgmt-mode-btn" id="btn-manage-mode-surprise">
-            <span class="choice-label">KEEP IT A SURPRISE</span>
-            <span class="choice-hint">No message will be sent to this address now. The recipient will hear from The Letter Vault only when the letter is delivered.</span>
-          </button>
-          <button type="button" class="choice-btn mgmt-mode-btn" id="btn-manage-mode-verify">
-            <span class="choice-label">VERIFY THE ADDRESS NOW</span>
-            <span class="choice-hint">Send a simple verification email to this address now. Best when the recipient knows about the letter.</span>
-          </button>
-        </div>
-        <div id="mgmt-surprise-declaration" class="vault-sub" hidden>
-          <label class="mgmt-declaration-label">
-            <input type="checkbox" id="mgmt-surprise-declaration-check">
-            <span id="mgmt-surprise-declaration-text"></span>
-          </label>
-        </div>
-        <button type="button" class="btn" id="btn-save-delivery-email">SAVE DELIVERY EMAIL →</button>
-        <div id="mgmt-cancel-actions" class="vault-cancel-actions"></div>
-        <p class="vault-footer"><button type="button" class="link-btn" id="manage-delivery-back">← Back</button></p>
-      </section>
-
-      <!-- MANAGE DONE -->
-      <section class="vault-step" id="step-manage-done" aria-labelledby="manage-done-heading">
-        <h2 id="manage-done-heading">Saved</h2>
-        <p class="vault-sub" id="mgmt-result-copy"></p>
-        <p class="vault-hint" id="mgmt-result-detail"></p>
-        <button type="button" class="btn" id="btn-manage-done">BACK TO THE VAULT →</button>
-      </section>
-    </main>
-
-    <footer class="vault-footer">
-      <p>The Letter Vault · <a href="../index.html">Becoming 366</a></p>
-      <p class="vault-privacy-footer">
-        <a href="privacy-safety/">Privacy &amp; Safety</a>
+  <div id="checkout-consent-modal" class="checkout-consent-modal" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="checkout-modal-title">
+    <div id="checkout-modal-backdrop" class="checkout-consent-modal-backdrop"></div>
+    <div class="checkout-consent-modal-panel">
+      <button type="button" class="checkout-consent-modal-close" id="checkout-modal-close" aria-label="Close" data-i18n-attr="aria-label:Close">&times;</button>
+      <h2 id="checkout-modal-title" class="checkout-consent-modal-title" data-i18n="Just one more step">Just one more step</h2>
+      <p class="checkout-consent-modal-lead" data-i18n="You've chosen The Letter Vault. Your access code will arrive by email immediately after purchase.">You've chosen The Letter Vault. Your access code will arrive by email immediately after purchase.</p>
+      <label class="checkout-consent-modal-consent">
+        <input type="checkbox" id="checkout-immediate-service" name="immediate_service_requested" value="1">
+        <span data-i18n="I request that The Letter Vault service begin immediately after purchase. I understand that I can exercise my right to withdraw within 14 days and receive a full refund.">I request that The Letter Vault service begin immediately after purchase. I understand that I can exercise my right to withdraw within 14 days and receive a full refund.</span>
+      </label>
+      <p class="checkout-consent-modal-links">
+        <a href="privacy-safety/#terms-of-service" data-lv-lang-href data-i18n="Terms & Conditions">Terms &amp; Conditions</a>
+        ·
+        <a href="../refund-policy.html" data-i18n="Refund Policy">Refund Policy</a>
+        ·
+        <a href="contract-withdrawal.html" data-lv-lang-href data-i18n="Withdraw from this contract">Withdraw from this contract</a>
       </p>
-    </footer>
-  </div>
-
-  <!-- Support contact (preview/staging only) -->
-  <div id="support-modal" class="support-modal" aria-hidden="true" role="dialog" aria-labelledby="support-modal-heading">
-    <div id="support-modal-backdrop" class="support-modal-backdrop"></div>
-    <div class="support-modal-panel">
-      <div id="support-form-view">
-        <h2 id="support-modal-heading" class="support-modal-title">Need help?</h2>
-        <p class="vault-sub">Tell us what happened and we'll help you.</p>
-        <p id="support-form-error" class="vault-error" hidden role="alert"></p>
-        <label for="support-email">Your email</label>
-        <input type="email" id="support-email" autocomplete="email" placeholder="you@example.com">
-        <label for="support-message">How can we help?</label>
-        <textarea id="support-message" rows="5" maxlength="2000" placeholder="Describe what you were trying to do…"></textarea>
-        <p class="vault-hint"><span id="support-message-count">0</span> / 2,000</p>
-        <button type="button" class="btn" id="support-send-btn">SEND MESSAGE →</button>
-        <p class="vault-footer"><button type="button" class="link-btn" data-support-close>CANCEL</button></p>
-      </div>
-      <div id="support-success-view" class="hidden">
-        <h2 class="support-modal-title">Message sent</h2>
-        <p class="vault-sub">We've received your message and will get back to you as soon as we can.</p>
-        <button type="button" class="btn" data-support-close>CLOSE</button>
-      </div>
-      <div id="support-error-view" class="hidden">
-        <h2 class="support-modal-title">We couldn't send your message</h2>
-        <p class="vault-sub">Please email us directly at:</p>
-        <p class="support-direct-email"><a href="mailto:hello@becoming366.com">hello@becoming366.com</a></p>
-        <button type="button" class="btn" data-support-close>CLOSE</button>
-      </div>
+      <p id="checkout-modal-error" class="vault-sales-note checkout-consent-modal-error" hidden role="status"></p>
+      <button type="button" class="btn btn-primary checkout-consent-modal-continue" id="checkout-modal-continue" data-i18n="CONTINUE TO SECURE CHECKOUT">CONTINUE TO SECURE CHECKOUT</button>
     </div>
   </div>
 
-  <!-- Minor recipient age — modal so the question is immediately visible -->
-  <div id="recipient-age-modal" class="recipient-age-modal" hidden aria-hidden="true" role="dialog" aria-labelledby="recipient-age-modal-heading" aria-modal="true">
-    <div id="recipient-age-modal-backdrop" class="recipient-age-modal-backdrop"></div>
-    <div class="recipient-age-modal-panel">
-      <div id="recipient-age-modal-age-view">
-        <h2 id="recipient-age-modal-heading" class="recipient-age-modal-title">Is this person under 18?</h2>
-        <p class="vault-sub recipient-age-modal-sub">We need to know before you continue.</p>
-        <div class="choice-grid recipient-age-grid recipient-age-modal-grid">
-          <button type="button" class="choice-btn" id="recipient-age-modal-no">
-            <span class="choice-label">NO</span>
-          </button>
-          <button type="button" class="choice-btn" id="recipient-age-modal-yes">
-            <span class="choice-label">YES</span>
-          </button>
-        </div>
-      </div>
-      <div id="recipient-age-modal-partner-age-view" hidden>
-        <h2 id="recipient-age-modal-partner-age-heading" class="recipient-age-modal-title">IS YOUR PARTNER 18 OR OLDER?</h2>
-        <div class="choice-grid recipient-age-grid recipient-age-modal-grid">
-          <button type="button" class="choice-btn" id="recipient-age-modal-partner-yes">
-            <span class="choice-label">YES</span>
-          </button>
-          <button type="button" class="choice-btn" id="recipient-age-modal-partner-no">
-            <span class="choice-label">NO</span>
-          </button>
-        </div>
-      </div>
-      <div id="recipient-age-modal-partner-blocked-view" hidden>
-        <h2 id="recipient-age-modal-partner-blocked-heading" class="recipient-age-modal-title">A LETTER FOR THEIR FUTURE</h2>
-        <p class="vault-sub">The Letter Vault cannot create an Anniversary delivery for a partner who is under 18.</p>
-        <button type="button" class="btn btn-secondary" id="btn-recipient-age-modal-partner-choose-recipient">← CHOOSE A DIFFERENT RECIPIENT</button>
-      </div>
-      <div id="recipient-age-modal-guardian-view" hidden>
-        <h2 id="recipient-age-modal-guardian-heading" class="recipient-age-modal-title">A LETTER FOR THEIR FUTURE</h2>
-        <p class="vault-sub">Letters for a minor can only be created by their parent or legal guardian.</p>
-        <p class="vault-sub">If you are not this child&rsquo;s parent or legal guardian, you won&rsquo;t be able to create a Letter Vault delivery for them while they are under 18.</p>
-        <label class="minor-guardian-check recipient-age-modal-guardian-check">
-          <input type="checkbox" id="recipient-age-modal-guardian-check">
-          <span>I confirm that I am this child&rsquo;s parent or legal guardian and that the information I provide is accurate.</span>
-        </label>
-        <div class="recipient-age-modal-guardian-actions">
-          <button type="button" class="btn btn-secondary" id="btn-recipient-age-modal-guardian-choose-recipient">← CHOOSE A DIFFERENT RECIPIENT</button>
-          <button type="button" class="btn" id="btn-recipient-age-modal-guardian-continue">CONTINUE →</button>
-        </div>
+  <section class="vault-sales-faq" id="faq" aria-labelledby="vault-sales-faq-title">
+    <div class="container">
+      <h2 id="vault-sales-faq-title" data-i18n="Before you begin">Before you begin</h2>
+      <div class="vault-sales-faq-list">
+        <details>
+          <summary data-i18n="How is the letter delivered?">How is the letter delivered?</summary>
+          <p data-i18n="By email, on the date you choose. The Letter Vault does not send paper post. The person receives the letter at the email address you give.">By email, on the date you choose. The Letter Vault does not send paper post. The person receives the letter at the email address you give.</p>
+        </details>
+        <details>
+          <summary data-i18n="Can I choose any date?">Can I choose any date?</summary>
+          <p data-i18n="Yes. Any future date. With five letters, each one can have its own day, its own person, and its own address. You can also set the same calendar date, one year apart, and change any of them before you seal the letter.">Yes. Any future date. With five letters, each one can have its own day, its own person, and its own address. You can also set the same calendar date, one year apart, and change any of them before you seal the letter.</p>
+        </details>
+        <details>
+          <summary data-i18n="How do I come back to my letters?">How do I come back to my letters?</summary>
+          <p data-i18n="After payment, an access code arrives by email. You return to The Letter Vault and enter with that code and the same email address. The payment page does not open your Vault, and it does not show the code.">After payment, an access code arrives by email. You return to The Letter Vault and enter with that code and the same email address. The payment page does not open your Vault, and it does not show the code.</p>
+        </details>
+        <details>
+          <summary data-i18n="Can I change the delivery address?">Can I change the delivery address?</summary>
+          <p data-i18n="Yes. You can add or change the delivery email later, including after a letter is sealed. The words stay sealed.">Yes. You can add or change the delivery email later, including after a letter is sealed. The words stay sealed.</p>
+        </details>
       </div>
     </div>
-  </div>
+  </section>
 
-  <!-- Cancellation confirmation (two-step; no one-click cancel) -->
-  <div id="cancel-modal" class="cancel-modal" hidden aria-hidden="true" role="dialog" aria-labelledby="cancel-modal-title">
-    <div id="cancel-modal-backdrop" class="cancel-modal-backdrop"></div>
-    <div class="cancel-modal-panel">
-      <h2 id="cancel-modal-title" class="cancel-modal-title"></h2>
-      <div id="cancel-modal-body" class="vault-sub"></div>
-      <div class="cancel-modal-actions">
-        <button type="button" class="btn btn-secondary" id="cancel-modal-keep">KEEP LETTER</button>
-        <button type="button" class="btn btn-destructive" id="cancel-modal-confirm">CANCEL LETTER</button>
-      </div>
+  <section class="vault-sales-close">
+    <div class="container">
+      <p data-i18n="The Letter Vault is a Becoming 366 creation.">The Letter Vault is a Becoming 366 creation.</p>
+      <p class="vault-sales-signin"><a class="text-link" href="app/#enter" data-lv-lang-href data-i18n="Already have a Vault? Sign in">Already have a Vault? Sign in</a></p>
     </div>
-  </div>
+  </section>
 
-  <script src="js/config.js"></script>
-  <script src="js/draft.js"></script>
-  <script src="js/support.js"></script>
-  <script src="js/cancel.js"></script>
-  <script src="js/manage.js"></script>
-  <script src="js/app.js"></script>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <ul class="footer-nav">
+      <li><a href="../index.html" data-i18n="Home">Home</a></li>
+      <li><a href="../blog.html" data-i18n="Journal">Journal</a></li>
+      <li><a href="https://www.etsy.com/shop/becoming366" target="_blank" rel="noopener noreferrer">Etsy</a></li>
+      <li><a href="../about.html" data-i18n="About">About</a></li>
+    </ul>
+    <ul class="footer-legal">
+      <li><a href="privacy-safety/" data-lv-lang-href data-i18n="Privacy Policy">Privacy Policy</a></li>
+      <li><a href="privacy-safety/#terms-of-service" data-lv-lang-href data-i18n="Terms & Conditions">Terms &amp; Conditions</a></li>
+      <li><a href="../cookie-policy.html" data-lv-lang-href data-i18n="Cookie Policy">Cookie Policy</a></li>
+      <li><a href="../refund-policy.html" data-i18n="Refund & Digital Products Policy">Refund &amp; Digital Products Policy</a></li>
+      <li><a href="privacy-safety/" data-lv-lang-href data-i18n="Letter Vault Privacy & Safety">Letter Vault Privacy &amp; Safety</a></li>
+      <li><a href="contract-withdrawal.html" data-lv-lang-href data-i18n="Withdraw from this contract">Withdraw from this contract</a></li>
+    </ul>
+    <p class="footer-copy" data-i18n="© 2026 Becoming 366. All rights reserved.">&copy; 2026 Becoming 366. All rights reserved.</p>
+  </div>
+</footer>
+
+<script src="js/i18n/en.js"></script>
+<script src="js/i18n/hr.js"></script>
+<script src="js/i18n/hr-withdrawal.js"></script>
+<script src="js/lv-i18n.js"></script>
+<script src="js/config.js"></script>
+<script src="js/checkout-start.js"></script>
+<script src="js/entrance.js?v=checkout-modal-1"></script>
+<script src="js/letter-design-preview.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    var letter = document.getElementById("vault-sales-letter");
+    var designButtons = document.querySelectorAll(".vault-sales-design");
+    var sampleBodyEn = [
+      "Today you're eighteen. I still remember the little things you used to do when you were small \u2014 the questions you asked, the stories you made up, and how you always wanted to do everything yourself.",
+      "I don't know exactly what your life looks like as you're reading this, and that's part of why I wanted to write. I hope you're making choices that feel right to you, even when they're different from mine. I hope you have people around you who make you laugh, and that you're learning to trust yourself a little more every day.",
+      "Whatever this year brings, I hope you know I'm always in your corner.",
+      "With love,\nMom"
+    ].join("\n\n");
+    var sampleBodyHr =
+      "Danas ti je osamnaest. Još uvijek pamtim male stvari koje si radila dok si bila mala — pitanja koja si postavljala, priče koje si izmišljala i kako si uvijek htjela sve sama.\n\n" +
+      "Ne znam točno kako ti izgleda život dok ovo čitaš, i upravo zato sam htjela napisati. Nadam se da donosiš odluke koje ti se čine ispravnima, čak i kad se razlikuju od mojih. Nadam se da imaš ljude oko sebe koji te nasmiješe i da učiš sve više vjerovati sebi.\n\n" +
+      "Što god ova godina donijela, želim da znaš da sam uvijek uz tebe.\n\n" +
+      "S ljubavlju,\nMama";
+
+    function hasText(el, text) {
+      return !!el && (el.textContent || "").indexOf(text) !== -1;
+    }
+
+    function isOrnament(el) {
+      if (!el || hasText(el, "Dear Emma,") || hasText(el, "Draga Emma,") || hasText(el, "Scheduled for:") || hasText(el, "Zakazano za:")) return false;
+      return (el.textContent || "").replace(/[\s\u00a0\u200b]/g, "").length < 12;
+    }
+
+    function isPrivacyNode(el) {
+      return hasText(el, "WHY ARE YOU RECEIVING THIS?")
+        || hasText(el, "SOURCE OF YOUR INFORMATION")
+        || hasText(el, "Recipient Privacy Notice")
+        || hasText(el, "ZAŠTO PRIMAŠ OVO PISMO?")
+        || hasText(el, "ODAKLE NAM TVOJI PODACI?")
+        || hasText(el, "Obavijest o privatnosti za primatelje")
+        || hasText(el, "Someone who personally knows you")
+        || hasText(el, "The information used to arrange this delivery")
+        || hasText(el, "Netko tko te osobno poznaje napisao ti je privatno pismo")
+        || hasText(el, "Podatke potrebne za dostavu dao nam je pošiljatelj");
+    }
+
+    function stripSalesPrivacy(html) {
+      var doc = new DOMParser().parseFromString('<div id="vault-sales-root">' + html + "</div>", "text/html");
+      var root = doc.getElementById("vault-sales-root");
+      var why = null;
+      var paragraphs = root.querySelectorAll("p");
+      for (var i = 0; i < paragraphs.length; i++) {
+        var heading = (paragraphs[i].textContent || "").trim();
+        if (heading === "WHY ARE YOU RECEIVING THIS?" || heading === "ZAŠTO PRIMAŠ OVO PISMO?") {
+          why = paragraphs[i];
+          break;
+        }
+      }
+      if (!why) return html;
+      var block = why;
+      while (
+        block.parentElement &&
+        block.parentElement !== root &&
+        !hasText(block.parentElement, "Dear Emma,") &&
+        !hasText(block.parentElement, "Draga Emma,")
+      ) {
+        block = block.parentElement;
+      }
+      var keepsFooter = hasText(block, "Becoming366") || hasText(block, "THE LETTER VAULT");
+      if (keepsFooter && !hasText(block, "Dear Emma,") && !hasText(block, "Draga Emma,")) {
+        Array.prototype.slice.call(block.children).forEach(function (child) {
+          if (isPrivacyNode(child) || isOrnament(child)) child.remove();
+        });
+      } else {
+        var prev = block.previousElementSibling;
+        if (isOrnament(prev)) prev.remove();
+        var next = block.nextElementSibling;
+        block.remove();
+        while (next && (isPrivacyNode(next) || isOrnament(next))) {
+          var after = next.nextElementSibling;
+          next.remove();
+          next = after;
+        }
+      }
+      var letterEl = null;
+      var paras = root.querySelectorAll("p, div");
+      for (var n = 0; n < paras.length; n++) {
+        var paraText = paras[n].textContent || "";
+        if (paraText.indexOf("Dear Emma,") !== -1 || paraText.indexOf("Draga Emma,") !== -1) letterEl = paras[n];
+      }
+      var brand = root.querySelectorAll("p");
+      for (var j = 0; j < brand.length; j++) {
+        var label = (brand[j].textContent || "").trim();
+        if (label !== "The Letter Vault \u00B7 Becoming366" && label !== "THE LETTER VAULT") continue;
+        if (letterEl && (brand[j].compareDocumentPosition(letterEl) & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
+        var top = brand[j].style.marginTop;
+        if (!top || top === "0" || top === "0px") brand[j].style.marginTop = "22px";
+      }
+      return root.innerHTML;
+    }
+
+    function showDesign(key) {
+      if (!letter || !window.LvLetterDesign) return;
+      var hr = window.LvI18n && LvI18n.getLang() === "hr";
+      var preview = {
+        design: key,
+        dear: hr ? "Draga Emma," : "Dear Emma,",
+        body: hr ? sampleBodyHr : sampleBodyEn,
+        deliveryAt: "2034-06-15T12:00:00.000Z"
+      };
+      if (hr) {
+        preview.lang = "hr";
+        preview.lead = "Netko je napisao ovo pismo za tebe.";
+        preview.dateLine = "Zakazano za: 15. lipnja 2034.";
+      } else {
+        preview.lang = "en";
+        preview.lead = "Someone wrote this letter for you.";
+        preview.dateLine = "Scheduled for: Thursday, June 15, 2034";
+      }
+      letter.innerHTML = stripSalesPrivacy(LvLetterDesign.renderPreview(preview));
+      designButtons.forEach(function (button) {
+        var on = button.getAttribute("data-design") === key;
+        button.classList.toggle("is-selected", on);
+        button.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+    }
+
+    designButtons.forEach(function (button) {
+      button.addEventListener("click", function () {
+        showDesign(button.getAttribute("data-design") || "timeless");
+      });
+    });
+    showDesign("timeless");
+    document.addEventListener("lv:langchange", function () {
+      var selected = document.querySelector(".vault-sales-design.is-selected");
+      showDesign(selected ? selected.getAttribute("data-design") : "timeless");
+    });
+    var toggle = document.querySelector(".menu-toggle");
+    var mobileNav = document.querySelector(".nav-mobile");
+    if (!toggle || !mobileNav) return;
+    function setMobileOpen(open) {
+      mobileNav.classList.toggle("open", open);
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      var label = open ? "Close menu" : "Open menu";
+      if (window.LvI18n && LvI18n.t) label = LvI18n.t(label);
+      toggle.setAttribute("aria-label", label);
+    }
+    toggle.addEventListener("click", function () {
+      setMobileOpen(!mobileNav.classList.contains("open"));
+    });
+    mobileNav.querySelectorAll("a").forEach(function (link) {
+      link.addEventListener("click", function () {
+        setMobileOpen(false);
+      });
+    });
+  });
+</script>
 </body>
 </html>

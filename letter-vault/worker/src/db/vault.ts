@@ -66,6 +66,31 @@ export class EntitlementWriteError extends Error {
   }
 }
 
+/** Preserves SQLSTATE from a collection or slot insert. Callers must not show message to customers. */
+export class VaultWriteError extends Error {
+  readonly pgCode: string | null;
+  readonly details: string | null;
+
+  constructor(message: string, pgCode: string | null, details: string | null) {
+    super(message);
+    this.name = "VaultWriteError";
+    this.pgCode = pgCode;
+    this.details = details;
+  }
+}
+
+export function isPostgresUniqueViolation(err: unknown): boolean {
+  return err instanceof VaultWriteError && err.pgCode === "23505";
+}
+
+function vaultWriteError(error: {
+  message: string;
+  code?: string | null;
+  details?: string | null;
+}): VaultWriteError {
+  return new VaultWriteError(error.message, error.code ?? null, error.details ?? null);
+}
+
 export function isSourceOrderRefConflict(err: unknown): boolean {
   if (!(err instanceof EntitlementWriteError) || err.pgCode !== "23505") {
     return false;
@@ -201,7 +226,7 @@ export async function insertCollection(
     .select("*")
     .single();
 
-  if (error) throw new Error(error.message);
+  if (error) throw vaultWriteError(error);
   return data as CollectionRow;
 }
 
@@ -231,8 +256,49 @@ export async function insertSlots(
     )
     .select("*");
 
-  if (error) throw new Error(error.message);
+  if (error) throw vaultWriteError(error);
   return (data as SlotRow[]) ?? [];
+}
+
+export async function initCollectionAtomic(
+  env: Env,
+  row: {
+    entitlementId: string;
+    senderDisplayName?: string | null;
+    baseDate?: string | null;
+    sharedRecipientContext?: Record<string, unknown> | null;
+    slots: Array<{
+      slot_index: number;
+      moment_label: string;
+      delivery_at?: string | null;
+      recipient_context?: Record<string, unknown> | null;
+    }>;
+  },
+): Promise<string> {
+  const { data, error } = await client(env).rpc("letter_vault_init_collection_atomic", {
+    p_entitlement_id: row.entitlementId,
+    p_sender_display_name: row.senderDisplayName ?? null,
+    p_base_date: row.baseDate ?? null,
+    p_shared_recipient_context: row.sharedRecipientContext ?? null,
+    p_slots: row.slots.map((slot) => ({
+      slot_index: slot.slot_index,
+      moment_label: slot.moment_label,
+      delivery_at: slot.delivery_at ?? null,
+      recipient_context: slot.recipient_context ?? null,
+    })),
+  });
+
+  if (error) {
+    throw new VaultWriteError(
+      [error.message, error.details].filter((part) => Boolean(part)).join("\n"),
+      error.code ?? null,
+      error.details ?? null,
+    );
+  }
+  if (typeof data !== "string" || data.length === 0) {
+    throw new Error("collection_init_failed");
+  }
+  return data;
 }
 
 export async function fetchSlotsForEntitlement(
@@ -384,6 +450,7 @@ export async function sealSlotAtomic(
     };
     recipient_email?: string | null;
     sender_display_name?: string | null;
+    letter_design_key?: string | null;
   },
 ): Promise<{
   letter_id: string;
@@ -408,6 +475,7 @@ export async function sealSlotAtomic(
     p_content_hash: params.envelope.content_hash,
     p_recipient_email: params.recipient_email ?? null,
     p_sender_display_name: params.sender_display_name ?? null,
+    p_letter_design_key: params.letter_design_key ?? null,
   });
 
   if (error) throw new Error(error.message);

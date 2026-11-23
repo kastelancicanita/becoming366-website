@@ -1,18 +1,13 @@
 import type { Env } from "../env";
+import { letterVaultAppUrl } from "./letter-vault-public-url";
 
 /** Recovery links open the UI; activation happens via POST (avoids email prefetch consuming tokens). */
 export function buildRecoveryUiActivateUrl(env: Env, rawToken: string): string {
-  const uiBase =
-    env.LETTER_VAULT_UI_BASE_URL?.replace(/\/$/, "") ??
-    "https://becoming366-website.pages.dev";
-  const url = new URL(`${uiBase}/letter-vault/index.html`);
+  const url = new URL(letterVaultAppUrl(env.LETTER_VAULT_UI_BASE_URL));
   url.searchParams.set("recovery_token", rawToken);
   return url.toString();
 }
 
 export function vaultEntryUrl(env: Env): string {
-  const uiBase =
-    env.LETTER_VAULT_UI_BASE_URL?.replace(/\/$/, "") ??
-    "https://becoming366-website.pages.dev";
-  return `${uiBase}/letter-vault/index.html`;
+  return letterVaultAppUrl(env.LETTER_VAULT_UI_BASE_URL);
 }

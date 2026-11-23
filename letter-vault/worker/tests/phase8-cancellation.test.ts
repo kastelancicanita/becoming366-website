@@ -220,9 +220,9 @@ describe("anniversary recipient restriction", () => {
   it("includes cancel UI wiring without exposing secrets", () => {
     const appJs = readFileSync(join(ROOT, "js", "app.js"), "utf8");
     const cancelJs = readFileSync(join(ROOT, "js", "cancel.js"), "utf8");
-    const indexHtml = readFileSync(join(ROOT, "index.html"), "utf8");
+    const indexHtml = readFileSync(join(ROOT, "app", "index.html"), "utf8");
     expect(appJs).toContain("CANCEL THIS LETTER");
-    expect(appJs).toContain("CANCEL ALL REMAINING LETTERS");
+    expect(appJs).toContain("CANCEL SEALED LETTERS");
     expect(cancelJs).toContain("CANCEL LETTER");
     expect(indexHtml).toContain("KEEP LETTER");
     expect(cancelJs).not.toContain("ciphertext");

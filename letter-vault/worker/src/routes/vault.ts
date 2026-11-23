@@ -8,8 +8,9 @@ import {
   fetchSlotById,
   fetchSlotsForEntitlement,
   findEntitlementByCredentialsExtended,
-  insertCollection,
+  initCollectionAtomic,
   insertSlots,
+  isPostgresUniqueViolation,
   sealSlotAtomic,
   updateSlotDraftMetadata,
   validateVaultSession,
@@ -22,6 +23,10 @@ import {
 } from "../email/templates/seal-confirmation";
 import { sendViaResend } from "../email/resend-client";
 import type { Env } from "../env";
+import {
+  resolveEmailLocale,
+  withEmailLocaleOnRecipientContext,
+} from "../lib/email-locale";
 import type { LetterStatus } from "../delivery/status";
 import {
   formatRecipientDisplayLabel,
@@ -82,6 +87,7 @@ import {
   validateSenderDisplayName,
 } from "../lib/sender-display-name";
 import { isLetterCancellable } from "../lib/letter-cancellation";
+import { parseLetterDesignKey } from "../lib/letter-design-key";
 import {
   atomicCancelEligibleLettersForEntitlement,
   atomicCancelLetter,
@@ -101,6 +107,11 @@ import {
   PRIVACY_SAFETY_BASE_PATH,
 } from "../lib/privacy-policy-constants";
 import {
+  COLLECTION_INIT_IN_PROGRESS_CODE,
+  COLLECTION_INIT_IN_PROGRESS_MESSAGE,
+  collectionSlotsAreComplete,
+} from "../lib/collection-init";
+import {
   requireGuardianForCollectionInit,
   requireGuardianForSlotOperation,
   requirePurchaserPolicyAcceptance,
@@ -112,6 +123,12 @@ const VAULT_DENIED = {
   status: "error",
   message:
     "We couldn't verify those details. Check your access code and purchase email and try again.",
+} as const;
+
+const VAULT_SESSION_EXPIRED = {
+  status: "error",
+  code: "vault_session_expired",
+  message: "Your session expired. Enter your access code again to continue.",
 } as const;
 
 function pepper(env: Env): string {
@@ -140,9 +157,9 @@ export async function requireVaultSession(
   env: Env,
 ): Promise<{ entitlement_id: string } | Response> {
   const raw = sessionFromRequest(request);
-  if (!raw) return jsonResponse(VAULT_DENIED, 401);
+  if (!raw) return jsonResponse(VAULT_SESSION_EXPIRED, 401);
   const valid = await validateVaultSession(env, raw);
-  if (!valid) return jsonResponse(VAULT_DENIED, 401);
+  if (!valid) return jsonResponse(VAULT_SESSION_EXPIRED, 401);
   return valid;
 }
 
@@ -266,10 +283,14 @@ export async function handleVaultEnter(request: Request, env: Env): Promise<Resp
     const slots = await fetchSlotsForEntitlement(env, row.id);
     const collection = await fetchCollectionByEntitlement(env, row.id);
 
+    const collectionInitInProgress = collection
+      ? !collectionSlotsAreComplete(collection.slot_count, slots, collection.id)
+      : false;
+
     const needsInit =
       row.product_type === "COLLECTION" &&
       row.collection_mechanism !== "SINGLE" &&
-      !collection;
+      (!collection || collectionInitInProgress);
 
     const needsSingleSlot =
       row.product_type === "SINGLE" && slots.length === 0;
@@ -305,7 +326,9 @@ export async function handleVaultEnter(request: Request, env: Env): Promise<Resp
       needs_collection_init: needsInit,
       needs_single_slot: needsSingleSlot,
       needs_recipient_setup: collectionPublic?.needs_recipient_setup ?? false,
-      collection_initialized: Boolean(collection?.initialized_at),
+      collection_initialized:
+        Boolean(collection?.initialized_at) && !collectionInitInProgress,
+      collection_init_in_progress: collectionInitInProgress,
       collection: collectionPublic,
       slots: slotsForClientResponse(slots, row.collection_mechanism),
       ...customerDeliveryEmailCapabilities(env),
@@ -377,6 +400,10 @@ export async function handleVaultState(request: Request, env: Env): Promise<Resp
     if (!row || !entitlementActive(row)) return jsonResponse(VAULT_DENIED, 401);
 
     const slots = await fetchSlotsForEntitlement(env, row.id);
+    const collectionRow = await fetchCollectionByEntitlement(env, row.id);
+    const collectionInitInProgress = collectionRow
+      ? !collectionSlotsAreComplete(collectionRow.slot_count, slots, collectionRow.id)
+      : false;
     const collectionPublic = await buildCollectionPublicPayload(
       env,
       row.id,
@@ -396,6 +423,7 @@ export async function handleVaultState(request: Request, env: Env): Promise<Resp
       letters_used: row.letters_used,
       letters_remaining: row.letters_allowed - row.letters_used,
       needs_recipient_setup: collectionPublic?.needs_recipient_setup ?? false,
+      collection_init_in_progress: collectionInitInProgress,
       collection: collectionPublic,
       slots: slotsForClientResponse(slots, row.collection_mechanism),
       ...customerDeliveryEmailCapabilities(env),
@@ -507,6 +535,64 @@ export async function handleVaultCollectionRecurringPreview(
   }
 }
 
+function collectionInitInProgressResponse(): Response {
+  return jsonResponse(
+    {
+      status: "error",
+      code: COLLECTION_INIT_IN_PROGRESS_CODE,
+      message: COLLECTION_INIT_IN_PROGRESS_MESSAGE,
+    },
+    409,
+  );
+}
+
+function isSlotsAlreadyExistError(err: unknown): boolean {
+  return err instanceof Error && /slots_already_exist/i.test(err.message);
+}
+
+function isEntitlementInitRejected(err: unknown): boolean {
+  return (
+    err instanceof Error &&
+    /entitlement_not_found|entitlement_inactive|product_not_collection|invalid_letter_count/i.test(
+      err.message,
+    )
+  );
+}
+function isCollectionInitConflict(err: unknown): boolean {
+  if (isPostgresUniqueViolation(err)) return true;
+  if (!(err instanceof Error)) return false;
+  return /duplicate key|23505|collection_already_exists/i.test(err.message);
+}
+
+/**
+ * Reads a collection that already existed before this request.
+ * A concurrent atomic init does not leave a committed collection without slots.
+ * Older rows can still be incomplete; those are not repaired or shown as ready.
+ */
+async function responseForStoredCollection(
+  env: Env,
+  row: { id: string; collection_mechanism: string | null },
+  existing: { id: string; slot_count: number },
+): Promise<Response> {
+  const slots = await fetchSlotsForEntitlement(env, row.id);
+  if (!collectionSlotsAreComplete(existing.slot_count, slots, existing.id)) {
+    return collectionInitInProgressResponse();
+  }
+  const collectionPublic = await buildCollectionPublicPayload(
+    env,
+    row.id,
+    row.collection_mechanism,
+  );
+  return jsonResponse({
+    status: "ok",
+    phase: "phase7",
+    already_initialized: true,
+    collection_id: existing.id,
+    collection: collectionPublic,
+    slots: slotsForClientResponse(slots, row.collection_mechanism),
+  });
+}
+
 /** POST /v1/vault/collection/init */
 export async function handleVaultCollectionInit(
   request: Request,
@@ -545,24 +631,13 @@ export async function handleVaultCollectionInit(
 
     const existing = await fetchCollectionByEntitlement(env, row.id);
     if (existing) {
-      const slots = await fetchSlotsForEntitlement(env, row.id);
-      const collectionPublic = await buildCollectionPublicPayload(
-        env,
-        row.id,
-        row.collection_mechanism,
-      );
-      return jsonResponse({
-        status: "ok",
-        phase: "phase7",
-        already_initialized: true,
-        collection_id: existing.id,
-        collection: collectionPublic,
-        slots: slotsForClientResponse(slots, row.collection_mechanism),
-      });
+      return responseForStoredCollection(env, row, existing);
     }
 
     const existingSlotCount = await countSlotsForEntitlement(env, row.id);
     if (existingSlotCount > 0) {
+      const appeared = await fetchCollectionByEntitlement(env, row.id);
+      if (appeared) return responseForStoredCollection(env, row, appeared);
       return jsonResponse({ status: "error", message: "Slots already exist." }, 409);
     }
 
@@ -679,32 +754,57 @@ export async function handleVaultCollectionInit(
         ? normalizeSenderDisplayName(body.sender_display_name ?? "")
         : null;
 
-    const collection = await insertCollection(env, {
-      entitlement_id: row.id,
-      display_title: row.display_title ?? "Your Letter Collection",
-      collection_mechanism: mechanism,
-      shared_recipient_context: (body.shared_recipient_context ?? null) as Record<
-        string,
-        unknown
-      > | null,
-      sender_display_name: collectionSenderName,
-      base_date: body.base_date?.slice(0, 10) ?? null,
-      slot_count: row.letters_allowed,
-    });
+    if (slotDrafts.length !== row.letters_allowed) {
+      return jsonResponse(
+        { status: "error", message: "Could not create collection. Please try again." },
+        500,
+      );
+    }
 
-    const slots = await insertSlots(
-      env,
-      slotDrafts.map((s) => ({
-        entitlement_id: row.id,
-        collection_id: collection.id,
-        slot_index: s.slot_index,
-        moment_label: s.moment_label,
-        delivery_at: s.delivery_at,
-        recipient_context: (s.recipient_context ??
-          body.shared_recipient_context ??
-          null) as Record<string, unknown> | null,
-      })),
-    );
+    try {
+      await initCollectionAtomic(env, {
+        entitlementId: row.id,
+        senderDisplayName: collectionSenderName,
+        baseDate: body.base_date?.slice(0, 10) ?? null,
+        sharedRecipientContext: (body.shared_recipient_context ?? null) as Record<
+          string,
+          unknown
+        > | null,
+        slots: slotDrafts.map((s) => ({
+          slot_index: s.slot_index,
+          moment_label: s.moment_label,
+          delivery_at: s.delivery_at,
+          recipient_context: (s.recipient_context ??
+            body.shared_recipient_context ??
+            null) as Record<string, unknown> | null,
+        })),
+      });
+    } catch (err) {
+      if (isSlotsAlreadyExistError(err)) {
+        return jsonResponse({ status: "error", message: "Slots already exist." }, 409);
+      }
+      if (isCollectionInitConflict(err)) {
+        const winner = await fetchCollectionByEntitlement(env, row.id);
+        if (!winner) return collectionInitInProgressResponse();
+        return responseForStoredCollection(env, row, winner);
+      }
+      if (isEntitlementInitRejected(err)) {
+        return jsonResponse(VAULT_DENIED, 401);
+      }
+      return jsonResponse(
+        { status: "error", message: "Could not create collection. Please try again." },
+        500,
+      );
+    }
+
+    const collection = await fetchCollectionByEntitlement(env, row.id);
+    const slots = await fetchSlotsForEntitlement(env, row.id);
+    if (
+      !collection ||
+      !collectionSlotsAreComplete(collection.slot_count, slots, collection.id)
+    ) {
+      return collectionInitInProgressResponse();
+    }
 
     const collectionPublic = await buildCollectionPublicPayload(
       env,
@@ -722,6 +822,7 @@ export async function handleVaultCollectionInit(
       letter_body_in_response: false,
     });
   } catch (err) {
+    if (isCollectionInitConflict(err)) return collectionInitInProgressResponse();
     const message = err instanceof Error ? err.message : "init_failed";
     const status = message.includes("milestone") || message.includes("required") ? 400 : 500;
     return jsonResponse({ status: "error", message }, status);
@@ -896,6 +997,9 @@ export async function handleVaultSlotSeal(
     recipient_context?: RecipientContext;
     moment_label?: string;
     recipient_email?: string;
+    letter_design_key?: unknown;
+    /** Purchaser UI language (en|hr); sealed onto the letter for future delivery. */
+    locale?: string;
   };
   try {
     body = (await request.json()) as typeof body;
@@ -903,7 +1007,18 @@ export async function handleVaultSlotSeal(
     return jsonResponse({ status: "error", message: "Invalid request." }, 400);
   }
 
+  const sealLocale = resolveEmailLocale({
+    explicit: body.locale,
+    acceptLanguage: request.headers.get("Accept-Language"),
+  });
   const letterText = body.letter_text ?? "";
+  const designChoice = parseLetterDesignKey(body.letter_design_key);
+  if (!designChoice.ok) {
+    return jsonResponse(
+      { status: "error", message: "Please choose a letter design." },
+      400,
+    );
+  }
   if (!validateLetterLength(letterText)) {
     return jsonResponse(
       { status: "error", message: "Letter exceeds 15,000 characters." },
@@ -993,10 +1108,14 @@ export async function handleVaultSlotSeal(
       }
     }
 
-    const sealRecipientContext = predefined
+    const sealRecipientContextBase = predefined
       ? (collectionRow?.shared_recipient_context as Record<string, unknown> | null)
       : ((body.recipient_context ??
           slot.recipient_context) as Record<string, unknown> | null);
+    const sealRecipientContext = withEmailLocaleOnRecipientContext(
+      sealRecipientContextBase,
+      sealLocale,
+    );
 
     const guardianBlock = await requireGuardianForSlotOperation(
       env,
@@ -1038,6 +1157,7 @@ export async function handleVaultSlotSeal(
       envelope,
       recipient_email: deliveryEmail,
       sender_display_name: senderResolution.senderDisplayName,
+      letter_design_key: designChoice.key,
     });
 
     if (predefined && collectionRow?.delivery_email && collectionRow.id) {
@@ -1086,12 +1206,13 @@ export async function handleVaultSlotSeal(
             ? row.letters_allowed
             : undefined,
         recipientLabel: formatRecipientDisplayLabel(recipientContext),
+        locale: sealLocale,
       };
       const html = buildSealConfirmationHtml(sealTemplateInput);
       const text = buildSealConfirmationText(sealTemplateInput);
       const sendResult = await sendViaResend(env, {
         to: row.purchaser_email,
-        subject: buildSealConfirmationSubject(),
+        subject: buildSealConfirmationSubject(sealLocale),
         html,
         text,
       });
@@ -1145,6 +1266,7 @@ export async function handleVaultDeliveryEmailRequest(
     delivery_email?: string;
     delivery_email_mode?: "surprise" | "verify_now";
     surprise_personal_declaration_accepted?: boolean;
+    locale?: string;
   };
   try {
     body = (await request.json()) as typeof body;
@@ -1208,6 +1330,7 @@ export async function handleVaultDeliveryEmailRequest(
     return await applyDeliveryEmailUpdate(env, request, letter, email, mode, {
       surprisePersonalDeclarationAccepted:
         body.surprise_personal_declaration_accepted,
+      locale: body.locale,
     });
   } catch (err) {
     const detail = err instanceof Error ? err.message : "delivery_email_save_failed";
@@ -1307,6 +1430,7 @@ export async function handleVaultCollectionDeliveryEmail(
     delivery_email?: string;
     delivery_email_mode?: "surprise" | "verify_now";
     surprise_personal_declaration_accepted?: boolean;
+    locale?: string;
   };
   try {
     body = (await request.json()) as typeof body;
@@ -1378,6 +1502,7 @@ export async function handleVaultCollectionDeliveryEmail(
       {
         surprisePersonalDeclarationAccepted:
           body.surprise_personal_declaration_accepted,
+        locale: body.locale,
       },
     );
   } catch {

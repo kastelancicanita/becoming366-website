@@ -12,7 +12,8 @@
     "deploy:preview": "node ../scripts/deploy-preview.mjs"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.49.1"
+    "@supabase/supabase-js": "^2.49.1",
+    "stripe": "^23.0.0"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20250214.0",

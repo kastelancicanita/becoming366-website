@@ -12,25 +12,30 @@
 <body>
   <div class="vault-wrap privacy-wrap">
     <header class="vault-brand">
-      <h1>Privacy &amp; Safety</h1>
+      <div class="lv-lang" role="group" aria-label="Language" data-i18n-attr="aria-label:Language">
+        <button type="button" class="lv-lang-btn" data-lv-lang="en" aria-pressed="true">EN</button>
+        <button type="button" class="lv-lang-btn" data-lv-lang="hr" aria-pressed="false">HR</button>
+      </div>
+      <h1 data-i18n="Privacy & Safety">Privacy &amp; Safety</h1>
       <p class="vault-tagline">The Letter Vault</p>
     </header>
 
-    <nav class="privacy-nav" aria-label="Privacy and Safety sections">
-      <a href="#privacy-data">Letter Vault Privacy &amp; Data</a>
-      <a href="#recipient-privacy">Recipient Privacy</a>
-      <a href="#surprise-rules">Surprise Delivery Rules</a>
-      <a href="#children-minors">Children &amp; Minor Recipients</a>
-      <a href="#letter-content-rules">Letter Content Rules</a>
-      <a href="#storage-deletion">Storage &amp; Deletion</a>
-      <a href="#privacy-rights">Privacy Rights</a>
-      <a href="#terms-of-service">Terms of Service</a>
-      <a href="#help-requests">Help / Privacy Requests</a>
+    <nav class="privacy-nav" aria-label="Privacy and Safety sections" data-i18n-attr="aria-label:Privacy and Safety sections">
+      <a href="#privacy-data" data-i18n="Letter Vault Privacy & Data">Letter Vault Privacy &amp; Data</a>
+      <a href="#recipient-privacy" data-i18n="Recipient Privacy">Recipient Privacy</a>
+      <a href="#surprise-rules" data-i18n="Surprise Delivery Rules">Surprise Delivery Rules</a>
+      <a href="#children-minors" data-i18n="Children & Minor Recipients">Children &amp; Minor Recipients</a>
+      <a href="#letter-content-rules" data-i18n="Letter Content Rules">Letter Content Rules</a>
+      <a href="#storage-deletion" data-i18n="Storage & Deletion">Storage &amp; Deletion</a>
+      <a href="#privacy-rights" data-i18n="Privacy Rights">Privacy Rights</a>
+      <a href="#terms-of-service" data-i18n="Terms of Service">Terms of Service</a>
+      <a href="#help-requests" data-i18n="Help / Privacy Requests">Help / Privacy Requests</a>
     </nav>
 
     <main class="vault-card privacy-content">
+      <div id="privacy-pane-en" data-privacy-pane="en">
 
-      <section id="privacy-data" class="privacy-section">
+      <section id="privacy-data" data-section-id="privacy-data" class="privacy-section">
         <h2>Privacy &amp; Data</h2>
         <p>The Letter Vault is operated by <strong>A DIGITAL, obrt za usluge i izdavaštvo, vl. Anita Ka&scaron;telan&#269;i&#263;</strong> under the <strong>Becoming 366</strong> brand.</p>
         <p>For the purposes of applicable data protection law, including the General Data Protection Regulation (GDPR), <strong>A DIGITAL, obrt za usluge i izdava&scaron;tvo, vl. Anita Ka&scaron;telan&#269;i&#263;</strong> is the data controller responsible for the processing described in this Privacy &amp; Safety information for The Letter Vault.</p>
@@ -75,7 +80,7 @@
         <h3>Keep It a Surprise</h3>
         <p>Some purchasers choose to keep the existence of a future letter secret until its selected delivery date.</p>
         <p>Contacting the recipient in advance would itself reveal that a specific private future communication exists.</p>
-        <p>For this limited purpose, A DIGITAL relies on the serious-impairment provision in Article 14(5)(b) GDPR where and for as long as providing individual advance information would seriously impair the specific purpose of preserving the existence of that private future communication until the sender-selected date.</p>
+        <p>For this limited purpose, A DIGITAL relies on the serious-impairment provision in Article 14(5)(b) GDPR where and for as long as providing individual advance information would seriously impair the specific purpose of keeping the existence of that private future communication secret until the sender-selected date.</p>
         <p>Public privacy information for recipients remains available during that period.</p>
         <p>When the reason for delayed individual notice ends, including when the letter is delivered, privacy information is provided to the recipient.</p>
         <p>This approach is applied narrowly and is kept under review.</p>
@@ -87,7 +92,7 @@
         <p>You also have the right to lodge a complaint with the competent data protection supervisory authority. For A DIGITAL in Croatia, this is the Croatian Personal Data Protection Agency (AZOP).</p>
       </section>
 
-      <section id="recipient-privacy" class="privacy-section">
+      <section id="recipient-privacy" data-section-id="recipient-privacy" class="privacy-section">
         <h2>Recipient Privacy</h2>
         <p class="privacy-notice-block"><strong>Information for people who receive &mdash; or believe they may be the intended recipient of &mdash; a Letter Vault letter.</strong></p>
 
@@ -103,14 +108,14 @@
 
         <h3>Why wasn&rsquo;t I contacted earlier?</h3>
         <p>If the sender selected Keep It a Surprise, contacting you earlier would have revealed that a specific private future communication existed.</p>
-        <p>Preserving the existence of that communication until the sender-selected date is part of the purpose of Surprise delivery.</p>
+        <p>Keeping the existence of that communication secret until the sender-selected date is part of the purpose of Surprise delivery.</p>
         <p>During that period, this Recipient Privacy information is publicly available.</p>
         <p>When the letter is delivered, you receive privacy information directly.</p>
 
         <h3>What is the legal basis?</h3>
         <p>For ordinary recipient information that was not obtained directly from you, A DIGITAL relies on legitimate interests under Article 6(1)(f) GDPR.</p>
         <p>The interests are the sender&rsquo;s interest in arranging a private timed communication with someone they personally know and A DIGITAL&rsquo;s interest in securely providing that service.</p>
-        <p>For Surprise delivery, A DIGITAL relies on Article 14(5)(b) GDPR only where and for as long as individual advance notice would seriously impair the specific purpose of preserving the existence of that private future communication.</p>
+        <p>For Surprise delivery, A DIGITAL relies on Article 14(5)(b) GDPR only where and for as long as individual advance notice would seriously impair the specific purpose of keeping the existence of that private future communication secret.</p>
 
         <h3>What information may be involved?</h3>
         <p>Depending on the product, this may include:</p>
@@ -158,7 +163,7 @@
         <p class="privacy-contact"><strong>Contact:</strong> <a href="mailto:hello@becoming366.com">hello@becoming366.com</a></p>
       </section>
 
-      <section id="surprise-rules" class="privacy-section">
+      <section id="surprise-rules" data-section-id="surprise-rules" class="privacy-section">
         <h2>Surprise Delivery Rules</h2>
         <p>The Letter Vault&rsquo;s Keep It a Surprise option exists for genuine private correspondence between people who personally know each other.</p>
         <p>It is not a tool for anonymous outreach or unsolicited campaigns.</p>
@@ -191,7 +196,7 @@
         <p>If a verified recipient objects to a pending Surprise delivery, The Letter Vault may cancel the delivery and erase the relevant data.</p>
       </section>
 
-      <section id="children-minors" class="privacy-section">
+      <section id="children-minors" data-section-id="children-minors" class="privacy-section">
         <h2>Children &amp; Minor Recipients</h2>
         <p>The Letter Vault can have a deeply personal use for parents and guardians who want to leave words for a child to receive in the future.</p>
         <p>Because children&rsquo;s personal information deserves additional protection, special rules apply.</p>
@@ -218,7 +223,7 @@
         <p>Requests concerning a child&rsquo;s information can be sent to: <a href="mailto:hello@becoming366.com">hello@becoming366.com</a></p>
       </section>
 
-      <section id="letter-content-rules" class="privacy-section">
+      <section id="letter-content-rules" data-section-id="letter-content-rules" class="privacy-section">
         <h2>Letter Content Rules</h2>
         <p>The Letter Vault is built for private personal correspondence, not public publishing.</p>
         <p>You are responsible for the words and information you choose to place in your letter.</p>
@@ -247,7 +252,7 @@
         <p>These rules do not prevent The Letter Vault from taking proportionate action where required by law, security obligations, a valid complaint or the protection of another person&rsquo;s rights.</p>
       </section>
 
-      <section id="storage-deletion" class="privacy-section">
+      <section id="storage-deletion" data-section-id="storage-deletion" class="privacy-section">
         <h2>Storage &amp; Deletion</h2>
 
         <h3>Before you seal</h3>
@@ -295,7 +300,7 @@
         <p>Operational backups are protected and managed separately from active Letter Vault data. Deleted information may remain temporarily in protected backup media until the applicable backup lifecycle removes or overwrites it, unless applicable law requires a different treatment.</p>
       </section>
 
-      <section id="privacy-rights" class="privacy-section">
+      <section id="privacy-rights" data-section-id="privacy-rights" class="privacy-section">
         <h2>Your Privacy Rights</h2>
         <p>Depending on the circumstances and applicable data-protection law, you may have the right to:</p>
         <ul>
@@ -332,7 +337,7 @@
         <p>You may lodge a complaint with the Croatian Personal Data Protection Agency (AZOP) or, where applicable, another competent supervisory authority.</p>
       </section>
 
-      <section id="terms-of-service" class="privacy-section">
+      <section id="terms-of-service" data-section-id="terms-of-service" class="privacy-section">
         <h2>Letter Vault Terms of Service</h2>
         <p><em>Last updated: September 2026</em></p>
 
@@ -383,13 +388,17 @@
         <p>This is an intentional part of the sealing experience.</p>
         <p>Where supported, permitted delivery details may still be updated before delivery.</p>
 
-        <h3>10. Cancellation</h3>
+        <h3>10. Cancellation, withdrawal and refunds</h3>
         <p>A pending letter may be cancelled through the available Letter Vault management controls.</p>
         <p>Collections may also provide cancellation of individual pending letters or all remaining pending letters.</p>
         <p>Cancellation does not recall a letter that has already been delivered.</p>
         <p>Cancellation does not automatically create a replacement letter.</p>
-        <p>Cancellation and any financial refund are separate matters.</p>
-        <p>Refund and withdrawal rights are governed by the applicable purchase terms, the marketplace through which the service was purchased where relevant, and mandatory consumer law.</p>
+        <p>Cancelling a sealed or pending letter inside the Vault is <strong>not</strong> the same as withdrawing from the purchase contract, and it does not by itself create a financial refund.</p>
+        <p>To withdraw from the purchase, give notice using <a href="../contract-withdrawal.html" data-lv-lang-href>Withdraw from this contract</a>. Submitting that form gives notice; it does not wait for our approval before the notice is treated as given.</p>
+        <p>If you give notice within 14 days of purchase, we refund 100% of the amount paid, with no deduction for partial use. The refund is processed manually through Stripe within the period required by applicable law. There is no automatic refund. After that 14-day period we do not offer voluntary refunds for a change of mind. Other statutory rights remain, including remedies for a defective or non-conforming service.</p>
+        <p>If the Letter Vault service is defective or does not conform to the contract, contact <a href="mailto:hello@becoming366.com">hello@becoming366.com</a>. That path is separate from change-of-mind withdrawal and separate from cancelling a letter.</p>
+        <p>Letter Vault purchases on becoming366.com are not Etsy download purchases. After a valid withdrawal, we securely stop Vault access and future letter delivery and handle related personal data as described in this notice. The withdrawal form does not by itself wipe letter content or send cancelled letters.</p>
+        <p>Sending an access code, or your use of the Vault, does not by itself waive rights that cannot legally be waived.</p>
 
         <h3>11. Delivery</h3>
         <p>The Letter Vault is designed to attempt delivery on the selected future date according to the applicable product and scheduling rules.</p>
@@ -458,7 +467,7 @@
         Croatia</p>
       </section>
 
-      <section id="help-requests" class="privacy-section">
+      <section id="help-requests" data-section-id="help-requests" class="privacy-section">
         <h2>Help / Privacy Requests</h2>
         <p>If you are a <strong>recipient</strong> and wish to exercise your privacy rights &mdash; including access, correction, deletion, restriction, or objection to future delivery &mdash; contact us at:</p>
         <p class="privacy-contact"><a href="mailto:hello@becoming366.com">hello@becoming366.com</a></p>
@@ -467,12 +476,104 @@
         <p>If you are a <strong>purchaser</strong> using the Vault, you may also use the in-app contact form or email <a href="mailto:hello@becoming366.com">hello@becoming366.com</a>.</p>
       </section>
 
+      </div>
+      <div id="privacy-pane-hr" data-privacy-pane="hr" hidden></div>
+
     </main>
 
     <footer class="vault-footer privacy-page-footer">
-      <p><a href="../index.html">&larr; Back to The Letter Vault</a></p>
+      <p><a href="../index.html" data-i18n="← Back to The Letter Vault" data-lv-lang-href>&larr; Back to The Letter Vault</a></p>
       <p>The Letter Vault &middot; <a href="../../index.html">Becoming 366</a></p>
     </footer>
   </div>
+  <script src="../js/lv-i18n.js"></script>
+  <script src="../js/i18n/hr.js"></script>
+  <script src="../js/i18n/hr-privacy-body.js"></script>
+  <script>
+    (function () {
+      if (!window.LV_I18N) window.LV_I18N = {};
+      window.LV_I18N.hr = Object.assign(window.LV_I18N.hr || {}, {
+        "Privacy & Safety": "Privatnost i sigurnost",
+        "Privacy and Safety sections": "Odjeljci privatnosti i sigurnosti",
+        "Letter Vault Privacy & Data": "Privatnost i osobni podaci",
+        "Recipient Privacy": "Privatnost primatelja",
+        "Surprise Delivery Rules": "Pravila dostave s opcijom iznenađenja",
+        "Children & Minor Recipients": "Djeca i maloljetni primatelji",
+        "Letter Content Rules": "Pravila sadržaja pisma",
+        "Storage & Deletion": "Pohrana i brisanje",
+        "Privacy Rights": "Prava na privatnost",
+        "Terms of Service": "Uvjeti korištenja",
+        "Help / Privacy Requests": "Pomoć / zahtjevi za privatnost",
+        "← Back to The Letter Vault": "← Natrag na The Letter Vault",
+        Language: "Jezik",
+      });
+
+      var SECTION_IDS = [
+        "privacy-data",
+        "recipient-privacy",
+        "surprise-rules",
+        "children-minors",
+        "letter-content-rules",
+        "storage-deletion",
+        "privacy-rights",
+        "terms-of-service",
+        "help-requests",
+      ];
+      var TITLE_EN = "Privacy & Safety · The Letter Vault";
+      var TITLE_HR = "Privatnost i sigurnost · The Letter Vault";
+
+      function injectHrBody() {
+        var pane = document.getElementById("privacy-pane-hr");
+        if (!pane || pane.getAttribute("data-ready") === "1") return;
+        if (!window.LV_PRIVACY_BODY_HR) return;
+        pane.innerHTML = window.LV_PRIVACY_BODY_HR;
+        pane.setAttribute("data-ready", "1");
+      }
+
+      function assignSectionIds(activePane, inactivePane) {
+        if (!activePane || !inactivePane) return;
+        SECTION_IDS.forEach(function (id) {
+          var keep = activePane.querySelector('[data-section-id="' + id + '"], #' + id);
+          var drop = inactivePane.querySelector('[data-section-id="' + id + '"], #' + id);
+          if (drop) {
+            drop.removeAttribute("id");
+            if (!drop.getAttribute("data-section-id")) drop.setAttribute("data-section-id", id);
+          }
+          if (keep) {
+            keep.setAttribute("id", id);
+            if (!keep.getAttribute("data-section-id")) keep.setAttribute("data-section-id", id);
+          }
+        });
+      }
+
+      function syncPrivacyPanes() {
+        injectHrBody();
+        var en = document.getElementById("privacy-pane-en");
+        var hr = document.getElementById("privacy-pane-hr");
+        if (!en || !hr || !window.LvI18n) return;
+        var useHr = LvI18n.getLang() === "hr";
+        en.hidden = useHr;
+        hr.hidden = !useHr;
+        assignSectionIds(useHr ? hr : en, useHr ? en : hr);
+        document.documentElement.lang = useHr ? "hr" : "en";
+        document.title = useHr ? TITLE_HR : TITLE_EN;
+        /* Re-apply so lang is preserved on links injected with the HR body. */
+        LvI18n.apply(document);
+      }
+
+      document.addEventListener("lv:langchange", syncPrivacyPanes);
+      /* Run after LvI18n.init (also on DOMContentLoaded) so ?lang=hr shows the HR pane. */
+      function bootPrivacyPanes() {
+        if (!window.LvI18n) return;
+        LvI18n.apply(document);
+        syncPrivacyPanes();
+      }
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", bootPrivacyPanes);
+      } else {
+        bootPrivacyPanes();
+      }
+    })();
+  </script>
 </body>
 </html>

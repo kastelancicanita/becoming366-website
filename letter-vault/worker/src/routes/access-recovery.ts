@@ -44,6 +44,7 @@ import {
 } from "../lib/rate-limit";
 import { jsonResponse } from "../lib/management-response";
 import { getAccessPepper } from "../lib/env-secrets";
+import { resolveEmailLocale } from "../lib/email-locale";
 
 const RECOVERY_REQUEST_IP_MAX = 20;
 const RECOVERY_REQUEST_IP_WINDOW_MS = 15 * 60 * 1000;
@@ -153,7 +154,7 @@ export async function handleAccessRecoveryRequest(
   );
   if (limited) return limited;
 
-  let body: { purchaser_email?: string };
+  let body: { purchaser_email?: string; locale?: string };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -171,6 +172,10 @@ export async function handleAccessRecoveryRequest(
   }
 
   const purchaserEmail = normalizePurchaserEmail(emailRaw);
+  const locale = resolveEmailLocale({
+    explicit: body.locale,
+    acceptLanguage: request.headers.get("Accept-Language"),
+  });
 
   return withMinimumResponseDelay(startedAt, async () => {
     try {
@@ -205,7 +210,7 @@ export async function handleAccessRecoveryRequest(
             rawToken,
           );
           recoveryLinks.push({
-            summary: buildSafeEntitlementSummary(entitlement),
+            summary: buildSafeEntitlementSummary(entitlement, locale),
             url: buildRecoveryUiActivateUrl(env, rawToken),
             tokenId: tokenRow.id,
           });
@@ -224,9 +229,9 @@ export async function handleAccessRecoveryRequest(
           await markOutboundSending(env, outbound.id);
           const sendResult = await sendViaResend(env, {
             to: purchaserEmail,
-            subject: buildAccessRecoveryRequestSubject(),
-            html: buildAccessRecoveryRequestHtml({ recoveryLinks }),
-            text: buildAccessRecoveryRequestText({ recoveryLinks }),
+            subject: buildAccessRecoveryRequestSubject(locale),
+            html: buildAccessRecoveryRequestHtml({ recoveryLinks, locale }),
+            text: buildAccessRecoveryRequestText({ recoveryLinks, locale }),
           });
           await markOutboundSendResult(env, outbound.id, {
             ok: sendResult.ok,
@@ -306,7 +311,7 @@ export async function handleAccessRecoveryComplete(
   );
   if (limited) return limited;
 
-  let body: { recovery_token?: string };
+  let body: { recovery_token?: string; locale?: string };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -315,6 +320,11 @@ export async function handleAccessRecoveryComplete(
 
   const rawToken = body.recovery_token?.trim() ?? "";
   if (!rawToken) return accessRecoveryDeniedResponse();
+
+  const locale = resolveEmailLocale({
+    explicit: body.locale,
+    acceptLanguage: request.headers.get("Accept-Language"),
+  });
 
   try {
     const { accessCode, accessCodeHash } = await generateUniqueAccessCodeHash(env);
@@ -329,8 +339,15 @@ export async function handleAccessRecoveryComplete(
       reset.entitlement_id,
     );
     const summary = entitlement
-      ? buildSafeEntitlementSummary(entitlement)
-      : { display_title: "Letter Vault purchase", product_label: "Letter Vault purchase", purchase_month_year: "", progress_label: "" };
+      ? buildSafeEntitlementSummary(entitlement, locale)
+      : {
+          display_title:
+            locale === "hr" ? "Kupnja The Letter Vaulta" : "Letter Vault purchase",
+          product_label:
+            locale === "hr" ? "Kupnja The Letter Vaulta" : "Letter Vault purchase",
+          purchase_month_year: "",
+          progress_label: "",
+        };
 
     const resetIdempotencySuffix = (
       await hashBucketKey(`access_recovery_reset:${rawToken}`)
@@ -349,16 +366,18 @@ export async function handleAccessRecoveryComplete(
       const entryUrl = vaultEntryUrl(env);
       const sendResult = await sendViaResend(env, {
         to: reset.purchaser_email,
-        subject: buildAccessRecoveryResetSuccessSubject(),
+        subject: buildAccessRecoveryResetSuccessSubject(locale),
         html: buildAccessRecoveryResetSuccessHtml({
           accessCode,
           vaultEntryUrl: entryUrl,
           productLabel: summary.display_title,
+          locale,
         }),
         text: buildAccessRecoveryResetSuccessText({
           accessCode,
           vaultEntryUrl: entryUrl,
           productLabel: summary.display_title,
+          locale,
         }),
       });
       await markOutboundSendResult(env, outbound.id, {

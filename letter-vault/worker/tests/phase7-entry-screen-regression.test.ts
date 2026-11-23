@@ -15,7 +15,7 @@ function readVaultFile(relativePath: string): string {
  */
 describe("Global tagline — locked Great Vibes + gold everywhere", () => {
   const vaultCss = readVaultFile("css/vault.css");
-  const indexHtml = readVaultFile("index.html");
+  const indexHtml = readVaultFile("app/index.html");
 
   it("tagline appears only via vault-tagline class in customer HTML", () => {
     expect(indexHtml).toContain('class="vault-tagline"');
@@ -34,7 +34,7 @@ describe("Global tagline — locked Great Vibes + gold everywhere", () => {
 
 describe("Screen 1 entry — locked approved styling and copy", () => {
   const vaultCss = readVaultFile("css/vault.css");
-  const indexHtml = readVaultFile("index.html");
+  const indexHtml = readVaultFile("app/index.html");
 
   it("loads self-contained Great Vibes for preview deploy", () => {
     expect(vaultCss).toContain('@import url("vault-fonts.css")');

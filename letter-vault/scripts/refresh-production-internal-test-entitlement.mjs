@@ -100,7 +100,7 @@ async function main() {
   console.log("");
   console.log(
     json.delivery_instructions ??
-      "Send the code manually to your friend. Enter at https://becoming366.com/letter-vault/",
+      "Send the code manually to your friend. Enter at https://becoming366.com/letter-vault/app/",
   );
 }
 

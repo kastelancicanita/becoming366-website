@@ -52,6 +52,7 @@ vi.mock("../src/db/vault", async (importOriginal) => {
     fetchSlotsForEntitlement: vi.fn(),
     insertSlots: vi.fn(),
     insertCollection: vi.fn(),
+    initCollectionAtomic: vi.fn(),
     fetchSlotById: vi.fn(),
     fetchCollectionForEntitlement: vi.fn(),
     sealSlotAtomic: vi.fn(),
@@ -83,6 +84,7 @@ import {
   fetchSlotById,
   fetchSlotsForEntitlement,
   insertCollection,
+  initCollectionAtomic,
   insertSlots,
   sealSlotAtomic,
   validateVaultSession,
@@ -193,6 +195,7 @@ describe("server-side purchaser policy bypass prevention", () => {
     expect(res.status).toBe(403);
     expect(json.code).toBe(PURCHASER_POLICY_REQUIRED_CODE);
     expect(insertCollection).not.toHaveBeenCalled();
+    expect(initCollectionAtomic).not.toHaveBeenCalled();
   });
 
   it("blocks seal without purchaser policy acceptance", async () => {
@@ -433,6 +436,7 @@ describe("server-side guardian bypass prevention", () => {
     expect(res.status).toBe(403);
     expect(json.code).toBe(ANNIVERSARY_PARTNER_UNDER_18_CODE);
     expect(insertCollection).not.toHaveBeenCalled();
+    expect(initCollectionAtomic).not.toHaveBeenCalled();
     expect(hasMinorGuardianDeclaration).not.toHaveBeenCalled();
   });
 
@@ -471,6 +475,7 @@ describe("server-side guardian bypass prevention", () => {
     expect(res.status).toBe(403);
     expect(json.code).toBe(MINOR_GUARDIAN_REQUIRED_CODE);
     expect(insertCollection).not.toHaveBeenCalled();
+    expect(initCollectionAtomic).not.toHaveBeenCalled();
   });
 });
 
@@ -487,6 +492,56 @@ describe("guardian scope resolution unit tests", () => {
         relationship: "My partner",
         recipient_name: "Alex",
         recipient_is_minor: true,
+      },
+    });
+    expect(block?.status).toBe(403);
+    expect(hasMinorGuardianDeclaration).toHaveBeenCalledWith(
+      expect.anything(),
+      ENTITLEMENT_ID,
+      "collection_shared",
+    );
+  });
+
+  it("uses date of birth for recurring birthday init even when the minor flag says no", async () => {
+    const block = await requireGuardianForCollectionInit(stagingEnv(), ENTITLEMENT_ID, {
+      mechanism: "RECURRING",
+      templateConfig: { recurring_type: "birthday" },
+      baseDate: "2014-04-02",
+      sharedRecipientContext: {
+        relationship: "My daughter",
+        recipient_name: "Emma",
+        recipient_is_minor: false,
+      },
+    });
+    expect(block?.status).toBe(403);
+  });
+
+  it("does not require a guardian for an adult recurring birthday date of birth", async () => {
+    vi.mocked(hasMinorGuardianDeclaration).mockClear();
+    const block = await requireGuardianForCollectionInit(stagingEnv(), ENTITLEMENT_ID, {
+      mechanism: "RECURRING",
+      templateConfig: { recurring_type: "birthday" },
+      baseDate: "1990-04-02",
+      sharedRecipientContext: {
+        relationship: "My partner",
+        recipient_name: "Alex",
+        recipient_is_minor: true,
+      },
+    });
+    expect(block).toBeNull();
+    expect(hasMinorGuardianDeclaration).not.toHaveBeenCalled();
+  });
+
+  it("uses the collection date of birth when sealing a recurring birthday letter", async () => {
+    const block = await requireGuardianForSlotOperation(stagingEnv(), ENTITLEMENT_ID, {
+      slotId: SLOT_ID,
+      collectionMechanism: "RECURRING",
+      templateConfig: { recurring_type: "birthday" },
+      collectionBaseDate: "2014-04-02",
+      recipientContext: {
+        relationship: "My daughter",
+        recipient_name: "Emma",
+        recipient_is_minor: false,
       },
     });
     expect(block?.status).toBe(403);

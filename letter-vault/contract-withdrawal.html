@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Withdraw from this contract · The Letter Vault</title>
+  <meta name="description" content="Submit a notice of withdrawal from a Letter Vault purchase. Separate from cancelling a sealed letter or reporting a service problem.">
+  <link rel="canonical" href="https://becoming366.com/letter-vault/contract-withdrawal.html">
+  <link rel="stylesheet" href="css/vault.css">
+</head>
+<body>
+  <div class="vault-wrap">
+    <header class="vault-brand">
+      <div class="lv-lang" role="group" aria-label="Language" data-i18n-attr="aria-label:Language">
+        <button type="button" class="lv-lang-btn" data-lv-lang="en" aria-pressed="true">EN</button>
+        <span class="lv-lang-sep" aria-hidden="true">|</span>
+        <button type="button" class="lv-lang-btn" data-lv-lang="hr" aria-pressed="false">HR</button>
+      </div>
+      <h1>The Letter Vault</h1>
+      <p class="vault-tagline" data-i18n="Write today. Deliver someday.">Write today. Deliver someday.</p>
+    </header>
+    <main class="vault-card">
+      <h2 data-i18n="wd.card-title">Withdraw from this contract · The Letter Vault</h2>
+      <p class="vault-sub" data-i18n="Use this form to give notice that you want to withdraw from a Letter Vault purchase contract (statutory withdrawal where applicable law provides it).">Use this form to give notice that you want to withdraw from a Letter Vault purchase contract (statutory withdrawal where applicable law provides it).</p>
+
+      <p class="vault-hint"><strong data-i18n="Three different actions">Three different actions</strong></p>
+      <ul class="vault-hint" style="padding-left:1.2em;">
+        <li data-i18n="wd.action.withdraw"><strong>Withdraw from this contract</strong> (this form) — notice about the purchase itself. It is how you give withdrawal notice. It does not wait for our “approval” before the notice is given.</li>
+        <li data-i18n="wd.action.service"><strong>Service problem / non-conformity</strong> — if the service is defective or does not match what was sold, contact <a href="mailto:hello@becoming366.com">hello@becoming366.com</a> (or use the paths in our Refund Policy). That is not the same as change-of-mind withdrawal.</li>
+        <li data-i18n="wd.action.cancel"><strong>Cancel a sealed letter</strong> — inside the Vault, stops future delivery of that letter. It is not a withdrawal from the purchase and does not by itself create a refund.</li>
+      </ul>
+
+      <p class="vault-hint" data-i18n="wd.process">After you submit, we email you a confirmation of receipt (durable medium) with your details and the date and time of submission. If your notice is given within 14 days of purchase, we refund 100% of the amount paid (no deduction for partial use), <strong>manually</strong> through Stripe, within the period required by law. There is no automatic refund. After that 14-day period we do not offer voluntary refunds for a change of mind; other statutory rights (including service problems) remain.</p>
+      <p class="vault-hint" data-i18n="wd.nofollow">Submitting this form does <strong>not</strong> by itself wipe letter content, send cancelled letters, revoke access, or complete the Stripe refund. After a valid withdrawal we securely stop access and future deliveries and handle related personal data separately.</p>
+
+      <div id="withdrawal-error" class="vault-error" hidden role="alert"></div>
+      <div id="withdrawal-success" class="vault-notice" hidden role="status"></div>
+
+      <form id="withdrawal-form" novalidate>
+        <label for="withdrawal-name" data-i18n="Your full name">Your full name</label>
+        <input type="text" id="withdrawal-name" name="full_name" autocomplete="name" required maxlength="120">
+
+        <label for="withdrawal-confirm-email" data-i18n="Email for confirmation of receipt">Email for confirmation of receipt</label>
+        <input type="email" id="withdrawal-confirm-email" name="confirmation_email" autocomplete="email" required>
+
+        <label for="withdrawal-purchase-email" data-i18n="Email used for the purchase">Email used for the purchase</label>
+        <input type="email" id="withdrawal-purchase-email" name="purchase_email" autocomplete="email" required>
+
+        <label for="withdrawal-order-ref" data-i18n="Order or purchase reference (optional)">Order or purchase reference (optional)</label>
+        <input type="text" id="withdrawal-order-ref" name="order_reference" maxlength="200" placeholder="e.g. Stripe receipt or checkout reference" data-i18n-attr="placeholder:e.g. Stripe receipt or checkout reference">
+
+        <div id="withdrawal-review" class="vault-sub" hidden style="margin-top:20px;padding:14px;border:1px solid #e6e4e1;">
+          <p><strong data-i18n="Confirm contract withdrawal">Confirm contract withdrawal</strong></p>
+          <p data-i18n="Please check that the details below are correct. By confirming, you give notice that you withdraw from the Letter Vault purchase contract.">Please check that the details below are correct. By confirming, you give notice that you withdraw from the Letter Vault purchase contract.</p>
+          <p id="withdrawal-review-body"></p>
+          <label class="checkbox-row" style="display:flex;gap:10px;align-items:flex-start;margin:14px 0;">
+            <input type="checkbox" id="withdrawal-confirm-check" name="confirm_contract_withdrawal" value="1">
+            <span data-i18n="I confirm that I am giving notice to withdraw from my Letter Vault purchase contract.">I confirm that I am giving notice to withdraw from my Letter Vault purchase contract.</span>
+          </label>
+        </div>
+
+        <button type="button" class="btn" id="withdrawal-prepare" data-i18n="Continue to confirmation →">Continue to confirmation →</button>
+        <button type="submit" class="btn" id="withdrawal-confirm" hidden data-i18n="Confirm contract withdrawal">Confirm contract withdrawal</button>
+        <button type="button" class="btn btn-secondary" id="withdrawal-edit" hidden data-i18n="Edit details">Edit details</button>
+      </form>
+
+      <p class="vault-footer"><a href="./" data-i18n="← Back to The Letter Vault" data-lv-lang-href>← Back to The Letter Vault</a></p>
+      <p class="vault-legal-links">
+        <a href="privacy-safety/#terms-of-service" data-lv-lang-href data-i18n="Terms">Terms</a>
+        ·
+        <a href="../refund-policy.html" data-i18n="Refund & Digital Products">Refund &amp; Digital Products</a>
+        ·
+        <a href="privacy-safety/" data-lv-lang-href data-i18n="Privacy & Safety">Privacy &amp; Safety</a>
+      </p>
+    </main>
+  </div>
+  <script src="js/i18n/en.js"></script>
+  <script src="js/i18n/hr.js"></script>
+  <script src="js/i18n/hr-withdrawal.js"></script>
+  <script src="js/lv-i18n.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/contract-withdrawal.js"></script>
+  <script>
+    (function () {
+      var TITLE_EN = "Withdraw from this contract · The Letter Vault";
+      var TITLE_HR = "Odustanak od ugovora · The Letter Vault";
+      function syncWithdrawalTitle() {
+        if (!window.LvI18n) return;
+        var useHr = LvI18n.getLang() === "hr";
+        document.documentElement.lang = useHr ? "hr" : "en";
+        document.title = useHr ? TITLE_HR : TITLE_EN;
+      }
+      document.addEventListener("lv:langchange", syncWithdrawalTitle);
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", syncWithdrawalTitle);
+      } else {
+        syncWithdrawalTitle();
+      }
+    })();
+  </script>
+</body>
+</html>

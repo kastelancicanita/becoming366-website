@@ -23,31 +23,70 @@
   <meta name="twitter:description" content="Privacy Policy for Becoming 366 — how personal data is collected, used and protected.">
   <meta name="twitter:image" content="https://becoming366.com/images/og-default.png">
   <link rel="stylesheet" href="css/style.css">
+  <style>
+    .page-hero .container { position: relative; }
+    .page-hero .lv-lang {
+      position: absolute;
+      top: 0;
+      right: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 0;
+      padding: 3px;
+      border: 1px solid rgba(42, 40, 38, 0.12);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.45);
+    }
+    .page-hero .lv-lang-btn {
+      appearance: none;
+      background: transparent;
+      border: none;
+      border-radius: 999px;
+      min-width: 2.1rem;
+      padding: 5px 9px;
+      margin: 0;
+      font-family: inherit;
+      font-size: 0.6875rem;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #4a4744;
+      cursor: pointer;
+      line-height: 1;
+    }
+    .page-hero .lv-lang-btn.is-active,
+    .page-hero .lv-lang-btn[aria-pressed="true"] {
+      color: #2a2826;
+      background: rgba(250, 247, 242, 0.95);
+      box-shadow: 0 1px 2px rgba(42, 40, 38, 0.06);
+      font-weight: 600;
+    }
+  </style>
 </head>
 <body>
 
 <header class="site-header">
   <div class="container header-inner">
-    <a href="index.html" class="logo logo-image-link" aria-label="Becoming 366 home">
+    <a href="index.html" class="logo logo-image-link" aria-label="Becoming 366 home" data-i18n-attr="aria-label:Becoming 366 home">
       <img src="images/logo_becoming.png" alt="Becoming 366" class="logo-img" width="120" height="120">
     </a>
     <nav class="site-nav">
       <ul class="nav-desktop">
-        <li><a href="index.html">Home</a></li>
-        <li><a href="blog.html">Journal</a></li>
+        <li><a href="index.html" data-i18n="Home">Home</a></li>
+        <li><a href="blog.html" data-i18n="Journal">Journal</a></li>
         <li><a href="https://www.etsy.com/shop/becoming366" target="_blank" rel="noopener noreferrer">Etsy</a></li>
-        <li><a href="about.html">About</a></li>
-        <li><a href="index.html#becoming-letter">Join the Letter</a></li>
+        <li><a href="about.html" data-i18n="About">About</a></li>
+        <li><a href="index.html#becoming-letter" data-i18n="Join the Letter">Join the Letter</a></li>
 
         <li><a href="/letter-vault/">The Letter Vault</a></li>
       </ul>
-      <button class="menu-toggle" aria-label="Open menu"><span></span><span></span><span></span></button>
+      <button class="menu-toggle" aria-label="Open menu" data-i18n-attr="aria-label:Open menu"><span></span><span></span><span></span></button>
       <ul class="nav-mobile">
-        <li><a href="index.html">Home</a></li>
-        <li><a href="blog.html">Journal</a></li>
+        <li><a href="index.html" data-i18n="Home">Home</a></li>
+        <li><a href="blog.html" data-i18n="Journal">Journal</a></li>
         <li><a href="https://www.etsy.com/shop/becoming366" target="_blank" rel="noopener noreferrer">Etsy</a></li>
-        <li><a href="about.html">About</a></li>
-        <li><a href="index.html#becoming-letter">Join the Letter</a></li>
+        <li><a href="about.html" data-i18n="About">About</a></li>
+        <li><a href="index.html#becoming-letter" data-i18n="Join the Letter">Join the Letter</a></li>
 
         <li><a href="/letter-vault/">The Letter Vault</a></li>
       </ul>
@@ -58,11 +97,16 @@
 <main>
   <section class="page-hero">
     <div class="container">
-      <h1>Privacy Policy</h1>
+      <div class="lv-lang" role="group" aria-label="Language" data-i18n-attr="aria-label:Language">
+        <button type="button" class="lv-lang-btn" data-lv-lang="en" aria-pressed="true">EN</button>
+        <button type="button" class="lv-lang-btn" data-lv-lang="hr" aria-pressed="false">HR</button>
+      </div>
+      <h1 data-i18n="Privacy Policy">Privacy Policy</h1>
     </div>
   </section>
   <div class="container legal-content">
-    <p class="legal-updated"><strong>Last updated: August 31, 2026</strong></p>
+    <div id="privacy-policy-pane-en" data-privacy-policy-pane="en">
+    <p class="legal-updated"><strong>Last updated: October 21, 2026</strong></p>
 
     <p>Your privacy matters to us. This Privacy Policy explains how personal data is collected, used and protected when you visit Becoming 366, subscribe to The Becoming Letter or otherwise interact with this website.</p>
 
@@ -98,7 +142,7 @@
     <h3>Local browser storage</h3>
     <p>Becoming 366 may use local browser storage, such as localStorage, for basic website functionality and user-experience features.</p>
     <p>For example, local storage may be used to remember whether you have already seen certain website elements, whether an article has been marked as read, or similar preferences.</p>
-    <p>More information about cookies, local storage and similar technologies is available in our <a href="cookie-policy.html">Cookie Policy</a>.</p>
+    <p>More information about cookies, local storage and similar technologies is available in our <a href="cookie-policy.html" data-lv-lang-href>Cookie Policy</a>.</p>
 
     <h2>2. How We Use Your Personal Data</h2>
     <p>We may use personal data for the following purposes:</p>
@@ -152,11 +196,12 @@
     <p>Cloudflare Web Analytics is designed to be privacy-friendly. It does not use cookies or localStorage for analytics on our website, does not build advertising profiles and does not sell visitor data.</p>
     <p>Analytics data is reported to us in aggregated form so we can understand how the website is used and improve it.</p>
 
-    <h2>6. Etsy and External Purchases</h2>
-    <p>Becoming 366 may contain links to products available through <strong>Etsy</strong>.</p>
-    <p>Purchases are not processed directly on becoming366.com.</p>
-    <p>If you follow a link from Becoming 366 to Etsy, you leave our website and interact with Etsy as a separate platform. Information you provide to Etsy, including information connected with purchases and payments, is processed according to Etsy’s own terms and privacy practices.</p>
-    <p>Becoming 366 does not collect payment-card information through this website.</p>
+    <h2>6. Purchases, Etsy and Payment Providers</h2>
+    <p>Becoming 366 products may be purchased through different channels, depending on the product.</p>
+    <p>Some products are offered through <strong>Etsy</strong>. Becoming 366 may contain links to those listings. If you follow a link from Becoming 366 to Etsy, you leave our website and interact with Etsy as a separate platform. Information you provide to Etsy, including information connected with purchases and payments, is processed according to Etsy’s own terms and privacy practices.</p>
+    <p><strong>The Letter Vault</strong> may be purchased directly on becoming366.com. Direct Letter Vault checkout is processed by <strong>Stripe</strong> (Stripe Checkout). Stripe processes payment information as an independent payment provider according to its own terms and privacy practices.</p>
+    <p>Becoming 366 does not store full payment-card numbers on this website. Card details entered for direct Letter Vault purchases are collected and processed by Stripe. Card details for Etsy purchases are handled by Etsy.</p>
+    <p>How The Letter Vault processes purchaser and letter-related personal data is described in our <a href="letter-vault/privacy-safety/" data-lv-lang-href>Letter Vault Privacy &amp; Safety</a> notice.</p>
 
     <h2>7. Other External Links</h2>
     <p>The website may contain links to third-party websites or platforms.</p>
@@ -225,7 +270,7 @@
 
     <h2>17. Cookies and Similar Technologies</h2>
     <p>Becoming 366 may use cookies, local browser storage or similar technologies where necessary for website functionality or user preferences.</p>
-    <p>Details about the technologies currently used by the website, their purposes and your choices are provided in our <a href="cookie-policy.html">Cookie Policy</a>.</p>
+    <p>Details about the technologies currently used by the website, their purposes and your choices are provided in our <a href="cookie-policy.html" data-lv-lang-href>Cookie Policy</a>.</p>
     <p>If we introduce additional technologies in the future, including advertising or other non-essential tracking technologies, we will update our privacy and cookie information and implement consent mechanisms where required.</p>
 
     <h2>18. Changes to This Privacy Policy</h2>
@@ -241,27 +286,89 @@
     Podstrana – Sveti Martin<br>
     Croatia</p>
     <p>Email: <strong><a href="mailto:hello@becoming366.com">hello@becoming366.com</a></strong></p>
+    </div>
+    <div id="privacy-policy-pane-hr" data-privacy-policy-pane="hr" hidden></div>
   </div>
 </main>
 
 <footer class="site-footer">
   <div class="container">
     <ul class="footer-nav">
-      <li><a href="index.html">Home</a></li>
-      <li><a href="blog.html">Journal</a></li>
+      <li><a href="index.html" data-i18n="Home">Home</a></li>
+      <li><a href="blog.html" data-i18n="Journal">Journal</a></li>
       <li><a href="https://www.etsy.com/shop/becoming366" target="_blank" rel="noopener noreferrer">Etsy</a></li>
-      <li><a href="about.html">About</a></li>
+      <li><a href="about.html" data-i18n="About">About</a></li>
       <li><a href="https://www.instagram.com/becoming_366/" target="_blank" rel="noopener noreferrer">Instagram</a></li>
     </ul>
     <ul class="footer-legal">
-      <li><a href="privacy-policy.html">Privacy Policy</a></li>
-      <li><a href="terms.html">Terms &amp; Conditions</a></li>
-      <li><a href="cookie-policy.html">Cookie Policy</a></li>
-      <li><a href="refund-policy.html">Refund &amp; Digital Products Policy</a></li>
+      <li><a href="privacy-policy.html" data-lv-lang-href data-i18n="Privacy Policy">Privacy Policy</a></li>
+      <li><a href="terms.html" data-lv-lang-href data-i18n="Terms & Conditions">Terms &amp; Conditions</a></li>
+      <li><a href="cookie-policy.html" data-lv-lang-href data-i18n="Cookie Policy">Cookie Policy</a></li>
+      <li><a href="refund-policy.html" data-lv-lang-href data-i18n="Refund & Digital Products Policy">Refund &amp; Digital Products Policy</a></li>
+      <li><a href="letter-vault/privacy-safety/" data-lv-lang-href data-i18n="Letter Vault Privacy & Safety">Letter Vault Privacy &amp; Safety</a></li>
     </ul>
-    <p class="footer-copy">&copy; 2026 Becoming 366. All rights reserved.</p>
+    <p class="footer-copy" data-i18n="© 2026 Becoming 366. All rights reserved.">&copy; 2026 Becoming 366. All rights reserved.</p>
   </div>
 </footer>
 <script src="js/main.js"></script>
+<script src="letter-vault/js/lv-i18n.js"></script>
+<script src="letter-vault/js/i18n/hr-site-privacy-body.js"></script>
+<script>
+  (function () {
+    if (!window.LV_I18N) window.LV_I18N = {};
+    window.LV_I18N.hr = Object.assign(window.LV_I18N.hr || {}, {
+      "Privacy Policy": "Politika privatnosti",
+      Language: "Jezik",
+      Home: "Početna",
+      Journal: "Dnevnik",
+      About: "O nama",
+      "Join the Letter": "Pridruži se Letteru",
+      "Open menu": "Otvori izbornik",
+      "Becoming 366 home": "Početna Becoming 366",
+      "Cookie Policy": "Politika kolačića",
+      "Terms & Conditions": "Uvjeti korištenja",
+      "Refund & Digital Products Policy": "Politika povrata i digitalnih proizvoda",
+      "Letter Vault Privacy & Safety": "Privatnost i sigurnost The Letter Vaulta",
+      "© 2026 Becoming 366. All rights reserved.":
+        "© 2026 Becoming 366. Sva prava pridržana.",
+    });
+
+    var TITLE_EN = "Privacy Policy — Becoming 366";
+    var TITLE_HR = "Politika privatnosti — Becoming 366";
+
+    function injectHrBody() {
+      var pane = document.getElementById("privacy-policy-pane-hr");
+      if (!pane || pane.getAttribute("data-ready") === "1") return;
+      if (!window.LV_SITE_PRIVACY_BODY_HR) return;
+      pane.innerHTML = window.LV_SITE_PRIVACY_BODY_HR;
+      pane.setAttribute("data-ready", "1");
+    }
+
+    function syncPrivacyPolicyPanes() {
+      injectHrBody();
+      var en = document.getElementById("privacy-policy-pane-en");
+      var hr = document.getElementById("privacy-policy-pane-hr");
+      if (!en || !hr || !window.LvI18n) return;
+      var useHr = LvI18n.getLang() === "hr";
+      en.hidden = useHr;
+      hr.hidden = !useHr;
+      document.documentElement.lang = useHr ? "hr" : "en";
+      document.title = useHr ? TITLE_HR : TITLE_EN;
+      LvI18n.apply(document);
+    }
+
+    document.addEventListener("lv:langchange", syncPrivacyPolicyPanes);
+    function bootPrivacyPolicyPanes() {
+      if (!window.LvI18n) return;
+      LvI18n.apply(document);
+      syncPrivacyPolicyPanes();
+    }
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", bootPrivacyPolicyPanes);
+    } else {
+      bootPrivacyPolicyPanes();
+    }
+  })();
+</script>
 </body>
 </html>

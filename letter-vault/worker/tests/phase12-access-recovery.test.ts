@@ -284,12 +284,12 @@ describe("access recovery reset-success email", () => {
   it("includes new access code, entry URL, storage instruction, and security notice in one email", () => {
     const html = buildAccessRecoveryResetSuccessHtml({
       accessCode: "LV-TESTCODE",
-      vaultEntryUrl: "https://example.com/letter-vault/index.html",
+      vaultEntryUrl: "https://example.com/letter-vault/app/",
       productLabel: "5 Letters for the Future",
     });
     const text = buildAccessRecoveryResetSuccessText({
       accessCode: "LV-TESTCODE",
-      vaultEntryUrl: "https://example.com/letter-vault/index.html",
+      vaultEntryUrl: "https://example.com/letter-vault/app/",
       productLabel: "5 Letters for the Future",
     });
     expect(html).toContain("LV-TESTCODE");
@@ -332,8 +332,9 @@ describe("access recovery multi-purchase email", () => {
 });
 
 describe("access recovery UI and storage regression", () => {
-  const indexHtml = readRoot("index.html");
+  const indexHtml = readRoot("app/index.html");
   const appJs = readRoot("js/app.js");
+  const hrJs = readRoot("js/i18n/hr.js");
   const migration = readRoot("migrations/020_access_recovery.sql");
   const routes = readFileSync(
     join(TEST_DIR, "..", "src", "routes", "access-recovery.ts"),
@@ -344,6 +345,27 @@ describe("access recovery UI and storage regression", () => {
     "utf8",
   );
 
+  it("localizes recovery confirm purchase summary for Croatian UI", () => {
+    expect(appJs).toContain("function recoveryProductLabel");
+    expect(appJs).toContain("function localizePurchaseMonthYear");
+    expect(appJs).toContain("function localizeRecoveryProgressLabel");
+    expect(appJs).toContain('tr("Sealed {sealed} of {total} letters")');
+    expect(appJs).toContain(".replace(\"{sealed}\", match[1])");
+    expect(appJs).toContain(".replace(\"{total}\", match[2])");
+    expect(hrJs).toContain('"Purchase": "KUPLJENI PROIZVOD"');
+    expect(hrJs).toContain('"Purchased": "DATUM KUPNJE"');
+    expect(hrJs).toContain('"Progress": "NAPREDAK"');
+    expect(hrJs).toContain('"5 Letters for the Future": "5 pisama za budućnost"');
+    expect(hrJs).toContain('"Single letter": "Jedno pismo"');
+    expect(hrJs).toContain('"Birthday collection": "Kolekcija za rođendan"');
+    expect(hrJs).toContain('"Anniversary collection": "Kolekcija za godišnjicu"');
+    expect(hrJs).toContain(
+      '"Recurring birthday collection": "Ponavljajuća kolekcija za rođendan"',
+    );
+    expect(hrJs).toContain('"Sealed {sealed} of {total} letters"');
+    expect(hrJs).toContain('"Zapečaćeno {sealed} od {total} pisama"');
+  });
+
   it("shows Forgot your access code on entry screen", () => {
     expect(indexHtml).toContain("Forgot your access code?");
     expect(indexHtml).toContain("step-recovery-request");
@@ -351,6 +373,15 @@ describe("access recovery UI and storage regression", () => {
     expect(appJs).toContain("tryOpenRecoveryFromUrl");
     expect(appJs).toContain("/v1/vault/access-recovery/request");
     expect(appJs).toContain("/v1/vault/access-recovery/complete");
+    expect(indexHtml).toContain('id="recovery-request-status"');
+    expect(indexHtml).toContain('id="btn-recovery-request"');
+    expect(appJs).toContain("Sending your request…");
+    expect(appJs).toContain("recoveryRequestPending");
+    expect(appJs).toContain(
+      "If we found a Letter Vault purchase for this email, we've sent recovery instructions.",
+    );
+    expect(appJs).toContain("We couldn't send the recovery request. Please try again.");
+    expect(appJs).not.toContain("recovery-request-confirmation");
   });
 
   it("stores recovery tokens hashed only", () => {

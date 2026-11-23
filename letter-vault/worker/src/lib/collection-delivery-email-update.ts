@@ -14,6 +14,7 @@ import {
 } from "../email/templates/management";
 import { sendViaResend } from "../email/resend-client";
 import type { Env } from "../env";
+import { resolveManagementEmailLocale } from "./email-locale";
 import {
   evaluateSurpriseSaveSafeguards,
   isSurpriseSaveRateLimited,
@@ -198,11 +199,15 @@ export async function applyCollectionDeliveryEmailUpdate(
   );
 
   const verifyUrl = `${managementBaseUrl(request)}/v1/staging/management/delivery-email/confirm?token=${encodeURIComponent(rawVerifyToken)}`;
+  const locale = resolveManagementEmailLocale({
+    explicit: options.locale,
+    recipientContext: collection.shared_recipient_context,
+  });
   await sendViaResend(env, {
     to: newEmail,
-    subject: buildDeliveryEmailVerifySubject(),
-    html: buildDeliveryEmailVerifyHtml(verifyUrl),
-    text: buildDeliveryEmailVerifyText(verifyUrl),
+    subject: buildDeliveryEmailVerifySubject(locale),
+    html: buildDeliveryEmailVerifyHtml(verifyUrl, locale),
+    text: buildDeliveryEmailVerifyText(verifyUrl, locale),
   });
 
   return jsonResponse({

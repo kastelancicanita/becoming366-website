@@ -126,7 +126,7 @@ describe("future delivery sender display name disclosure", () => {
     expect(text).not.toContain("purchaser@");
   });
 
-  it("keeps privacy layer before letter body and omits marketing", () => {
+  it("keeps privacy layer after letter body and omits marketing", () => {
     const html = buildFutureDeliveryHtml({
       ...base,
       variant: "other",
@@ -137,8 +137,9 @@ describe("future delivery sender display name disclosure", () => {
     const sourceIdx = html.indexOf(RECIPIENT_DELIVERY_SOURCE_HEADING);
     expect(whyIdx).toBeGreaterThan(-1);
     expect(sourceIdx).toBeGreaterThan(-1);
-    expect(whyIdx).toBeLessThan(bodyIdx);
-    expect(sourceIdx).toBeLessThan(bodyIdx);
+    // Approved delivery hierarchy: letter body first, privacy notice below.
+    expect(whyIdx).toBeGreaterThan(bodyIdx);
+    expect(sourceIdx).toBeGreaterThan(bodyIdx);
     expect(html).not.toMatch(/utm_|tracking|newsletter|discount/i);
   });
 
@@ -151,7 +152,7 @@ describe("future delivery sender display name disclosure", () => {
 describe("vault UI sender display name step", () => {
   it("includes YOUR NAME step with required copy", () => {
     const indexHtml = readFileSync(
-      join(letterVaultRoot, "index.html"),
+      join(letterVaultRoot, "app", "index.html"),
       "utf8",
     );
     expect(indexHtml).toContain('id="step-sender-name"');

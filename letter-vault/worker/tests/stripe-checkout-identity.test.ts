@@ -14,6 +14,9 @@ describe("prepareStripeCheckoutAccessIdentity", () => {
       external_order_ref: TEST_SESSION_ID,
       welcome_idempotency_key: `WELCOME-stripe-${TEST_SESSION_ID}`,
     });
+    expect(identity.welcome_idempotency_key).toBe(
+      welcomeEmailIdempotencyKey("stripe", TEST_SESSION_ID),
+    );
     expect(identity.welcome_idempotency_key).not.toContain("manual_staging");
     expect(identity.welcome_idempotency_key).not.toBe(
       welcomeEmailIdempotencyKey("manual_staging", "DUMMY-ORDER-001"),
@@ -26,6 +29,9 @@ describe("prepareStripeCheckoutAccessIdentity", () => {
     expect(identity.source).toBe("stripe");
     expect(identity.external_order_ref).toBe(LIVE_SESSION_ID);
     expect(identity.welcome_idempotency_key).toBe(`WELCOME-stripe-${LIVE_SESSION_ID}`);
+    expect(identity.welcome_idempotency_key).toBe(
+      welcomeEmailIdempotencyKey("stripe", LIVE_SESSION_ID),
+    );
   });
 
   it("rejects an empty, blank, or malformed id", () => {
@@ -57,5 +63,55 @@ describe("prepareStripeCheckoutAccessIdentity", () => {
 
     expect(second).toEqual(first);
     expect(prepareStripeCheckoutAccessIdentity(LIVE_SESSION_ID)).not.toEqual(first);
+  });
+});
+
+describe("welcomeEmailIdempotencyKey", () => {
+  it("builds the same stripe welcome key the checkout identity stores", () => {
+    expect(welcomeEmailIdempotencyKey("stripe", TEST_SESSION_ID)).toBe(
+      `WELCOME-stripe-${TEST_SESSION_ID}`,
+    );
+    expect(welcomeEmailIdempotencyKey(" stripe ", LIVE_SESSION_ID)).toBe(
+      prepareStripeCheckoutAccessIdentity(LIVE_SESSION_ID).welcome_idempotency_key,
+    );
+  });
+
+  it("rejects an invalid stripe checkout session id", () => {
+    const rejected = [
+      "",
+      "   ",
+      ` ${TEST_SESSION_ID}`,
+      `${TEST_SESSION_ID} `,
+      "cs_test_short",
+      "cs_test_",
+      "DUMMY-ORDER-001",
+      "manual_staging",
+    ];
+
+    for (const id of rejected) {
+      expect(() => welcomeEmailIdempotencyKey("stripe", id)).toThrow(
+        "stripe_checkout_session_id_invalid",
+      );
+    }
+  });
+
+  it("keeps the manual staging key and trims that order reference", () => {
+    expect(welcomeEmailIdempotencyKey("manual_staging", "DUMMY-ORDER-001")).toBe(
+      "WELCOME-manual_staging-DUMMY-ORDER-001",
+    );
+    expect(welcomeEmailIdempotencyKey(" manual_staging ", "  DUMMY-ORDER-001  ")).toBe(
+      "WELCOME-manual_staging-DUMMY-ORDER-001",
+    );
+  });
+
+  it("still rejects an empty manual staging reference and unsupported sources", () => {
+    expect(() => welcomeEmailIdempotencyKey("manual_staging", "   ")).toThrow(
+      "order_ref_required_for_welcome_idempotency",
+    );
+    for (const source of ["", "etsy", "Stripe", "production"]) {
+      expect(() => welcomeEmailIdempotencyKey(source, TEST_SESSION_ID)).toThrow(
+        "welcome_source_not_supported",
+      );
+    }
   });
 });

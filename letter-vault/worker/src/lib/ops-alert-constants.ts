@@ -10,7 +10,11 @@ export const OPS_ALERT_COOLDOWN_MS = {
   letter_delivery_terminal: 24 * 60 * 60 * 1000,
   webhook_processing_failed: 6 * 60 * 60 * 1000,
   webhook_not_configured: 24 * 60 * 60 * 1000,
+  delivery_unconfirmed: 24 * 60 * 60 * 1000,
 } as const;
+
+/** Public letter ids are LV- plus 8 hex characters. Access codes are longer. */
+export const PUBLIC_LETTER_ID_PATTERN = /^LV-[0-9A-F]{8}$/;
 
 export type OpsAlertKind = keyof typeof OPS_ALERT_COOLDOWN_MS;
 

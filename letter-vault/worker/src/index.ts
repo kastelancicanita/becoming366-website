@@ -100,6 +100,9 @@ import {
   handleResendWebhook,
   handleStagingWebhookSimulate,
 } from "./routes/webhooks";
+import { handleStripeWebhook } from "./routes/stripe-webhook";
+import { handleStripeCheckoutSession } from "./routes/stripe-checkout";
+import { handleContractWithdrawal } from "./routes/contract-withdrawal";
 import { isCronSchedulerEnvironment } from "./lib/cron-scheduler-env";
 import { runRetentionCleanupJob } from "./retention/cleanup";
 
@@ -186,6 +189,17 @@ const worker = {
 
     if (pathname === "/v1/webhooks/mailersend" && request.method === "POST") {
       return handleMailerSendWebhook(request, env);
+    }
+
+    if (pathname === "/v1/webhooks/stripe" && request.method === "POST") {
+      return handleStripeWebhook(request, env);
+    }
+
+    if (pathname === "/v1/checkout/session" && request.method === "POST") {
+      return withCors(await handleStripeCheckoutSession(request, env), request);
+    }
+    if (pathname === "/v1/contract-withdrawal" && request.method === "POST") {
+      return withCors(await handleContractWithdrawal(request, env), request);
     }
 
     if (pathname === "/v1/staging/poc/roundtrip" && request.method === "POST") {

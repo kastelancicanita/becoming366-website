@@ -4,6 +4,7 @@ import {
   buildLetterDeliveryTerminalAlert,
   buildRetentionCleanupFailedAlert,
   buildSchedulerRunFailedAlert,
+  buildUnconfirmedDeliveryAlert,
   buildWebhookNotConfiguredAlert,
   buildWebhookProcessingFailedAlert,
 } from "../email/templates/ops-alert";
@@ -13,6 +14,7 @@ import {
   isTerminalDeliveryAlertStatus,
   OPS_ALERT_COOLDOWN_MS,
   OPS_ALERT_DESTINATION_EMAIL,
+  PUBLIC_LETTER_ID_PATTERN,
   type OpsAlertKind,
 } from "../lib/ops-alert-constants";
 
@@ -157,6 +159,34 @@ export async function alertLetterDeliveryTerminal(
   await sendOpsAlertEmail(env, {
     kind: "letter_delivery_terminal",
     alertKey: `letter_terminal:${letterKey}:${input.status}`,
+    ...content,
+  });
+}
+
+const DELIVERY_AT_UTC_PATTERN =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+
+export async function alertUnconfirmedDelivery(
+  env: Env,
+  input: { publicLetterId: string; deliveryAtUtc: string | null },
+): Promise<{ sent: boolean; reason?: string }> {
+  const publicLetterId = input.publicLetterId.trim().toUpperCase();
+  if (!PUBLIC_LETTER_ID_PATTERN.test(publicLetterId)) {
+    return { sent: false, reason: "invalid_public_letter_id" };
+  }
+
+  const deliveryAtUtc =
+    input.deliveryAtUtc && DELIVERY_AT_UTC_PATTERN.test(input.deliveryAtUtc)
+      ? input.deliveryAtUtc
+      : "unknown";
+  const content = buildUnconfirmedDeliveryAlert(env, {
+    publicLetterId,
+    deliveryAtUtc,
+  });
+
+  return sendOpsAlertEmail(env, {
+    kind: "delivery_unconfirmed",
+    alertKey: `delivery_unconfirmed:${publicLetterId}`,
     ...content,
   });
 }

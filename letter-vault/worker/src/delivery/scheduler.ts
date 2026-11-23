@@ -3,10 +3,14 @@ import {
   atomicClaimLetter,
   countDueLetters,
   fetchDueLetterCandidates,
+  findDeliveryAttempt,
   finishDeliveryAttempt,
   finishSchedulerRun,
   isLetterContentPurged,
   letterToEnvelope,
+  listExpiredProcessingLetters,
+  listParkedUnconfirmedLetters,
+  noteUnconfirmedDelivery,
   recoverStaleProcessingLetters,
   startDeliveryAttempt,
   startSchedulerRun,
@@ -14,7 +18,12 @@ import {
   type LetterRow,
 } from "../db/letters";
 import { auditDeliveryEmail, markAwaitingDeliveryEmail } from "../db/management";
-import { insertOutboundQueued, markOutboundSendResult, markOutboundSending } from "../db/email-store";
+import {
+  findOutboundByIdempotencyKey,
+  insertOutboundQueued,
+  markOutboundSendResult,
+  markOutboundSending,
+} from "../db/email-store";
 import { isRecipientSuppressed } from "../db/recipient-suppression";
 import {
   deferSurpriseLetterForSafeguard,
@@ -28,6 +37,15 @@ import {
   buildFutureDeliveryText,
 } from "../email/templates/future-delivery";
 import { resolveFutureDeliveryEnvelopeVariant } from "../lib/future-delivery-envelope";
+import {
+  readEmailLocaleFromRecipientContext,
+  type EmailLocale,
+} from "../lib/email-locale";
+import {
+  decideDuplicateDeliveryAttempt,
+  isDeliveryAttemptUniqueViolation,
+  UNCONFIRMED_DELIVERY_CATEGORY,
+} from "../lib/delivery-attempt-conflict";
 import { futureLetterDeliveryIdempotencyKey } from "../lib/idempotency-keys";
 import {
   evaluateSurpriseSendGate,
@@ -38,8 +56,9 @@ import {
   type DeliveryProviderId,
 } from "../lib/surprise-delivery-policy";
 import { resolveScheduledDeliveryRecipient } from "../db/collection-delivery";
-import { alertSchedulerRunFailed } from "../db/ops-alerts";
+import { alertSchedulerRunFailed, alertUnconfirmedDelivery } from "../db/ops-alerts";
 import type { Env } from "../env";
+import { isLetterDesignKey } from "../lib/letter-design-key";
 import { recipientPrivacyNoticeUrl } from "../lib/privacy-policy-constants";
 
 async function letterWithResolvedDelivery(
@@ -96,20 +115,114 @@ function workerInstanceId(): string {
   return `worker-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+async function openDeliveryAttempt(
+  env: Env,
+  letter: LetterRow,
+): Promise<
+  | { kind: "ready"; attempt: Awaited<ReturnType<typeof startDeliveryAttempt>>; attemptNumber: number }
+  | { kind: "sent"; attemptNumber: number; providerMessageId: string | null }
+  | { kind: "skipped" }
+  | { kind: "parked" }
+  | { kind: "exhausted"; attemptNumber: number }
+> {
+  let attemptNumber = letter.attempt_count + 1;
+  const idempotencyKey = futureLetterDeliveryIdempotencyKey(letter.id);
+
+  for (let hop = 0; hop <= letter.max_attempts; hop++) {
+    try {
+      const attempt = await startDeliveryAttempt(env, letter.id, attemptNumber);
+      return { kind: "ready", attempt, attemptNumber };
+    } catch (err) {
+      if (!isDeliveryAttemptUniqueViolation(err)) throw err;
+      const existing = await findDeliveryAttempt(env, letter.id, attemptNumber);
+      if (!existing) throw err;
+
+      const outbound = await findOutboundByIdempotencyKey(env, idempotencyKey);
+      const decision = decideDuplicateDeliveryAttempt({
+        existingResultStatus: existing.result_status,
+        existingProviderMessageId: existing.provider_message_id,
+        existingStartedAt: existing.started_at,
+        outboundStatus: outbound?.status ?? null,
+        outboundProviderMessageId: outbound?.provider_message_id ?? null,
+        nowMs: Date.now(),
+      });
+
+      if (decision.action === "already_sent") {
+        return {
+          kind: "sent",
+          attemptNumber,
+          providerMessageId: decision.providerMessageId,
+        };
+      }
+      if (decision.action === "leave_in_progress") {
+        return { kind: "skipped" };
+      }
+      if (decision.action === "park_unconfirmed") {
+        return { kind: "parked" };
+      }
+      if (existing.result_status === "processing") {
+        await finishDeliveryAttempt(env, existing.id, {
+          result_status: "failed",
+          error_category: "lease_expired",
+          error_code: "attempt_abandoned",
+        });
+      }
+      if (attemptNumber >= letter.max_attempts) {
+        return { kind: "exhausted", attemptNumber };
+      }
+      attemptNumber += 1;
+    }
+  }
+
+  return { kind: "exhausted", attemptNumber };
+}
+
 /** Exported for S2 routing tests — future-letter delivery only. */
 export async function processClaimedLetter(
   env: Env,
   letter: LetterRow,
   masterKey: string,
   providerId: DeliveryProviderId,
-): Promise<"sent" | "failed"> {
+): Promise<"sent" | "failed" | "skipped" | "parked"> {
   const effectiveLetter = await letterWithResolvedDelivery(env, letter);
   if (isLetterContentPurged(effectiveLetter)) {
     return "failed";
   }
 
-  const attemptNumber = effectiveLetter.attempt_count + 1;
-  const attempt = await startDeliveryAttempt(env, effectiveLetter.id, attemptNumber);
+  const opened = await openDeliveryAttempt(env, effectiveLetter);
+  if (opened.kind === "skipped") return "skipped";
+  if (opened.kind === "parked") {
+    await noteUnconfirmedDelivery(
+      env,
+      effectiveLetter.id,
+      UNCONFIRMED_DELIVERY_CATEGORY,
+    );
+    return "parked";
+  }
+  if (opened.kind === "sent") {
+    await updateLetterAfterDelivery(env, effectiveLetter.id, {
+      status: "SENT",
+      attempt_count: Math.max(effectiveLetter.attempt_count, opened.attemptNumber),
+      ...(opened.providerMessageId
+        ? { provider_message_id: opened.providerMessageId, last_error_category: null }
+        : {}),
+      sent_at: effectiveLetter.sent_at ?? new Date().toISOString(),
+      clear_lease: true,
+    });
+    return "sent";
+  }
+  if (opened.kind === "exhausted") {
+    await updateLetterAfterDelivery(env, effectiveLetter.id, {
+      status: "FAILED",
+      attempt_count: opened.attemptNumber,
+      last_error_category: "delivery_attempt_conflict",
+      clear_lease: true,
+    });
+    return "failed";
+  }
+
+  const attemptNumber = opened.attemptNumber;
+  const attempt = opened.attempt;
 
   try {
     const envelope = letterToEnvelope(effectiveLetter);
@@ -121,10 +234,7 @@ export async function processClaimedLetter(
         error_code: "content_hash_mismatch",
       });
       await updateLetterAfterDelivery(env, effectiveLetter.id, {
-        status:
-          effectiveLetter.attempt_count + 1 >= effectiveLetter.max_attempts
-            ? "FAILED"
-            : "RETRY_REQUIRED",
+        status: attemptNumber >= effectiveLetter.max_attempts ? "FAILED" : "RETRY_REQUIRED",
         attempt_count: attemptNumber,
         last_error_category: "decrypt_verify",
         clear_lease: true,
@@ -142,7 +252,7 @@ export async function processClaimedLetter(
         error_code: "decrypt_failed",
       });
       await updateLetterAfterDelivery(env, letter.id, {
-        status: letter.attempt_count + 1 >= letter.max_attempts ? "FAILED" : "RETRY_REQUIRED",
+        status: attemptNumber >= letter.max_attempts ? "FAILED" : "RETRY_REQUIRED",
         attempt_count: attemptNumber,
         last_error_category: "decrypt",
         clear_lease: true,
@@ -153,21 +263,31 @@ export async function processClaimedLetter(
     const letterBody = new TextDecoder().decode(plaintextBytes);
     plaintextBytes.fill(0);
 
+    const deliveryLocale: EmailLocale =
+      readEmailLocaleFromRecipientContext(effectiveLetter.recipient_context) ??
+      "en";
     const deliveryFormatted = formatDeliveryDate(
       letter.delivery_at.slice(0, 10),
+      deliveryLocale,
     );
     const envelopeVariant = await resolveFutureDeliveryEnvelopeVariant(
       env,
       effectiveLetter,
     );
     const noticeUrl =
-      envelopeVariant === "other" ? recipientPrivacyNoticeUrl(env) : null;
+      envelopeVariant === "other"
+        ? recipientPrivacyNoticeUrl(env, deliveryLocale)
+        : null;
     const html = buildFutureDeliveryHtml({
       letterBodyPlaintext: letterBody,
       deliveryDateFormatted: deliveryFormatted,
       variant: envelopeVariant,
       recipientPrivacyNoticeUrl: noticeUrl,
       senderDisplayName: effectiveLetter.sender_display_name ?? null,
+      letterDesignKey: isLetterDesignKey(effectiveLetter.letter_design_key)
+        ? effectiveLetter.letter_design_key
+        : null,
+      locale: deliveryLocale,
     });
     const text = buildFutureDeliveryText({
       letterBodyPlaintext: letterBody,
@@ -175,6 +295,7 @@ export async function processClaimedLetter(
       variant: envelopeVariant,
       recipientPrivacyNoticeUrl: noticeUrl,
       senderDisplayName: effectiveLetter.sender_display_name ?? null,
+      locale: deliveryLocale,
     });
 
     const idempotencyKey = futureLetterDeliveryIdempotencyKey(effectiveLetter.id);
@@ -207,7 +328,7 @@ export async function processClaimedLetter(
     const provider = getDeliveryProvider(providerId);
     const sendResult = await provider.sendFutureDelivery(env, {
       to: effectiveLetter.recipient_email!,
-      subject: buildFutureDeliverySubject(envelopeVariant),
+      subject: buildFutureDeliverySubject(envelopeVariant, deliveryLocale),
       html,
       text,
       letterId: effectiveLetter.id,
@@ -264,6 +385,30 @@ export async function processClaimedLetter(
   }
 }
 
+/**
+ * Tell the operator about letters already parked for an unconfirmed send.
+ * Runs only after due letters are processed. Never claims or resends them.
+ */
+export async function notifyParkedUnconfirmedDeliveries(env: Env): Promise<void> {
+  let parked: Awaited<ReturnType<typeof listParkedUnconfirmedLetters>>;
+  try {
+    parked = await listParkedUnconfirmedLetters(env);
+  } catch {
+    return;
+  }
+
+  for (const letter of parked) {
+    try {
+      await alertUnconfirmedDelivery(env, {
+        publicLetterId: letter.public_letter_id,
+        deliveryAtUtc: letter.delivery_at,
+      });
+    } catch {
+      // One failed admin alert must not stop the remaining alerts or the run.
+    }
+  }
+}
+
 export async function runDeliveryScheduler(
   env: Env,
   triggerSource: "cron" | "manual_staging",
@@ -281,7 +426,36 @@ export async function runDeliveryScheduler(
   let staleRecovered = 0;
 
   try {
-    staleRecovered = await recoverStaleProcessingLetters(env, nowIso);
+    const expired = await listExpiredProcessingLetters(env, nowIso);
+    const parkedIds: string[] = [];
+    for (const expiredLetter of expired) {
+      const attempt = await findDeliveryAttempt(
+        env,
+        expiredLetter.id,
+        expiredLetter.attempt_count + 1,
+      );
+      if (!attempt) continue;
+      const outbound = await findOutboundByIdempotencyKey(
+        env,
+        futureLetterDeliveryIdempotencyKey(expiredLetter.id),
+      );
+      const decision = decideDuplicateDeliveryAttempt({
+        existingResultStatus: attempt.result_status,
+        existingProviderMessageId: attempt.provider_message_id,
+        existingStartedAt: attempt.started_at,
+        outboundStatus: outbound?.status ?? null,
+        outboundProviderMessageId: outbound?.provider_message_id ?? null,
+        nowMs: Date.parse(nowIso),
+      });
+      if (decision.action !== "park_unconfirmed") continue;
+      await noteUnconfirmedDelivery(
+        env,
+        expiredLetter.id,
+        UNCONFIRMED_DELIVERY_CATEGORY,
+      );
+      parkedIds.push(expiredLetter.id);
+    }
+    staleRecovered = await recoverStaleProcessingLetters(env, nowIso, parkedIds);
     lettersDue = await countDueLetters(env, nowIso);
 
     const masterKey = env.LETTER_VAULT_MASTER_KEY_V1;
@@ -317,14 +491,27 @@ export async function runDeliveryScheduler(
       if (!claimed) continue;
 
       lettersClaimed++;
-      const outcome = await processClaimedLetter(
-        env,
-        claimed,
-        masterKey,
-        deliveryDecision.providerId,
-      );
+      let outcome: "sent" | "failed" | "skipped" | "parked";
+      try {
+        outcome = await processClaimedLetter(
+          env,
+          claimed,
+          masterKey,
+          deliveryDecision.providerId,
+        );
+      } catch (err) {
+        if (!isDeliveryAttemptUniqueViolation(err)) throw err;
+        lettersFailed++;
+        continue;
+      }
       if (outcome === "sent") lettersSent++;
-      else lettersFailed++;
+      else if (outcome === "failed") lettersFailed++;
+    }
+
+    try {
+      await notifyParkedUnconfirmedDeliveries(env);
+    } catch {
+      // The alert scan must not fail the run or send the parked letter again.
     }
 
     await finishSchedulerRun(env, run.id, {
@@ -385,7 +572,9 @@ export async function processSingleLetter(
     | "not_due"
     | "already_sent"
     | "awaiting_delivery_email"
-    | "blocked_compliant_provider";
+    | "blocked_compliant_provider"
+    | "skipped"
+    | "parked";
 }> {
   const { fetchLetterById } = await import("../db/letters");
   const letter = await fetchLetterById(env, letterId);

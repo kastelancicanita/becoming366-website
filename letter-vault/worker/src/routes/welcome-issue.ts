@@ -23,6 +23,7 @@ import { accessDeniedResponse, jsonResponse } from "../lib/access-response";
 import { vaultEntryUrl } from "../lib/access-recovery-link";
 import { assertDummyOrderRef, assertWelcomeSinkEmail } from "../lib/dummy-guard";
 import { welcomeEmailIdempotencyKey } from "../lib/idempotency-keys";
+import { normalizeEmailLocale } from "../lib/email-locale";
 import { stagingOnlyResponse } from "../lib/staging-guard";
 
 const WELCOME_SOURCE = "manual_staging";
@@ -92,6 +93,7 @@ async function sendWelcomeOnce(
     externalOrderRef: string;
     accessCode: string;
     idempotencyKey: string;
+    locale?: "en" | "hr";
   },
 ): Promise<"sent" | "failed" | "skipped"> {
   const today = new Date().toISOString().slice(0, 10);
@@ -111,6 +113,7 @@ async function sendWelcomeOnce(
   const content = buildWelcomeAccessEmail({
     accessCode: input.accessCode,
     vaultEntryUrl: vaultEntryUrl(env),
+    locale: input.locale,
   });
 
   try {
@@ -169,6 +172,7 @@ export async function handleStagingWelcomeIssue(
     purchaser_email?: string;
     external_order_ref?: string;
     source?: string;
+    locale?: string;
   };
   try {
     body = (await request.json()) as typeof body;
@@ -225,6 +229,7 @@ export async function handleStagingWelcomeIssue(
         externalOrderRef,
         accessCode,
         idempotencyKey,
+        locale: normalizeEmailLocale(body.locale),
       });
     } catch {
       welcomeEmail = "failed";

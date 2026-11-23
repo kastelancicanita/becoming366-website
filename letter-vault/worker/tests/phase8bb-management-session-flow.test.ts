@@ -147,9 +147,10 @@ describe("management session client reuse", () => {
 describe("progress indicator encoding regression", () => {
   it("uses CSS middle-dot separators instead of raw unicode in app.js", () => {
     const appJs = readFileSync(join(LETTER_VAULT_ROOT, "js", "app.js"), "utf8");
-    expect(appJs).toContain(
-      "<span>Recipient</span><span>Your name</span><span>Date</span>",
-    );
+    expect(appJs).toContain('"<span>" + step.label + "</span>"');
+    expect(appJs).toContain('label: "Recipient"');
+    expect(appJs).toContain('label: "Your name"');
+    expect(appJs).toContain('label: "Date"');
     expect(appJs).not.toMatch(/Recipient\s[\u00b7\u2022·]\sDate/);
   });
 

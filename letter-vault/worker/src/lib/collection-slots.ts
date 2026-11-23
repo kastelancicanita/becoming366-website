@@ -424,9 +424,11 @@ export function generateRecurringSlots(
     );
     const iso = toUtcNoonIso(candidate);
     if (isFutureDelivery(iso, now)) {
+      const year = candidate.getUTCFullYear();
       slots.push({
         slot_index: slots.length + 1,
-        moment_label: `${labelPrefix} ${slots.length + 1}`,
+        moment_label:
+          type === "anniversary" ? `${labelPrefix} ${slots.length + 1}` : `Birthday ${year}`,
         delivery_at: iso,
         recipient_context: sharedRecipient,
       });

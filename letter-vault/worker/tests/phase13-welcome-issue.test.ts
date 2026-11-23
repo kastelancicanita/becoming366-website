@@ -13,7 +13,7 @@ const SINK = "delivered+lv-welcome-e2e-20261015@resend.dev";
 const ORDER_REF = "DUMMY-WELCOME-001";
 const ENTITLEMENT_ID = "826af841-26fd-4a14-b761-ea996c615845";
 const ENTRY_URL =
-  "https://letter-vault-phase7-preview.becoming366-website.pages.dev/letter-vault/index.html";
+  "https://letter-vault-phase7-preview.becoming366-website.pages.dev/app/";
 
 function stagingEnv(overrides: Partial<Env> = {}): Env {
   return {
@@ -145,12 +145,28 @@ describe("welcome email template", () => {
     expect(content.html).toContain("#faf7f2");
     expect(content.html).toContain("#b8956a");
     expect(content.html).toContain("#2a2826");
-    expect(content.html).toContain(`href="${ENTRY_URL}"`);
+    const entryFormUrl = `${ENTRY_URL}#enter`;
+    const siteRoot = new URL(ENTRY_URL).origin;
+    const hrefs = [...content.html.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
+    expect(hrefs[0]).toBe(entryFormUrl);
+    expect(hrefs[1]).toBe(entryFormUrl);
+    expect(hrefs).toContain(
+      `${siteRoot}/privacy-safety/?lang=en#terms-of-service`,
+    );
+    expect(hrefs).toContain(`${siteRoot}/refund-policy.html?lang=en`);
+    expect(hrefs).toContain(`${siteRoot}/privacy-safety/?lang=en`);
+    expect(hrefs).toContain(`${siteRoot}/contract-withdrawal.html?lang=en`);
+    expect(hrefs).not.toContain(`${siteRoot}/terms.html`);
+    expect(hrefs).toContain("mailto:hello@becoming366.com");
+    expect(hrefs.every((href) => !href.includes("LV-example-code"))).toBe(true);
     expect(content.html).toContain("ENTER YOUR VAULT →");
     expect(content.html).toContain("LV-example-code");
+    expect(content.html).toContain("Purchase confirmation");
     expect(content.html).not.toContain("<img");
     expect(content.text).toContain("LV-example-code");
-    expect(content.text).toContain(ENTRY_URL);
+    expect(content.text).toContain(entryFormUrl);
+    expect(content.text).toContain("hello@becoming366.com");
+    expect(content.text).toContain("Withdraw from this contract");
     expect(content.text).toContain("The Letter Vault · Becoming 366");
     expect(content.html.toLowerCase()).not.toContain("letter body");
     expect(content.text.toLowerCase()).not.toContain("letter body");

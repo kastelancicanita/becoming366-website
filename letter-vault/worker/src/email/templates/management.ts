@@ -1,56 +1,129 @@
-export function buildManagementLinkSubject(): string {
-  return "Manage your Letter Vault letter";
+import {
+  normalizeEmailLocale,
+  type EmailLocale,
+} from "../../lib/email-locale";
+
+function lang(locale?: EmailLocale | string | null): EmailLocale {
+  return normalizeEmailLocale(locale);
 }
 
-export function buildManagementLinkHtml(magicLinkUrl: string): string {
+export function buildManagementLinkSubject(
+  locale?: EmailLocale | string | null,
+): string {
+  return lang(locale) === "hr"
+    ? "Upravljajte svojim pismom u The Letter Vaultu"
+    : "Manage your Letter Vault letter";
+}
+
+export function buildManagementLinkHtml(
+  magicLinkUrl: string,
+  locale?: EmailLocale | string | null,
+): string {
+  const hr = lang(locale) === "hr";
+  const cta = hr ? "Otvori upravljanje pismom" : "Open letter management";
   return `<!DOCTYPE html>
-<html lang="en"><body style="font-family: Georgia, serif; max-width: 560px; margin: 0 auto; padding: 24px;">
-  <p>You requested access to manage your Letter Vault letter.</p>
-  <p>This link expires in 20 minutes and works once.</p>
-  <p><a href="${magicLinkUrl}">Open letter management</a></p>
-  <p style="font-size: 14px; color: #666;">If you did not request this, ignore this email.</p>
+<html lang="${hr ? "hr" : "en"}"><body style="font-family: Georgia, serif; max-width: 560px; margin: 0 auto; padding: 24px;">
+  <p>${
+    hr
+      ? "Zatražili ste pristup za upravljanje svojim pismom u The Letter Vaultu."
+      : "You requested access to manage your Letter Vault letter."
+  }</p>
+  <p>${
+    hr
+      ? "Ova poveznica vrijedi 20 minuta i može se iskoristiti samo jednom."
+      : "This link expires in 20 minutes and works once."
+  }</p>
+  <p><a href="${magicLinkUrl}">${cta}</a></p>
+  <p style="font-size: 14px; color: #666;">${
+    hr
+      ? "Ako niste zatražili ovaj pristup, zanemarite ovu poruku."
+      : "If you did not request this, ignore this email."
+  }</p>
   <p style="font-size: 12px; color: #888;">The Letter Vault · Becoming366</p>
 </body></html>`;
 }
 
-export function buildManagementLinkText(magicLinkUrl: string): string {
+export function buildManagementLinkText(
+  magicLinkUrl: string,
+  locale?: EmailLocale | string | null,
+): string {
+  const hr = lang(locale) === "hr";
   return [
-    "You requested access to manage your Letter Vault letter.",
+    hr
+      ? "Zatražili ste pristup za upravljanje svojim pismom u The Letter Vaultu."
+      : "You requested access to manage your Letter Vault letter.",
     "",
-    "This link expires in 20 minutes and works once.",
+    hr
+      ? "Ova poveznica vrijedi 20 minuta i može se iskoristiti samo jednom."
+      : "This link expires in 20 minutes and works once.",
     "",
     magicLinkUrl,
     "",
-    "If you did not request this, ignore this email.",
+    hr
+      ? "Ako niste zatražili ovaj pristup, zanemarite ovu poruku."
+      : "If you did not request this, ignore this email.",
     "",
     "The Letter Vault · Becoming366",
   ].join("\n");
 }
 
-export function buildDeliveryEmailVerifySubject(): string {
-  return "Confirm your new Letter Vault delivery email";
+export function buildDeliveryEmailVerifySubject(
+  locale?: EmailLocale | string | null,
+): string {
+  return lang(locale) === "hr"
+    ? "Potvrdite novu e-mail adresu za dostavu pisma"
+    : "Confirm your new Letter Vault delivery email";
 }
 
-export function buildDeliveryEmailVerifyHtml(verifyUrl: string): string {
+export function buildDeliveryEmailVerifyHtml(
+  verifyUrl: string,
+  locale?: EmailLocale | string | null,
+): string {
+  const hr = lang(locale) === "hr";
+  const cta = hr
+    ? "Potvrdi e-mail adresu za dostavu"
+    : "Confirm delivery email";
   return `<!DOCTYPE html>
-<html lang="en"><body style="font-family: Georgia, serif; max-width: 560px; margin: 0 auto; padding: 24px;">
-  <p>Confirm this email address for future letter delivery.</p>
-  <p>This verification link expires in 30 minutes.</p>
-  <p><a href="${verifyUrl}">Confirm delivery email</a></p>
-  <p style="font-size: 14px; color: #666;">No letter content is included in this message.</p>
+<html lang="${hr ? "hr" : "en"}"><body style="font-family: Georgia, serif; max-width: 560px; margin: 0 auto; padding: 24px;">
+  <p>${
+    hr
+      ? "Potvrdite ovu e-mail adresu za buduću dostavu pisma."
+      : "Confirm this email address for future letter delivery."
+  }</p>
+  <p>${
+    hr
+      ? "Ova poveznica za potvrdu vrijedi 30 minuta."
+      : "This verification link expires in 30 minutes."
+  }</p>
+  <p><a href="${verifyUrl}">${cta}</a></p>
+  <p style="font-size: 14px; color: #666;">${
+    hr
+      ? "Ova poruka ne sadrži tekst pisma."
+      : "No letter content is included in this message."
+  }</p>
   <p style="font-size: 12px; color: #888;">The Letter Vault · Becoming366</p>
 </body></html>`;
 }
 
-export function buildDeliveryEmailVerifyText(verifyUrl: string): string {
+export function buildDeliveryEmailVerifyText(
+  verifyUrl: string,
+  locale?: EmailLocale | string | null,
+): string {
+  const hr = lang(locale) === "hr";
   return [
-    "Confirm this email address for future letter delivery.",
+    hr
+      ? "Potvrdite ovu e-mail adresu za buduću dostavu pisma."
+      : "Confirm this email address for future letter delivery.",
     "",
-    "This verification link expires in 30 minutes.",
+    hr
+      ? "Ova poveznica za potvrdu vrijedi 30 minuta."
+      : "This verification link expires in 30 minutes.",
     "",
     verifyUrl,
     "",
-    "No letter content is included in this message.",
+    hr
+      ? "Ova poruka ne sadrži tekst pisma."
+      : "No letter content is included in this message.",
     "",
     "The Letter Vault · Becoming366",
   ].join("\n");

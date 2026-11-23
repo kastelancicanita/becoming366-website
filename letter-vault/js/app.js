@@ -2,6 +2,108 @@
   "use strict";
 
   const API = window.LETTER_VAULT_API;
+  function tr(message) {
+    return window.LvI18n && typeof LvI18n.t === "function" ? LvI18n.t(message) : message;
+  }
+  function refreshRecipientChoiceLabels() {
+    document
+      .querySelectorAll(
+        "#recipient-choices .choice-btn[data-recipient-label], #collection-recipient-choices .choice-btn[data-recipient-label], #collection-init-recipient-grid .choice-btn[data-recipient-label]",
+      )
+      .forEach(function (btn) {
+        const key = btn.getAttribute("data-recipient-label");
+        const label = btn.querySelector(".choice-label");
+        if (key && label) label.textContent = tr(key);
+      });
+  }
+
+  document.addEventListener("lv:langchange", function () {
+    try {
+      if (window.LvI18n && typeof LvI18n.apply === "function") LvI18n.apply(document);
+    } catch (e) {}
+    try {
+      syncPurchaserPromiseBody();
+    } catch (e) {}
+    try {
+      refreshRecipientChoiceLabels();
+    } catch (e) {}
+    const activeStepId = document.querySelector(".vault-step.active")?.id;
+    if (activeStepId && typeof updateProgress === "function") {
+      try {
+        updateProgress(activeStepId);
+      } catch (e) {}
+    }
+    /* Re-render dynamic collection chrome (slot cards, emotional line, cancel). */
+    const collectionVisible =
+      activeStepId === "step-collection" ||
+      (state.inCollection && state.slots && state.slots.length);
+    if (collectionVisible && state.slots && state.slots.length) {
+      try {
+        if (typeof window.LvVaultRenderCollection === "function") {
+          window.LvVaultRenderCollection();
+        } else if (typeof renderCollection === "function") {
+          renderCollection();
+        }
+      } catch (e) {}
+    }
+    if ($("step-write")?.classList.contains("active") && typeof refreshWriteDeliveryNote === "function") {
+      try {
+        refreshWriteDeliveryNote();
+        updateCharCount();
+      } catch (e) {}
+    }
+    if (
+      $("step-review")?.classList.contains("active") &&
+      typeof renderLetterDesignPreview === "function"
+    ) {
+      try {
+        renderLetterDesignPreview();
+        if (typeof applyReviewSurpriseModeUi === "function") {
+          applyReviewSurpriseModeUi();
+        }
+      } catch (e) {}
+    }
+    if (
+      $("step-recovery-confirm")?.classList.contains("active") &&
+      lastRecoveryPurchase &&
+      typeof renderRecoveryConfirmSummary === "function"
+    ) {
+      try {
+        renderRecoveryConfirmSummary(lastRecoveryPurchase);
+      } catch (e) {}
+    }
+    if (
+      $("step-recovery-success")?.classList.contains("active") &&
+      typeof syncRecoverySuccessMessage === "function"
+    ) {
+      try {
+        syncRecoverySuccessMessage();
+      } catch (e) {}
+    }
+    if ($("step-success")?.classList.contains("active") && state.currentSlot) {
+      try {
+        const slot = state.currentSlot;
+        $("success-date").textContent = formatWrittenDate(slot.delivery_at);
+        if (window.LvManage) {
+          if (
+            isPredefinedCollectionWrite() ||
+            (state.inCollection && state.collection?.collection_wide_delivery)
+          ) {
+            LvManage.renderPredefinedSuccessDeliveryBlock();
+          } else {
+            LvManage.renderSuccessDeliveryBlock(slot);
+          }
+        }
+        if (typeof renderSuccessCancelActions === "function") {
+          renderSuccessCancelActions(slot);
+        }
+      } catch (e) {}
+    }
+    const sealBtn = $("btn-seal");
+    if (sealBtn && !sealBtn.disabled) {
+      sealBtn.textContent = tr("SEAL MY LETTER 🔒");
+    }
+  });
   const state = {
     session: null,
     entitlementId: null,
@@ -15,6 +117,7 @@
     recipient: null,
     deliveryAt: null,
     dearLine: "",
+    letterDesign: "timeless",
     inCollection: false,
     flowMode: "single", // single | collection-write | free-moment
     dateLocked: false,
@@ -49,6 +152,12 @@
     collectionRecipientIsMinor: null,
     fixedMilestonesGuardianConfirmedForInit: false,
     fixedMilestonesGuardianModalPending: false,
+    birthdayRecurringGuardianConfirmedForInit: false,
+    birthdayRecurringGuardianModalPending: false,
+    collectionInitPending: false,
+    collectionInitInProgress: false,
+    dateConfirmPending: false,
+    sealPending: false,
     anniversaryPartnerAgeConfirmed18Plus: false,
     anniversaryPartnerAgeBlocked: false,
     anniversaryPartnerAgeModalPending: false,
@@ -77,9 +186,15 @@
     }
     if (source.purchaser_policy_body) {
       state.purchaserPolicyBody = source.purchaser_policy_body;
-      const el = $("purchaser-promise-body");
-      if (el) el.textContent = source.purchaser_policy_body;
+      syncPurchaserPromiseBody();
     }
+  }
+
+  function syncPurchaserPromiseBody() {
+    const el = $("purchaser-promise-body");
+    if (!el || !state.purchaserPolicyBody) return;
+    // Canonical EN body from API/demo; display via i18n so HR sees the full translation.
+    el.textContent = tr(state.purchaserPolicyBody);
   }
 
   function hasMinorGuardianFor(scopeKey) {
@@ -273,6 +388,9 @@
         "recipient-age-modal-partner-age-heading",
       );
       document.body.classList.add("recipient-age-modal-open");
+      if (window.LvI18n && typeof LvI18n.apply === "function") {
+        LvI18n.apply(modal);
+      }
     }
     $("recipient-age-modal-partner-yes")?.focus();
   }
@@ -290,6 +408,9 @@
       "aria-labelledby",
       "recipient-age-modal-partner-blocked-heading",
     );
+    if (window.LvI18n && typeof LvI18n.apply === "function") {
+      LvI18n.apply($("recipient-age-modal") || document);
+    }
     $("btn-recipient-age-modal-partner-choose-recipient")?.focus();
   }
 
@@ -372,6 +493,9 @@
       "aria-labelledby",
       "recipient-age-modal-guardian-heading",
     );
+    if (window.LvI18n && typeof LvI18n.apply === "function") {
+      LvI18n.apply($("recipient-age-modal") || document);
+    }
     $("recipient-age-modal-guardian-check")?.focus();
   }
 
@@ -394,6 +518,9 @@
         b.classList.remove("selected");
         b.setAttribute("aria-pressed", "false");
       });
+      if (window.LvI18n && typeof LvI18n.apply === "function") {
+        LvI18n.apply(modal);
+      }
       $("recipient-age-modal-no")?.focus();
     }
   }
@@ -451,9 +578,7 @@
       return;
     }
     state.pendingAfterPurchaserPromise = continueFn;
-    if (state.purchaserPolicyBody && $("purchaser-promise-body")) {
-      $("purchaser-promise-body").textContent = state.purchaserPolicyBody;
-    }
+    syncPurchaserPromiseBody();
     showStep("step-purchaser-promise");
   }
 
@@ -469,6 +594,19 @@
       state.recipientIsMinor = null;
     } else {
       state.collectionRecipientIsMinor = null;
+    }
+  }
+
+  function resetBirthdayRecurringGuardianGate() {
+    state.birthdayRecurringGuardianConfirmedForInit = false;
+    state.birthdayRecurringGuardianModalPending = false;
+    const panel = $("recurring-preview");
+    if (panel) {
+      panel.hidden = true;
+      panel.innerHTML = "";
+    }
+    if (isBirthdayRecurring()) {
+      $("btn-collection-init").disabled = true;
     }
   }
 
@@ -494,6 +632,7 @@
     state.collectionInitRecipient = null;
     state.collectionRecipientIsMinor = null;
     resetFixedMilestonesGuardianGate();
+    resetBirthdayRecurringGuardianGate();
     resetAnniversaryPartnerAgeGate();
     const grid = $("collection-init-recipient-grid");
     if (grid) {
@@ -594,7 +733,11 @@
           guardian_declaration_accepted: true,
         }),
       });
-      if (res.status !== 200 || res.json.status !== "ok") {
+      if (isSessionExpiredResponse(res)) {
+        handleSessionExpired();
+        return false;
+      }
+      if (res.networkError || res.status !== 200 || res.json.status !== "ok") {
         showError(res.json.message || "Something went wrong. Please try again.");
         return false;
       }
@@ -691,6 +834,7 @@
     state.displayTitle = json.display_title;
     state.templateConfig = json.template_config || null;
     state.slots = json.slots || [];
+    state.collectionInitInProgress = json.collection_init_in_progress === true;
     state.inCollection = json.product_type === "COLLECTION";
     state.lettersAllowed = json.letters_allowed || null;
     if (purchaserEmail) state.purchaserEmail = purchaserEmail;
@@ -725,7 +869,7 @@
   }
 
   const DATE_OPTIONS = [
-    { label: "ONE YEAR FROM TODAY", hint: "Exactly one year from today.", action: "one_year" },
+    { label: "ONE YEAR FROM TODAY", hint: "Your letter will arrive exactly one year from today.", action: "one_year" },
     { label: "ON A BIRTHDAY", hint: "Choose a milestone birthday.", action: "birthday" },
     { label: "ON AN ANNIVERSARY", hint: "Choose a future anniversary.", action: "anniversary" },
     { label: "CHOOSE A DATE", hint: "Pick any future date.", action: "pick" },
@@ -788,12 +932,31 @@
   const $ = (id) => document.getElementById(id);
   const steps = [...document.querySelectorAll(".vault-step")];
 
+  function syncVaultIntro(stepId) {
+    const intro = $("intro-copy");
+    if (!intro) return;
+    /* Long intro belongs only on the public landing screen. */
+    intro.hidden = stepId !== "step-landing";
+  }
+  window.LvSyncVaultIntro = syncVaultIntro;
+
   function showStep(id) {
     steps.forEach((s) => s.classList.toggle("active", s.id === id));
+    syncVaultIntro(id);
     updateProgress(id);
     window.scrollTo({ top: 0, behavior: "smooth" });
     if (state.session && state.entitlementId && id !== "step-entry") {
       persistVaultSession({ lastStep: id });
+    }
+    /* Keep shared chrome (vault.intro) and static step copy in sync with lang. */
+    if (window.LvI18n && typeof LvI18n.apply === "function") {
+      LvI18n.apply(document);
+    }
+    if (id === "step-recovery-confirm" && typeof syncRecoveryConfirmChrome === "function") {
+      syncRecoveryConfirmChrome();
+    }
+    if (id === "step-recovery-success" && typeof syncRecoverySuccessMessage === "function") {
+      syncRecoverySuccessMessage();
     }
   }
 
@@ -810,13 +973,27 @@
       el.hidden = true;
       return;
     }
-    el.textContent = msg;
+    el.textContent = tr(msg);
     el.hidden = false;
+  }
+
+  function uiLocale() {
+    try {
+      if (window.LvI18n && typeof LvI18n.getLang === "function" && LvI18n.getLang() === "hr") {
+        return "hr-HR";
+      }
+    } catch (e) {}
+    return "en-US";
   }
 
   window.LvVaultShowError = showError;
 
   function ordinalAgeLabel(age) {
+    try {
+      if (window.LvI18n && typeof LvI18n.getLang === "function" && LvI18n.getLang() === "hr") {
+        return age + ". rođendan";
+      }
+    } catch (e) {}
     const mod100 = age % 100;
     const mod10 = age % 10;
     let suffix = "th";
@@ -844,7 +1021,11 @@
   }
 
   function slotTitleHtml(slot) {
-    const base = slot.moment_label || "Letter " + slot.slot_index;
+    let base = slot.moment_label || "Letter " + slot.slot_index;
+    const letterMatch = /^Letter\s+(\d+)$/i.exec(String(base).trim());
+    if (letterMatch) {
+      base = localizedLetterLabel(letterMatch[1]);
+    }
     const prefix = slot.slot_status === "SEALED" ? "🔒 " : "";
     if (/\d+(?:st|nd|rd|th)\s+(?:Birthday|Anniversary)/i.test(base)) {
       return prefix + formatMilestoneTitleHtml(base);
@@ -855,12 +1036,14 @@
   function formatWrittenDate(iso) {
     if (!iso) return "";
     const d = new Date(iso);
-    return d.toLocaleDateString("en-US", {
+    const formatted = d.toLocaleDateString(uiLocale(), {
       year: "numeric",
       month: "long",
       day: "numeric",
       timeZone: "UTC",
     });
+    // hr-HR often ends with "."; avoid ".." when UI also adds a period.
+    return formatted.replace(/\.\s*$/, "").replace(/\.\./g, ".");
   }
 
   function isFutureDate(iso) {
@@ -888,7 +1071,26 @@
     return fetch(API + path, {
       ...opts,
       headers: { ...headers, ...(opts && opts.headers) },
-    }).then((r) => r.json().then((j) => ({ status: r.status, json: j })));
+    })
+      .then((r) =>
+        r.json().then(
+          (j) => ({ status: r.status, json: j || {}, networkError: false }),
+          () => ({
+            status: r.status,
+            json: { status: "error", message: "Something went wrong. Please try again." },
+            networkError: false,
+          }),
+        ),
+      )
+      .catch(() => ({
+        status: 0,
+        json: {
+          status: "error",
+          message:
+            "We couldn't reach the Letter Vault. Check your connection and try again.",
+        },
+        networkError: true,
+      }));
   }
 
   function isFreeCollectionRecipientFlow() {
@@ -904,41 +1106,88 @@
   }
 
   function applyCollectionFromResponse(json) {
-    if (json && json.collection) state.collection = json.collection;
+    if (json && Object.prototype.hasOwnProperty.call(json, "collection")) {
+      state.collection = json.collection || null;
+    }
     if (json && typeof json.needs_recipient_setup === "boolean") {
       state.needsRecipientSetup = json.needs_recipient_setup;
     }
   }
 
+  function isBirthdayRecurring() {
+    return state.mechanism === "RECURRING" && recurringCollectionType() === "birthday";
+  }
+
+  function collectionAwaitingInit() {
+    return (
+      state.inCollection &&
+      Boolean(state.mechanism) &&
+      state.mechanism !== "SINGLE" &&
+      !state.collection &&
+      (!state.slots || state.slots.length === 0)
+    );
+  }
+
+  function isSessionExpiredResponse(res) {
+    return Boolean(res && res.json && res.json.code === "vault_session_expired");
+  }
+
+  const COLLECTION_INIT_MAX_ATTEMPTS = 3;
+
+  function isCollectionInitInProgressResponse(res) {
+    return Boolean(
+      res &&
+        res.status === 409 &&
+        res.json &&
+        res.json.code === "collection_init_in_progress",
+    );
+  }
+
+  function waitForCollectionInitRetry(attempt) {
+    return new Promise(function (resolve) {
+      setTimeout(resolve, 250 * attempt);
+    });
+  }
+
+  function handleSessionExpired() {
+    clearVaultSessionStorage();
+    state.session = null;
+    state.entitlementId = null;
+    showError("Your session expired. Enter your access code again to continue.");
+    showStep("step-entry");
+  }
+
   function collectionDeliveryDashboardStatus() {
     const c = state.collection;
-    if (!c) return "Not added yet";
+    if (!c) return tr("Not added yet");
     if (c.delivery_email_pending_verification) {
       const masked = c.pending_delivery_email_masked || c.delivery_email_masked || "";
-      return masked ? "Pending verification · " + masked : "Pending verification";
+      return masked
+        ? tr("Pending verification") + " · " + masked
+        : tr("Pending verification");
     }
-    if (!c.has_delivery_email) return "Not added yet";
+    if (!c.has_delivery_email) return tr("Not added yet");
     const masked = c.delivery_email_masked || "";
-    if (c.delivery_email_mode === "surprise") {
-      return masked ? "Added · " + masked : "Added";
-    }
-    return masked ? "Added · " + masked : "Added";
+    return masked ? tr("Added") + " · " + masked : tr("Added");
   }
 
   function collectionDeliveryActionLabel() {
     const c = state.collection;
-    if (c?.delivery_email_pending_verification) return "UPDATE COLLECTION DELIVERY EMAIL →";
+    if (c?.delivery_email_pending_verification) {
+      return tr("UPDATE COLLECTION DELIVERY EMAIL →");
+    }
     return c?.has_delivery_email
-      ? "CHANGE COLLECTION DELIVERY EMAIL →"
-      : "ADD COLLECTION DELIVERY EMAIL →";
+      ? tr("CHANGE COLLECTION DELIVERY EMAIL →")
+      : tr("ADD COLLECTION DELIVERY EMAIL →");
   }
 
   function formatRecipientDisplay(ctx) {
     if (!ctx?.relationship) return "—";
-    const relationship = CANONICAL_RECIPIENT_LABELS.has(ctx.relationship)
+    const rawRelationship = CANONICAL_RECIPIENT_LABELS.has(ctx.relationship)
       ? ctx.relationship
       : normalizeUserEnteredDisplayText(ctx.relationship);
-    const name = ctx.recipient_name?.trim();
+    const relationship = tr(rawRelationship);
+    const name = (ctx.recipient_name || ctx.name || "").trim();
     if (name) {
       return normalizeUserEnteredDisplayText(name) + " · " + relationship;
     }
@@ -946,17 +1195,17 @@
   }
 
   function recipientNameLabelForRelationship(relationship) {
-    if (relationship === "My daughter") return "Her name";
-    if (relationship === "My son") return "His name";
-    if (relationship === "Myself") return "Your name";
-    return "Their name";
+    if (relationship === "My daughter") return tr("Her name");
+    if (relationship === "My son") return tr("His name");
+    if (relationship === "Myself") return tr("Your name");
+    return tr("Their name");
   }
 
   function recipientNamePlaceholderForRelationship(relationship) {
-    if (relationship === "My daughter") return "e.g. Emma";
-    if (relationship === "My son") return "e.g. Leo";
-    if (relationship === "Myself") return "e.g. Ana";
-    return "e.g. Emma";
+    if (relationship === "My daughter") return tr("e.g. Emma");
+    if (relationship === "My son") return tr("e.g. Leo");
+    if (relationship === "Myself") return tr("e.g. Ana");
+    return tr("e.g. Emma");
   }
 
   function hideFreeCollectionNameFields() {
@@ -1025,26 +1274,82 @@
 
   function collectionEmotionalLine(sealed, total) {
     if (sealed <= 0 || sealed >= total) return null;
-    const relationship =
-      state.collection?.shared_recipient_context?.relationship || state.sharedRecipient;
-    const pronoun = recipientPronounObject(relationship);
-    if (pronoun === "you") {
-      return "One is waiting for you now. The others will be here whenever you're ready.";
+    const remaining = total - sealed;
+    try {
+      if (window.LvI18n && typeof LvI18n.getLang === "function" && LvI18n.getLang() === "hr") {
+        if (remaining === 1) return "Još jedno pismo čeka da ga napišeš.";
+        if (remaining === 4) return "Još četiri pisma čekaju da ih napišeš.";
+        return "Još " + remaining + " pisama čekaju da ih napišeš.";
+      }
+    } catch (e) {}
+    if (remaining === 1) return "One letter is still waiting to be written.";
+    if (remaining === 4) return "Four letters are still waiting to be written.";
+    return remaining + " letters are still waiting to be written.";
+  }
+
+  const COLLECTION_HEADING = "Your Letter Collection";
+
+  function formatCollectionProgress(sealed, total) {
+    return String(sealed) + "/" + String(total);
+  }
+
+  function renderCollectionProgress(sealed, total) {
+    const wrap = $("collection-progress");
+    const countEl = $("collection-progress-count");
+    const track = $("collection-progress-track");
+    const safeTotal = Math.max(0, Number(total) || 0);
+    const safeSealed = Math.max(0, Math.min(safeTotal, Number(sealed) || 0));
+    if (!wrap || !countEl || !track || safeTotal < 1) {
+      if (wrap) wrap.hidden = true;
+      return;
     }
-    return (
-      "One is waiting for " +
-      pronoun +
-      " now. The others will be here whenever you're ready."
+    wrap.hidden = false;
+    countEl.textContent = formatCollectionProgress(safeSealed, safeTotal);
+    track.setAttribute("aria-valuenow", String(safeSealed));
+    track.setAttribute("aria-valuemax", String(safeTotal));
+    track.setAttribute(
+      "aria-label",
+      tr("Sealed letters") + " " + formatCollectionProgress(safeSealed, safeTotal),
     );
+    let segments = track.querySelectorAll(".collection-progress-segment");
+    if (segments.length !== safeTotal) {
+      track.innerHTML = "";
+      for (let i = 0; i < safeTotal; i += 1) {
+        const seg = document.createElement("span");
+        seg.className = "collection-progress-segment";
+        track.appendChild(seg);
+      }
+      segments = track.querySelectorAll(".collection-progress-segment");
+    }
+    segments.forEach(function (seg, index) {
+      seg.classList.toggle("is-sealed", index < safeSealed);
+    });
+  }
+
+  function localizedLetterLabel(index) {
+    return tr("Letter") + " " + index;
+  }
+
+  function collectionSubtitleText(text) {
+    const value = (text || "").trim();
+    if (!value || value.toLowerCase() === COLLECTION_HEADING.toLowerCase()) return "";
+    return value;
+  }
+
+  function showCollectionSubtitle(element, text) {
+    if (!element) return;
+    const value = collectionSubtitleText(text);
+    element.textContent = value ? tr(value) : "";
+    element.hidden = !value;
   }
 
   function collectionDashboardSubtitle() {
     if (isPredefinedCollection()) {
       const relationship =
         state.collection?.shared_recipient_context?.relationship || state.sharedRecipient;
-      return predefinedCollectionHeadline(relationship);
+      return collectionSubtitleText(predefinedCollectionHeadline(relationship));
     }
-    return state.displayTitle || "Your Letter Collection";
+    return collectionSubtitleText(state.displayTitle || "");
   }
 
   function recurringCollectionType() {
@@ -1052,49 +1357,86 @@
     return rt === "anniversary" ? "anniversary" : "birthday";
   }
 
+  function plannedLetterCount() {
+    const count = Number(state.lettersAllowed);
+    return Number.isInteger(count) && count > 0 ? count : null;
+  }
+
+  function futureOccasionPhrase(noun) {
+    const count = plannedLetterCount();
+    if (isHrUi()) {
+      if (noun === "birthday") {
+        if (!count) return "buduće rođendane za koje su ova pisma";
+        if (count === 1) return "budući rođendan za koji je ovo pismo";
+        return count + " budućih rođendana za koje su ova pisma";
+      }
+      if (noun === "anniversary") {
+        if (!count) return "buduće godišnjice za koje su ova pisma";
+        if (count === 1) return "buduću godišnjicu za koju je ovo pismo";
+        return count + " budućih godišnjica za koje su ova pisma";
+      }
+    }
+    if (!count) return "the future " + noun + "s these letters are for";
+    if (count === 1) return "the future " + noun + " this letter is for";
+    return "the " + count + " future " + noun + "s these letters are for";
+  }
+
   function recurringInitCopy(relationship) {
     const isAnniversary = recurringCollectionType() === "anniversary";
     if (!relationship) {
       return isAnniversary
-        ? "Choose who these letters are for, then enter your anniversary date."
-        : "Choose who these letters are for, then enter the date of birth we should calculate from.";
+        ? tr("Choose who these letters are for, then enter your anniversary date.")
+        : tr(
+            "Choose who these letters are for, then enter the date of birth we should calculate from.",
+          );
     }
     if (isAnniversary) {
-      return "What is your original anniversary date? Then choose the five future anniversaries these letters are for.";
+      if (isHrUi()) {
+        return tr(
+          "What is your original anniversary date? Then choose the future anniversaries these letters are for.",
+        );
+      }
+      return (
+        "What is your original anniversary date? Then choose " +
+        futureOccasionPhrase("anniversary") +
+        "."
+      );
     }
     if (relationship === "My daughter") {
-      return "When was she born? We'll calculate future letter dates from that birthday.";
+      return tr(
+        "When was she born? We'll calculate future letter dates from that birthday.",
+      );
     }
     if (relationship === "My son") {
-      return "When was he born? We'll calculate future letter dates from that birthday.";
+      return tr(
+        "When was he born? We'll calculate future letter dates from that birthday.",
+      );
     }
     if (relationship === "Myself") {
-      return "When were you born? We'll calculate future letter dates from that birthday.";
+      return tr(
+        "When were you born? We'll calculate future letter dates from that birthday.",
+      );
     }
-    return "What is their date of birth? We'll calculate future letter dates from that birthday.";
+    return tr(
+      "What is their date of birth? We'll calculate future letter dates from that birthday.",
+    );
   }
 
   function recurringBaseDateLabel() {
-    return recurringCollectionType() === "anniversary" ? "Anniversary date" : "Date of birth";
-  }
-
-  function reviewDeliveryLaterHint() {
-    if (state.inCollection) {
-      return "Seal now — add the delivery email from your collection dashboard whenever you're ready.";
-    }
-    return "Seal now — add the delivery email later using your Letter ID and a secure management link.";
+    return recurringCollectionType() === "anniversary"
+      ? tr("Anniversary date")
+      : tr("Date of birth");
   }
 
   function sealDeliveryEmailErrorFallback() {
     if (state.inCollection) {
-      return "Your letter is sealed, but we couldn't save the delivery email. Add it from your collection dashboard.";
+      return tr(
+        "Your letter is sealed, but we couldn't save the delivery email. Add it from your collection dashboard.",
+      );
     }
-    return "Your letter is sealed, but we couldn't save the delivery email. Use your Letter ID and a secure management link to add it later.";
-  }
-
-  function syncReviewDeliveryCopy() {
-    const laterHint = $("review-delivery-later-hint");
-    if (laterHint) laterHint.textContent = reviewDeliveryLaterHint();
+    return tr(
+      "Your letter is sealed, but we couldn't save the delivery email. Use your Letter ID and a secure management link to add it later.",
+    );
   }
 
   function continueFromRecipientStep() {
@@ -1143,40 +1485,77 @@
     );
   }
 
+  const FLOW_PROGRESS_STEPS = [
+    { id: "step-recipient", label: "Recipient" },
+    { id: "step-sender-name", label: "Signature" },
+    { id: "step-date", label: "Date" },
+    { id: "step-write", label: "Letter" },
+    { id: "step-review", label: "Seal" },
+  ];
+
+  function progressActiveIndex(stepId) {
+    return FLOW_PROGRESS_STEPS.findIndex((step) => step.id === stepId);
+  }
+
+  function shouldShowFlowProgress(stepId) {
+    if (state.flowMode === "single") {
+      return progressActiveIndex(stepId) !== -1;
+    }
+    if (state.flowMode === "free-moment") {
+      return (
+        stepId === "step-recipient" ||
+        stepId === "step-sender-name" ||
+        stepId === "step-date" ||
+        stepId === "step-write" ||
+        stepId === "step-review"
+      );
+    }
+    if (state.flowMode === "collection-write") {
+      return stepId === "step-write" || stepId === "step-review";
+    }
+    return false;
+  }
+
+  function renderFlowProgress(activeIdx) {
+    return (
+      '<div class="vault-progress-track" role="list" aria-label="' +
+      escapeHtml(tr("Letter progress")) +
+      '">' +
+      FLOW_PROGRESS_STEPS.map(function (step, i) {
+        var status = "is-upcoming";
+        if (i < activeIdx) status = "is-complete";
+        else if (i === activeIdx) status = "is-active";
+        return (
+          '<div class="vault-progress-step ' +
+          status +
+          '" role="listitem"' +
+          (i === activeIdx ? ' aria-current="step"' : "") +
+          ">" +
+          '<span class="vault-progress-line" aria-hidden="true"></span>' +
+          '<span class="vault-progress-name">' +
+          escapeHtml(tr(step.label)) +
+          "</span>" +
+          "</div>"
+        );
+      }).join("") +
+      "</div>"
+    );
+  }
+
   function updateProgress(stepId) {
     const bar = $("vault-progress");
     if (!bar) return;
-    const singleSteps = [
-      "step-recipient",
-      "step-sender-name",
-      "step-date",
-      "step-write",
-      "step-review",
-    ];
-    if (state.flowMode === "single" && singleSteps.includes(stepId)) {
-      bar.hidden = false;
-      const idx = singleSteps.indexOf(stepId);
-      bar.innerHTML =
-        "<span class='progress-label'>Step " +
-        (idx + 1) +
-        " of 5</span>" +
-        "<span class='progress-steps'>" +
-        "<span>Recipient</span><span>Your name</span><span>Date</span><span>Write</span><span>Seal</span>" +
-        "</span>";
+    if (!shouldShowFlowProgress(stepId)) {
+      bar.hidden = true;
       return;
     }
-    if (state.flowMode === "collection-write" && (stepId === "step-write" || stepId === "step-review")) {
-      bar.hidden = false;
-      bar.innerHTML =
-        "<span class='progress-label'>Write & seal this letter</span>";
+    const activeIdx = progressActiveIndex(stepId);
+    if (activeIdx === -1) {
+      bar.hidden = true;
       return;
     }
-    if (state.flowMode === "free-moment" && (stepId === "step-recipient" || stepId === "step-date" || stepId === "step-write" || stepId === "step-review")) {
-      bar.hidden = false;
-      bar.innerHTML = "<span class='progress-label'>Choose this letter's moment</span>";
-      return;
-    }
-    bar.hidden = true;
+    bar.hidden = false;
+    bar.innerHTML = renderFlowProgress(activeIdx);
   }
 
   function openPredefinedSlot(slot) {
@@ -1236,6 +1615,7 @@
       displayTitle: res.json.display_title,
       templateConfig: res.json.template_config || null,
       slots: res.json.slots || [],
+      collectionInitInProgress: res.json.collection_init_in_progress === true,
       inCollection: res.json.product_type === "COLLECTION",
       sharedRecipient: null,
       lettersAllowed: res.json.letters_allowed || null,
@@ -1267,17 +1647,34 @@
   });
 
   async function continueAfterVaultEnter(enterJson) {
-    if (enterJson.needs_collection_init) {
+    if (enterJson.collection_init_in_progress || enterJson.needs_collection_init) {
       setupCollectionInit();
       showStep("step-collection-init");
       return;
     }
     if (enterJson.needs_single_slot) {
-      await api("/v1/vault/single/prepare", { method: "POST", body: "{}" });
+      const prepared = await api("/v1/vault/single/prepare", { method: "POST", body: "{}" });
+      if (isSessionExpiredResponse(prepared)) {
+        handleSessionExpired();
+        return;
+      }
+      if (prepared.networkError || prepared.status !== 200) {
+        showError(prepared.json?.message || "Could not prepare your letter. Please try again.");
+        return;
+      }
       const st = await api("/v1/vault/state");
+      if (isSessionExpiredResponse(st)) {
+        handleSessionExpired();
+        return;
+      }
+      if (st.networkError || st.status !== 200) {
+        showError(st.json?.message || "Could not prepare your letter. Please try again.");
+        return;
+      }
       state.slots = st.json.slots || [];
       applyDeliveryCapabilities(st.json);
       applyPrivacyFromResponse(st.json);
+      applyCollectionFromResponse(st.json);
     }
     if (state.inCollection && state.slots.length) {
       if (enterJson.needs_recipient_setup && isPredefinedCollection()) {
@@ -1323,7 +1720,7 @@
   );
 
   function showSuccessScreen(slot, options) {
-    showError("");
+    if (!options?.keepError) showError("");
     $("success-date").textContent = formatWrittenDate(slot.delivery_at);
     $("success-letter-id").textContent = slot.public_letter_id || "";
     const hideReturn =
@@ -1353,6 +1750,12 @@
     const lastPublicLetterId = restoreHints?.lastPublicLetterId || null;
     const flowMode = restoreHints?.flowMode || null;
 
+    if (state.collectionInitInProgress || collectionAwaitingInit()) {
+      setupCollectionInit();
+      showStep("step-collection-init");
+      return;
+    }
+
     if (lastStep === "step-success" && lastPublicLetterId) {
       const slot = state.slots.find(
         (s) => s.public_letter_id === lastPublicLetterId,
@@ -1381,7 +1784,7 @@
           state.recipientLocked = false;
           state.deliveryAt = slot.delivery_at;
           state.recipient = slot.recipient_context.relationship;
-          state.dearLine = slot.recipient_context.recipient_name || "";
+          state.dearLine = "";
           goWrite();
           return;
         }
@@ -1458,7 +1861,7 @@
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "link-btn-destructive";
-    btn.textContent = "CANCEL THIS LETTER";
+    btn.textContent = tr("CANCEL THIS LETTER");
     btn.addEventListener("click", () => {
       LvCancel.openCancelLetter(slot, {
         onSuccess: () => {
@@ -1477,25 +1880,119 @@
     showSuccessScreen(slot, { hideReturnCollection: true });
   }
 
+  function isHrUi() {
+    try {
+      return window.LvI18n && typeof LvI18n.getLang === "function" && LvI18n.getLang() === "hr";
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function localizePurchaseMonthYear(value) {
+    if (!value || value === "—") return value || "—";
+    if (!isHrUi()) return value;
+    const months = {
+      january: "siječanj",
+      february: "veljača",
+      march: "ožujak",
+      april: "travanj",
+      may: "svibanj",
+      june: "lipanj",
+      july: "srpanj",
+      august: "kolovoz",
+      september: "rujan",
+      october: "listopad",
+      november: "studeni",
+      december: "prosinac",
+    };
+    const match = /^([A-Za-z]+)\s+(\d{4})$/.exec(String(value).trim());
+    if (!match) return value;
+    const monthHr = months[match[1].toLowerCase()];
+    if (!monthHr) return value;
+    return monthHr + " " + match[2] + ".";
+  }
+
+  function localizeRecoveryProgressLabel(label) {
+    if (!label || label === "—") return label || "—";
+    const match = /^(\d+)\s+of\s+(\d+)\s+(?:letters\s+)?sealed$/i.exec(
+      String(label).trim(),
+    );
+    if (!match) return label;
+    if (!isHrUi()) return label;
+    return tr("Sealed {sealed} of {total} letters")
+      .replace("{sealed}", match[1])
+      .replace("{total}", match[2]);
+  }
+
+  function syncRecoveryConfirmChrome() {
+    const lead = $("recovery-confirm-lead");
+    const warning = $("recovery-confirm-warning");
+    const hr = isHrUi();
+    if (lead) {
+      lead.hidden = !hr;
+      if (hr) lead.textContent = tr("recovery.confirm.lead");
+    }
+    if (warning) warning.hidden = hr;
+  }
+
+  var lastRecoveryPurchase = null;
+  /** @type {null | "demo" | "ok"} */
+  var lastRecoverySuccessKind = null;
+
+  var RECOVERY_SUCCESS_DEMO_KEY =
+    "Demo mode — no email was sent. In production a new access code would arrive by email.";
+  var RECOVERY_SUCCESS_OK_KEY =
+    "Your new access code has been sent to your purchase email. Use it with the same email address to enter your Vault.";
+
+  function syncRecoverySuccessMessage() {
+    const el = $("recovery-success-message");
+    if (!el || !lastRecoverySuccessKind) return;
+    if (lastRecoverySuccessKind === "demo") {
+      el.textContent = tr(RECOVERY_SUCCESS_DEMO_KEY);
+      return;
+    }
+    if (lastRecoverySuccessKind === "ok") {
+      el.textContent = tr(RECOVERY_SUCCESS_OK_KEY);
+    }
+  }
+
+  function recoveryProductLabel(purchase) {
+    // Prefer canonical product_label so existing product i18n keys apply
+    // (Single letter, Birthday collection, Anniversary collection, etc.).
+    const raw =
+      (purchase && purchase.product_label) ||
+      (purchase && purchase.display_title) ||
+      "Letter Vault purchase";
+    return tr(String(raw).trim() || "Letter Vault purchase");
+  }
+
   function renderRecoveryConfirmSummary(purchase) {
     const wrap = $("recovery-confirm-summary");
     if (!wrap || !purchase) return;
+    lastRecoveryPurchase = purchase;
     wrap.innerHTML =
       '<div class="review-summary-item">' +
-      '<p class="review-summary-label">Purchase</p>' +
+      '<p class="review-summary-label">' +
+      tr("Purchase") +
+      "</p>" +
       '<p class="review-summary-value">' +
-      (purchase.display_title || purchase.product_label || "Letter Vault purchase") +
+      escapeHtml(recoveryProductLabel(purchase)) +
       "</p></div>" +
       '<div class="review-summary-item">' +
-      '<p class="review-summary-label">Purchased</p>' +
+      '<p class="review-summary-label">' +
+      tr("Purchased") +
+      "</p>" +
       '<p class="review-summary-value">' +
-      (purchase.purchase_month_year || "—") +
+      escapeHtml(localizePurchaseMonthYear(purchase.purchase_month_year || "—")) +
       "</p></div>" +
       '<div class="review-summary-item">' +
-      '<p class="review-summary-label">Progress</p>' +
+      '<p class="review-summary-label">' +
+      tr("Progress") +
+      "</p>" +
       '<p class="review-summary-value">' +
-      (purchase.progress_label || "—") +
+      escapeHtml(localizeRecoveryProgressLabel(purchase.progress_label || "—")) +
       "</p></div>";
+    syncRecoveryConfirmChrome();
   }
 
   async function loadRecoveryPreview(rawToken) {
@@ -1525,8 +2022,37 @@
     return true;
   }
 
+  const RECOVERY_REQUEST_BUTTON_LABEL = "SEND RECOVERY INSTRUCTIONS →";
+  const RECOVERY_REQUEST_NEUTRAL =
+    "If we found a Letter Vault purchase for this email, we've sent recovery instructions.";
+  let recoveryRequestPending = false;
+
+  function showRecoveryRequestStatus(message, kind) {
+    const el = $("recovery-request-status");
+    if (!el) return;
+    el.textContent = message ? tr(message) : "";
+    el.classList.toggle("is-error", kind === "error");
+    el.hidden = !message;
+  }
+
+  function setRecoveryRequestPending(pending) {
+    recoveryRequestPending = pending;
+    const btn = $("btn-recovery-request");
+    const form = $("form-recovery-request");
+    if (btn) {
+      btn.disabled = pending;
+      btn.textContent = pending
+        ? tr("SENDING…")
+        : tr(RECOVERY_REQUEST_BUTTON_LABEL);
+      btn.setAttribute("aria-busy", pending ? "true" : "false");
+    }
+    if (form) form.setAttribute("aria-busy", pending ? "true" : "false");
+  }
+
   $("go-recovery-request")?.addEventListener("click", () => {
     showError("");
+    showRecoveryRequestStatus("", "ok");
+    setRecoveryRequestPending(false);
     $("recovery-email").value = $("purchase-email")?.value?.trim() || "";
     showStep("step-recovery-request");
   });
@@ -1536,24 +2062,49 @@
 
   $("form-recovery-request")?.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (recoveryRequestPending) return;
     showError("");
     const email = $("recovery-email").value.trim();
-    const res = await api("/v1/vault/access-recovery/request", {
-      method: "POST",
-      body: JSON.stringify({ purchaser_email: email }),
-    });
-    if (res.status === 429) {
-      showError("Too many attempts. Please wait and try again.");
+    if (!email) {
+      showRecoveryRequestStatus(
+        "Please enter the email address you used for your purchase.",
+        "error",
+      );
       return;
     }
-    $("recovery-request-confirmation")?.remove();
-    const note = document.createElement("p");
-    note.className = "vault-sub";
-    note.id = "recovery-request-confirmation";
-    note.textContent =
-      res.json.message ||
-      "If we found a Letter Vault purchase for this email, we've sent recovery instructions.";
-    $("form-recovery-request")?.insertAdjacentElement("afterend", note);
+    setRecoveryRequestPending(true);
+    showRecoveryRequestStatus("Sending your request…", "pending");
+    try {
+      const res = await api("/v1/vault/access-recovery/request", {
+        method: "POST",
+        body: JSON.stringify({
+          purchaser_email: email,
+          locale:
+            window.LvI18n && typeof LvI18n.getLang === "function"
+              ? LvI18n.getLang()
+              : "en",
+        }),
+      });
+      if (res.status === 429) {
+        showRecoveryRequestStatus("Too many attempts. Please wait and try again.", "error");
+        return;
+      }
+      if (res.status !== 200 || res.json?.status !== "ok") {
+        showRecoveryRequestStatus(
+          "We couldn't send the recovery request. Please try again.",
+          "error",
+        );
+        return;
+      }
+      showRecoveryRequestStatus(RECOVERY_REQUEST_NEUTRAL, "ok");
+    } catch {
+      showRecoveryRequestStatus(
+        "We couldn't send the recovery request. Please check your connection and try again.",
+        "error",
+      );
+    } finally {
+      setRecoveryRequestPending(false);
+    }
   });
 
   $("btn-recovery-complete")?.addEventListener("click", async () => {
@@ -1565,19 +2116,26 @@
     }
     const res = await api("/v1/vault/access-recovery/complete", {
       method: "POST",
-      body: JSON.stringify({ recovery_token: state.recoveryToken }),
+      body: JSON.stringify({
+        recovery_token: state.recoveryToken,
+        locale:
+          window.LvI18n && typeof LvI18n.getLang === "function"
+            ? LvI18n.getLang()
+            : "en",
+      }),
     });
     state.recoveryToken = null;
     if (res.status !== 200 || res.json.status !== "ok") {
+      lastRecoverySuccessKind = null;
       showError("This recovery link is invalid or has expired. You can request a new one from the Vault entry screen.");
       showStep("step-entry");
       return;
     }
-    if ($("recovery-success-message")) {
-      $("recovery-success-message").textContent =
-        res.json.message ||
-        "Your new access code has been sent to your purchase email. Use it with the same email address to enter your Vault.";
-    }
+    const apiMessage =
+      typeof res.json.message === "string" ? res.json.message : "";
+    const isDemoMessage = /demo mode|no email was sent/i.test(apiMessage);
+    lastRecoverySuccessKind = isDemoMessage ? "demo" : "ok";
+    syncRecoverySuccessMessage();
     showStep("step-recovery-success");
   });
 
@@ -1608,6 +2166,19 @@
 
   function predefinedCollectionHeadline(relationship) {
     const count = state.lettersAllowed;
+    if (isHrUi()) {
+      const unit =
+        state.mechanism === "FIXED_MILESTONES"
+          ? count === 1
+            ? "pismo prekretnice"
+            : "pisama prekretnica"
+          : count === 1
+            ? "pismo"
+            : "pisama";
+      const base = count ? count + " " + unit : tr("Your Letter Collection");
+      if (!relationship) return base;
+      return base + " · " + tr(relationship);
+    }
     const unit =
       state.mechanism === "FIXED_MILESTONES"
         ? "milestone letter" + (count === 1 ? "" : "s")
@@ -1618,19 +2189,23 @@
   }
 
   function milestoneInitBirthCopy(relationship) {
+    const choice = futureOccasionPhrase("birthday");
     if (!relationship) {
-      return "Choose who these letters are for, then enter their date of birth.";
+      return tr("Choose who these letters are for, then enter their date of birth.");
     }
     if (relationship === "My daughter") {
-      return "When was she born? Then choose the five future birthdays these letters are for.";
+      return tr("When was she born? Then choose {choice}.").replace("{choice}", choice);
     }
     if (relationship === "My son") {
-      return "When was he born? Then choose the five future birthdays these letters are for.";
+      return tr("When was he born? Then choose {choice}.").replace("{choice}", choice);
     }
     if (relationship === "Myself") {
-      return "When were you born? Then choose the five future birthdays these letters are for.";
+      return tr("When were you born? Then choose {choice}.").replace("{choice}", choice);
     }
-    return "What is their date of birth? Then choose the five future birthdays these letters are for.";
+    return tr("What is their date of birth? Then choose {choice}.").replace(
+      "{choice}",
+      choice,
+    );
   }
 
   function milestoneBirthdayIsoFromDob(dobIso, age) {
@@ -1665,7 +2240,7 @@
     const titleEl = $("collection-title-display");
     const copyEl = $("collection-init-copy");
     if (titleEl) {
-      titleEl.textContent = predefinedCollectionHeadline(relationship);
+      showCollectionSubtitle(titleEl, predefinedCollectionHeadline(relationship));
     }
     if (copyEl && state.mechanism === "FIXED_MILESTONES") {
       copyEl.textContent = milestoneInitBirthCopy(relationship);
@@ -1689,7 +2264,7 @@
           setAnniversarySetupFieldsVisible(false);
         }
       } else if ($("base-date")?.value) {
-        setupAnniversaryNumberPicker();
+        maybeRevealBirthdayRecurringPreview();
       }
     }
     if (state.mechanism === "FIXED_MILESTONES" && $("base-date")?.value) {
@@ -1700,23 +2275,39 @@
   function predefinedRecipientFieldsHtml() {
     if (!isPredefinedCollection()) return "";
     return (
-      '<p class="vault-sub">Who are these letters for?</p>' +
-      '<div class="choice-grid" id="collection-init-recipient-grid"></div>' +
+      '<p class="vault-sub">' +
+      tr("Who are these letters for?") +
+      "</p>" +
+      '<div class="choice-grid recipient-choice-grid" id="collection-init-recipient-grid"></div>' +
       '<div id="collection-init-someone-else" hidden>' +
-      '<label for="collection-init-custom-relationship">Who is this person to you?</label>' +
-      '<input type="text" id="collection-init-custom-relationship" placeholder="e.g. Sister, grandmother, colleague">' +
+      '<label for="collection-init-custom-relationship">' +
+      tr("Who is this person to you?") +
+      "</label>" +
+      '<input type="text" id="collection-init-custom-relationship" placeholder="' +
+      tr("e.g. Sister, grandmother, colleague") +
+      '">' +
       "</div>" +
       '<div id="collection-init-name-fields" hidden>' +
-      '<label for="collection-init-recipient-name" id="collection-init-recipient-name-label">Their name</label>' +
-      '<input type="text" id="collection-init-recipient-name" placeholder="e.g. Emma" autocomplete="name">' +
+      '<label for="collection-init-recipient-name" id="collection-init-recipient-name-label">' +
+      tr("Their name") +
+      "</label>" +
+      '<input type="text" id="collection-init-recipient-name" placeholder="' +
+      tr("e.g. Emma") +
+      '" autocomplete="name">' +
       "</div>" +
-      (state.mechanism === "FIXED_MILESTONES"
+      (state.mechanism === "FIXED_MILESTONES" || isBirthdayRecurring()
         ? ""
         : '<div id="collection-init-age-panel" class="recipient-age-panel" hidden>' +
-          '<p class="vault-sub">Is this person under 18?</p>' +
+          '<p class="vault-sub">' +
+          tr("Is this person under 18?") +
+          "</p>" +
           '<div class="choice-grid recipient-age-grid">' +
-          '<button type="button" class="choice-btn" data-collection-age="no"><span class="choice-label">NO</span></button>' +
-          '<button type="button" class="choice-btn" data-collection-age="yes"><span class="choice-label">YES</span></button>' +
+          '<button type="button" class="choice-btn" data-collection-age="no"><span class="choice-label">' +
+          tr("NO") +
+          "</span></button>" +
+          '<button type="button" class="choice-btn" data-collection-age="yes"><span class="choice-label">' +
+          tr("YES") +
+          "</span></button>" +
           "</div></div>")
     );
   }
@@ -1732,11 +2323,13 @@
       btn.type = "button";
       btn.className = "choice-btn";
       btn.setAttribute("aria-pressed", "false");
-      btn.innerHTML =
-        "<span class='choice-label'>" + r.label + "</span><span class='choice-hint'>" + r.hint + "</span>";
+      btn.setAttribute("data-recipient-label", r.label);
+      btn.innerHTML = "<span class='choice-label'>" + tr(r.label) + "</span>";
       btn.addEventListener("click", () => {
         if (state.mechanism === "FIXED_MILESTONES") {
           resetFixedMilestonesGuardianGate();
+        } else if (isBirthdayRecurring()) {
+          resetBirthdayRecurringGuardianGate();
         } else if (
           state.mechanism === "RECURRING" &&
           recurringCollectionType() === "anniversary"
@@ -1794,7 +2387,9 @@
     if (!relationship || (relInput !== "Myself" && !name)) return null;
     const ctx = { relationship };
     if (name) ctx.recipient_name = normalizeUserEnteredDisplayText(name);
-    if (relInput !== "Myself" && state.collectionRecipientIsMinor === true) {
+    if (relInput !== "Myself" && isBirthdayRecurring() && $("base-date")?.value) {
+      ctx.recipient_is_minor = isCurrentlyUnder18FromDob($("base-date").value);
+    } else if (relInput !== "Myself" && state.collectionRecipientIsMinor === true) {
       ctx.recipient_is_minor = true;
     } else if (relInput !== "Myself" && state.collectionRecipientIsMinor === false) {
       ctx.recipient_is_minor = false;
@@ -1808,16 +2403,20 @@
     state.collectionInitRecipient = null;
     state.fixedMilestonesGuardianConfirmedForInit = false;
     state.fixedMilestonesGuardianModalPending = false;
+    state.birthdayRecurringGuardianConfirmedForInit = false;
+    state.birthdayRecurringGuardianModalPending = false;
     state.anniversaryPartnerAgeConfirmed18Plus = false;
     state.anniversaryPartnerAgeBlocked = false;
     state.anniversaryPartnerAgeModalPending = false;
-    $("btn-collection-init").textContent = "CREATE MY COLLECTION";
+    $("btn-collection-init").textContent = tr("CREATE MY COLLECTION");
     $("btn-collection-init").disabled = false;
 
     if (state.mechanism === "FIXED_MILESTONES") {
       $("collection-init-fields").innerHTML =
         predefinedRecipientFieldsHtml() +
-        '<label for="base-date">Date of birth</label>' +
+        '<label for="base-date">' +
+        tr("Date of birth") +
+        "</label>" +
         '<input type="date" id="base-date" required>' +
         '<div id="milestone-age-picker" hidden></div>';
       setupPredefinedRecipientGrid(
@@ -1835,7 +2434,7 @@
         refreshCollectionInitRecipientDisplay,
       );
       $("btn-collection-init").disabled = true;
-      $("btn-collection-init").textContent = "CREATE MY COLLECTION";
+      $("btn-collection-init").textContent = tr("CREATE MY COLLECTION");
       setTimeout(function () {
         const bd = $("base-date");
         if (bd) {
@@ -1869,9 +2468,7 @@
         predefinedRecipientsForCollection(),
       );
       refreshCollectionInitRecipientDisplay();
-      if (!isAnniversary) {
-        wireCollectionAgeButtons("collection-init-age-panel");
-      } else {
+      if (isAnniversary) {
         setAnniversarySetupFieldsVisible(false);
       }
       $("collection-init-custom-relationship")?.addEventListener(
@@ -1879,13 +2476,24 @@
         refreshCollectionInitRecipientDisplay,
       );
       $("btn-collection-init").disabled = true;
-      $("btn-collection-init").textContent = "CREATE MY COLLECTION";
+      $("btn-collection-init").textContent = tr("CREATE MY COLLECTION");
       setTimeout(function () {
         const bd = $("base-date");
         if (bd) {
           bd.onchange = isAnniversary
             ? setupAnniversaryNumberPicker
-            : loadRecurringPreview;
+            : function () {
+                state.birthdayRecurringGuardianConfirmedForInit = false;
+                state.birthdayRecurringGuardianModalPending = false;
+                hideRecipientAgePanel("collection-init-age-panel");
+                maybeRevealBirthdayRecurringPreview();
+              };
+        }
+        if (!isAnniversary) {
+          $("collection-init-recipient-name")?.addEventListener(
+            "input",
+            maybeRevealBirthdayRecurringPreview,
+          );
         }
         if (isAnniversary) {
           $("collection-init-recipient-name")?.addEventListener(
@@ -1895,15 +2503,30 @@
         }
       }, 0);
     } else {
-      $("collection-title-display").textContent =
-        state.displayTitle || "Your Letter Collection";
-      $("collection-init-copy").textContent =
-        "We'll prepare your letter slots. You can choose each moment when you're ready.";
+      showCollectionSubtitle($("collection-title-display"), state.displayTitle || "");
+      const count = plannedLetterCount();
+      const slotWord = count === 1 ? "letter slot" : "letter slots";
+      $("collection-init-copy").textContent = count
+        ? tr(
+            "We'll prepare " +
+              count +
+              " " +
+              slotWord +
+              ". You can choose each moment when you're ready.",
+          )
+        : tr(
+            "We'll prepare your letter slots. You can choose each moment when you're ready.",
+          );
       $("collection-init-fields").innerHTML = "";
     }
   }
 
   function ordinalAnniversaryLabel(number) {
+    try {
+      if (window.LvI18n && typeof LvI18n.getLang === "function" && LvI18n.getLang() === "hr") {
+        return number + ". godišnjica";
+      }
+    } catch (e) {}
     const mod100 = number % 100;
     const mod10 = number % 10;
     let suffix = "th";
@@ -1944,9 +2567,13 @@
         '<div class="milestone-age-row">' +
         '<label for="anniversary-number-' +
         i +
-        '">LETTER ' +
+        '">' +
+        tr("LETTER") +
+        " " +
         i +
-        " — ANNIVERSARY</label>" +
+        " — " +
+        tr("ANNIVERSARY") +
+        "</label>" +
         '<input type="number" id="anniversary-number-' +
         i +
         '" class="milestone-age-input" min="1" step="1" inputmode="numeric" autocomplete="off">' +
@@ -1957,10 +2584,15 @@
     }
 
     picker.innerHTML =
-      '<p class="vault-sub milestone-age-heading">CHOOSE THE ' +
+      '<p class="vault-sub milestone-age-heading">' +
+      tr("CHOOSE THE") +
+      " " +
       count +
-      " ANNIVERSARIES THESE LETTERS ARE FOR</p>" +
-      rows;
+      " " +
+      tr("ANNIVERSARIES THESE LETTERS ARE FOR") +
+      "</p>" +
+      rows +
+      '<p id="anniversary-selection-error" class="vault-error" hidden role="alert"></p>';
 
     for (let i = 1; i <= count; i++) {
       const input = $("anniversary-number-" + i);
@@ -1987,18 +2619,28 @@
 
   function validateAnniversaryNumberInputsClient(baseDate, numbers) {
     if (!numbers || numbers.length !== (state.lettersAllowed || 5)) {
-      return "Please enter exactly " + (state.lettersAllowed || 5) + " anniversary numbers.";
+      return (
+        tr("Please enter exactly") +
+        " " +
+        (state.lettersAllowed || 5) +
+        " " +
+        tr("anniversary numbers.")
+      );
     }
     if (new Set(numbers).size !== numbers.length) {
-      return "Each anniversary number can only be used once.";
+      return tr("Each anniversary number can only be used once.");
     }
     for (const number of numbers) {
       if (!Number.isInteger(number) || number < 1) {
-        return "Each anniversary number must be a positive whole number.";
+        return tr("Each anniversary number must be a positive whole number.");
       }
       const iso = milestoneBirthdayIsoFromDob(baseDate, number);
       if (!isFutureDate(iso)) {
-        return "The " + ordinalAnniversaryLabel(number) + " has already passed. Choose future anniversaries only.";
+        return (
+          ordinalAnniversaryLabel(number) +
+          " " +
+          tr("has already passed. Choose future anniversaries only.")
+        );
       }
     }
     return null;
@@ -2023,20 +2665,110 @@
     }
 
     const numbers = readAnniversaryNumberInputs();
-    const validationError = numbers
-      ? validateAnniversaryNumberInputsClient(baseDate, numbers)
-      : null;
+    const validationError = describeAnniversaryInputProblem(baseDate, count);
     state.selectedAnniversaryNumbers = numbers && !validationError ? numbers : [];
+    const errEl = $("anniversary-selection-error");
+    if (errEl) {
+      errEl.textContent = validationError || "";
+      errEl.hidden = !validationError;
+    }
     $("btn-collection-init").disabled =
       state.mechanism === "RECURRING" &&
       recurringCollectionType() === "anniversary" &&
       !state.selectedAnniversaryNumbers.length;
   }
 
+  function describeAnniversaryInputProblem(baseDate, count) {
+    const seen = new Set();
+    let filled = 0;
+    for (let i = 1; i <= count; i++) {
+      const raw = $("anniversary-number-" + i)?.value.trim();
+      if (!raw) continue;
+      filled += 1;
+      const number = Number(raw);
+      if (!Number.isInteger(number) || number < 1) {
+        return "Each anniversary number must be a positive whole number.";
+      }
+      if (seen.has(number)) return "Each anniversary number can only be used once.";
+      seen.add(number);
+      if (!isFutureDate(milestoneBirthdayIsoFromDob(baseDate, number))) {
+        return (
+          "The " +
+          ordinalAnniversaryLabel(number) +
+          " has already passed. Choose future anniversaries only."
+        );
+      }
+    }
+    if (filled === count) {
+      return validateAnniversaryNumberInputsClient(baseDate, readAnniversaryNumberInputs());
+    }
+    return null;
+  }
+
+  function maybeRevealBirthdayRecurringPreview() {
+    if (!isBirthdayRecurring()) return;
+    showError("");
+    const dob = $("base-date")?.value;
+    if (!dob) {
+      resetBirthdayRecurringGuardianGate();
+      return;
+    }
+    if (state.collectionInitRecipient === "Myself") {
+      state.collectionRecipientIsMinor = false;
+      state.birthdayRecurringGuardianConfirmedForInit = true;
+      loadRecurringPreview();
+      return;
+    }
+    const ctx = readSharedRecipientContext({
+      someoneElseInput: "collection-init-custom-relationship",
+      nameInput: "collection-init-recipient-name",
+    });
+    if (!ctx) {
+      resetBirthdayRecurringGuardianGate();
+      return;
+    }
+    const isMinor = isCurrentlyUnder18FromDob(dob);
+    state.collectionRecipientIsMinor = isMinor;
+    if (!isMinor) {
+      state.birthdayRecurringGuardianConfirmedForInit = true;
+      loadRecurringPreview();
+      return;
+    }
+    if (state.birthdayRecurringGuardianConfirmedForInit) {
+      loadRecurringPreview();
+      return;
+    }
+    const guardianView = $("recipient-age-modal-guardian-view");
+    const modalOpen =
+      $("recipient-age-modal") &&
+      !$("recipient-age-modal").hidden &&
+      guardianView &&
+      !guardianView.hidden;
+    if (modalOpen || state.birthdayRecurringGuardianModalPending) return;
+    const panel = $("recurring-preview");
+    if (panel) panel.hidden = true;
+    $("btn-collection-init").disabled = true;
+    state.birthdayRecurringGuardianModalPending = true;
+    showCollectionInitGuardianModal(function () {
+      state.birthdayRecurringGuardianModalPending = false;
+      state.birthdayRecurringGuardianConfirmedForInit = true;
+      loadRecurringPreview();
+    });
+  }
+
   async function loadRecurringPreview() {
     showError("");
     if (recurringCollectionType() === "anniversary") {
       setupAnniversaryNumberPicker();
+      return;
+    }
+    if (
+      isBirthdayRecurring() &&
+      state.collectionInitRecipient !== "Myself" &&
+      state.collectionRecipientIsMinor &&
+      !state.birthdayRecurringGuardianConfirmedForInit
+    ) {
+      $("btn-collection-init").disabled = true;
       return;
     }
     const bd = $("base-date")?.value;
@@ -2046,7 +2778,11 @@
       method: "POST",
       body: JSON.stringify({ base_date: bd }),
     });
-    if (res.status !== 200 || res.json.status !== "ok") {
+    if (isSessionExpiredResponse(res)) {
+      handleSessionExpired();
+      return;
+    }
+    if (res.networkError || res.status !== 200 || res.json.status !== "ok") {
       showError(res.json.message || "Could not preview dates.");
       panel.hidden = true;
       $("btn-collection-init").disabled = true;
@@ -2136,9 +2872,13 @@
         '<div class="milestone-age-row">' +
         '<label for="milestone-age-' +
         i +
-        '">LETTER ' +
+        '">' +
+        tr("LETTER") +
+        " " +
         i +
-        " — AGE</label>" +
+        " — " +
+        tr("AGE") +
+        "</label>" +
         '<input type="number" id="milestone-age-' +
         i +
         '" class="milestone-age-input" min="1" step="1" inputmode="numeric" autocomplete="off">' +
@@ -2149,10 +2889,15 @@
     }
 
     picker.innerHTML =
-      '<p class="vault-sub milestone-age-heading">CHOOSE THE ' +
+      '<p class="vault-sub milestone-age-heading">' +
+      tr("CHOOSE THE") +
+      " " +
       count +
-      " BIRTHDAYS THESE LETTERS ARE FOR</p>" +
-      rows;
+      " " +
+      tr("BIRTHDAYS THESE LETTERS ARE FOR") +
+      "</p>" +
+      rows +
+      '<p id="milestone-selection-error" class="vault-error" hidden role="alert"></p>';
 
     for (let i = 1; i <= count; i++) {
       const input = $("milestone-age-" + i);
@@ -2179,18 +2924,28 @@
 
   function validateMilestoneAgeInputsClient(dob, ages) {
     if (!ages || ages.length !== (state.lettersAllowed || 5)) {
-      return "Please enter exactly " + (state.lettersAllowed || 5) + " birthday ages.";
+      return (
+        tr("Please enter exactly") +
+        " " +
+        (state.lettersAllowed || 5) +
+        " " +
+        tr("birthday ages.")
+      );
     }
     if (new Set(ages).size !== ages.length) {
-      return "Each birthday age can only be used once.";
+      return tr("Each birthday age can only be used once.");
     }
     for (const age of ages) {
       if (!Number.isInteger(age) || age < 1) {
-        return "Each birthday age must be a positive whole number.";
+        return tr("Each birthday age must be a positive whole number.");
       }
       const iso = milestoneBirthdayIsoFromDob(dob, age);
       if (!isFutureDate(iso)) {
-        return "The " + ordinalAgeLabel(age) + " has already passed. Choose future birthdays only.";
+        return (
+          ordinalAgeLabel(age) +
+          " " +
+          tr("has already passed. Choose future birthdays only.")
+        );
       }
     }
     return null;
@@ -2215,10 +2970,38 @@
     }
 
     const ages = readMilestoneAgeInputs();
-    const validationError = ages ? validateMilestoneAgeInputsClient(dob, ages) : null;
+    const validationError = describeMilestoneInputProblem(dob, count);
     state.selectedMilestoneAges = ages && !validationError ? ages : [];
+    const errEl = $("milestone-selection-error");
+    if (errEl) {
+      errEl.textContent = validationError || "";
+      errEl.hidden = !validationError;
+    }
     $("btn-collection-init").disabled =
       state.mechanism === "FIXED_MILESTONES" && !state.selectedMilestoneAges.length;
+  }
+
+  function describeMilestoneInputProblem(dob, count) {
+    const seen = new Set();
+    let filled = 0;
+    for (let i = 1; i <= count; i++) {
+      const raw = $("milestone-age-" + i)?.value.trim();
+      if (!raw) continue;
+      filled += 1;
+      const age = Number(raw);
+      if (!Number.isInteger(age) || age < 1) {
+        return "Each birthday age must be a positive whole number.";
+      }
+      if (seen.has(age)) return "Each birthday age can only be used once.";
+      seen.add(age);
+      if (!isFutureDate(milestoneBirthdayIsoFromDob(dob, age))) {
+        return "The " + ordinalAgeLabel(age) + " has already passed. Choose future birthdays only.";
+      }
+    }
+    if (filled === count) {
+      return validateMilestoneAgeInputsClient(dob, readMilestoneAgeInputs());
+    }
+    return null;
   }
 
   function setupCollectionRecipientSetup() {
@@ -2310,7 +3093,52 @@
     );
   }
 
+  function restoreCollectionInitButton() {
+    const btn = $("btn-collection-init");
+    if (!btn) return;
+    const onCollection = $("step-collection")?.classList.contains("active");
+    const onEntry = $("step-entry")?.classList.contains("active");
+    if (onCollection || onEntry) return;
+    btn.textContent = tr("CREATE MY COLLECTION");
+    if (state.mechanism === "FIXED_MILESTONES") {
+      updateMilestoneAgePickerUi();
+      return;
+    }
+    if (isBirthdayRecurring()) {
+      btn.disabled = $("recurring-preview")?.hidden !== false;
+      return;
+    }
+    if (state.mechanism === "RECURRING" && recurringCollectionType() === "anniversary") {
+      updateAnniversaryNumberPickerUi();
+      return;
+    }
+    btn.disabled = false;
+  }
+
+  async function showExistingCollectionIfPresent() {
+    const st = await api("/v1/vault/state");
+    if (isSessionExpiredResponse(st)) {
+      handleSessionExpired();
+      return true;
+    }
+    if (st.networkError || st.status !== 200 || st.json.status !== "ok") return false;
+    applyVaultPayloadFromApi(st.json, state.purchaserEmail);
+    if (state.collectionInitInProgress || collectionAwaitingInit()) return false;
+    if (state.collection || (state.slots && state.slots.length)) {
+      if (state.needsRecipientSetup && isPredefinedCollection()) {
+        setupCollectionRecipientSetup();
+        showStep("step-collection-recipient-setup");
+        return true;
+      }
+      renderCollection();
+      showStep("step-collection");
+      return true;
+    }
+    return false;
+  }
+
   async function submitCollectionInit(body) {
+    if (state.collectionInitPending) return;
     const bd = $("base-date");
     if (bd && !bd.value) {
       showError("Please enter the date.");
@@ -2341,24 +3169,80 @@
       }
       body.selected_anniversary_numbers = [...numbers];
     }
-    const res = await api("/v1/vault/collection/init", {
-      method: "POST",
-      body: JSON.stringify(body),
-    });
-    if (res.status !== 200) {
-      showError(res.json.message || "Could not create collection. Please try again.");
-      return;
+    state.collectionInitPending = true;
+    const btn = $("btn-collection-init");
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = tr("CREATING…");
+      btn.setAttribute("aria-busy", "true");
     }
-    state.slots = res.json.slots || [];
-    applyCollectionFromResponse(res.json);
-    if (body.shared_recipient_context?.relationship) {
-      state.sharedRecipient = body.shared_recipient_context.relationship;
+    try {
+      let res = null;
+      for (let attempt = 1; attempt <= COLLECTION_INIT_MAX_ATTEMPTS; attempt += 1) {
+        res = await api("/v1/vault/collection/init", {
+          method: "POST",
+          body: JSON.stringify(body),
+        });
+        if (res.networkError || isSessionExpiredResponse(res)) break;
+        if (!isCollectionInitInProgressResponse(res)) break;
+        if (attempt === COLLECTION_INIT_MAX_ATTEMPTS) break;
+        await waitForCollectionInitRetry(attempt);
+      }
+      if (res.networkError) {
+        showError(res.json.message);
+        return;
+      }
+      if (isSessionExpiredResponse(res)) {
+        handleSessionExpired();
+        return;
+      }
+      if (isCollectionInitInProgressResponse(res)) {
+        state.collectionInitInProgress = true;
+        showError(
+          res.json.message ||
+            "Your collection is still being created. Please wait a moment and try again.",
+        );
+        return;
+      }
+      if (res.status === 409) {
+        const recovered = await showExistingCollectionIfPresent();
+        if (!recovered) {
+          showError(res.json.message || "Could not create collection. Please try again.");
+        }
+        return;
+      }
+      if (res.status !== 200 || res.json.status !== "ok") {
+        showError(res.json.message || "Could not create collection. Please try again.");
+        return;
+      }
+      state.collectionInitInProgress = false;
+      state.slots = res.json.slots || [];
+      applyCollectionFromResponse(res.json);
+      if (!state.collection && state.slots.length === 0) {
+        showError("Could not create collection. Please try again.");
+        return;
+      }
+      if (state.lettersAllowed && state.slots.length !== state.lettersAllowed) {
+        state.collectionInitInProgress = true;
+        showError(
+          "Your collection is still being created. Please wait a moment and try again.",
+        );
+        return;
+      }
+      if (body.shared_recipient_context?.relationship) {
+        state.sharedRecipient = body.shared_recipient_context.relationship;
+      }
+      renderCollection();
+      showStep("step-collection");
+    } finally {
+      state.collectionInitPending = false;
+      if (btn) btn.setAttribute("aria-busy", "false");
+      restoreCollectionInitButton();
     }
-    renderCollection();
-    showStep("step-collection");
   }
 
   $("btn-collection-init").addEventListener("click", async () => {
+    if (state.collectionInitPending) return;
     showError("");
     const body = {};
     if (isPredefinedCollection()) {
@@ -2399,6 +3283,29 @@
           nameInput: "collection-init-recipient-name",
         });
         if (refreshed) body.shared_recipient_context = refreshed;
+        promptSenderNameForCollectionInit(body);
+        return;
+      }
+      if (isBirthdayRecurring()) {
+        const dob = $("base-date")?.value;
+        if (!dob) {
+          showError("Please enter the date.");
+          return;
+        }
+        state.collectionRecipientIsMinor = isCurrentlyUnder18FromDob(dob);
+        if (
+          state.collectionRecipientIsMinor &&
+          !state.birthdayRecurringGuardianConfirmedForInit
+        ) {
+          showError("Please confirm you are the parent or legal guardian.");
+          maybeRevealBirthdayRecurringPreview();
+          return;
+        }
+        const refreshedBirthday = readSharedRecipientContext({
+          someoneElseInput: "collection-init-custom-relationship",
+          nameInput: "collection-init-recipient-name",
+        });
+        if (refreshedBirthday) body.shared_recipient_context = refreshedBirthday;
         promptSenderNameForCollectionInit(body);
         return;
       }
@@ -2457,12 +3364,16 @@
       "—";
     panel.innerHTML =
       '<div class="review-summary-item">' +
-      '<p class="review-summary-label">Collection recipient</p>' +
+      '<p class="review-summary-label">' +
+      tr("Collection recipient") +
+      "</p>" +
       '<p class="review-summary-value">' +
       recipientLine +
       "</p></div>" +
       '<div class="review-summary-item">' +
-      '<p class="review-summary-label">Collection delivery email</p>' +
+      '<p class="review-summary-label">' +
+      tr("Collection delivery email") +
+      "</p>" +
       '<p class="review-summary-value">' +
       collectionDeliveryDashboardStatus() +
       "</p></div>" +
@@ -2488,7 +3399,7 @@
     const bulkBtn = document.createElement("button");
     bulkBtn.type = "button";
     bulkBtn.className = "link-btn-destructive";
-    bulkBtn.textContent = "CANCEL ALL REMAINING LETTERS";
+    bulkBtn.textContent = tr("CANCEL SEALED LETTERS ONLY");
     bulkBtn.addEventListener("click", () => {
       LvCancel.openCancelAllRemaining({
         eligibleCount: cancellable.length,
@@ -2505,10 +3416,155 @@
     wrap.appendChild(bulkBtn);
   }
 
+  function openFreeCollectionSlots() {
+    return (state.slots || [])
+      .filter((slot) => {
+        if (slot.slot_status !== "UNWRITTEN") return false;
+        if (window.LvCancel && LvCancel.isSlotCancelled(slot)) return false;
+        return true;
+      })
+      .sort((a, b) => a.slot_index - b.slot_index);
+  }
+
+  function datePlanError(code) {
+    if (code === "date_not_future") {
+      return tr(
+        "Choose a future starting date. Every date in the sequence has to be in the future.",
+      );
+    }
+    return tr("Choose a valid starting date.");
+  }
+
+  function updateDatePlanVisibility() {
+    const plan = $("date-plan");
+    if (!plan) return;
+    plan.hidden = !(
+      state.mechanism === "FREE_COLLECTION" && openFreeCollectionSlots().length > 0
+    );
+  }
+
+  function renderDatePlanPreview() {
+    const preview = $("date-plan-preview");
+    const input = $("date-plan-start");
+    if (!preview || !input || !input.value || !window.LvConsecutiveDates) {
+      if (preview) preview.hidden = true;
+      return;
+    }
+    const plan = LvConsecutiveDates.fiveConsecutiveYears(input.value, new Date());
+    if (!plan.ok) {
+      preview.hidden = false;
+      preview.textContent = datePlanError(plan.code);
+      return;
+    }
+    const open = openFreeCollectionSlots();
+    const lines = open.map(
+      (slot, index) =>
+        localizedLetterLabel(slot.slot_index) +
+        ": " +
+        formatWrittenDate(plan.dates[index]),
+    );
+    if (plan.adjusted) {
+      lines.push(
+        tr("In a year without 29 February, that letter moves to 28 February."),
+      );
+    }
+    if (open.length < 5) {
+      lines.push(tr("Sealed letters keep the dates they already have."));
+    }
+    preview.hidden = false;
+    preview.textContent = lines.join("\n");
+  }
+
+  function selectDatePlan(mode) {
+    const consecutive = mode === "consecutive";
+    const individual = $("date-plan-individual");
+    const years = $("date-plan-consecutive");
+    const fields = $("date-plan-consecutive-fields");
+    if (individual) {
+      individual.classList.toggle("selected", !consecutive);
+      individual.setAttribute("aria-pressed", consecutive ? "false" : "true");
+    }
+    if (years) {
+      years.classList.toggle("selected", consecutive);
+      years.setAttribute("aria-pressed", consecutive ? "true" : "false");
+    }
+    if (fields) fields.hidden = !consecutive;
+  }
+
+  async function applyConsecutiveDatePlan() {
+    if (state.mechanism !== "FREE_COLLECTION" || !window.LvConsecutiveDates) return;
+    const input = $("date-plan-start");
+    const plan = LvConsecutiveDates.fiveConsecutiveYears(input?.value || "", new Date());
+    if (!plan.ok) {
+      showError(datePlanError(plan.code));
+      renderDatePlanPreview();
+      return;
+    }
+    const open = openFreeCollectionSlots();
+    if (!open.length) return;
+    const assigned = open.map((slot, index) => ({ slot: slot, iso: plan.dates[index] }));
+    const replacing = assigned.some((item) => {
+      if (item.slot.delivery_at) return true;
+      const draft = window.LvDraft
+        ? LvDraft.loadDraft(state.entitlementId, item.slot.slot_id)
+        : "";
+      return Boolean(draft && String(draft).trim());
+    });
+    if (replacing) {
+      const agreed = window.confirm(
+        tr(
+          "This replaces the delivery dates on letters you have not sealed. Words you have already written stay. Sealed letters are not changed.",
+        ),
+      );
+      if (!agreed) return;
+    }
+    const button = $("date-plan-apply");
+    if (button) button.disabled = true;
+    try {
+      showError("");
+      for (const item of assigned) {
+        const saved = await api("/v1/vault/slots/" + item.slot.slot_id, {
+          method: "PATCH",
+          body: JSON.stringify({
+            delivery_at: item.iso,
+            moment_label: item.slot.moment_label,
+            recipient_context: item.slot.recipient_context || undefined,
+          }),
+        });
+        if (saved.networkError) {
+          showError(saved.json.message);
+          return;
+        }
+        if (isSessionExpiredResponse(saved)) {
+          handleSessionExpired();
+          return;
+        }
+        if (saved.status !== 200) {
+          showError(saved.json.message || tr("Could not save these dates. Please try again."));
+          await refreshVaultState({ redirectOnExpiry: false });
+          renderCollection();
+          return;
+        }
+      }
+      await refreshVaultState();
+      renderCollection();
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
   function renderCollection() {
-    $("collection-subtitle").textContent = collectionDashboardSubtitle();
+    updateDatePlanVisibility();
+    const heading = $("coll-heading");
+    if (heading) heading.textContent = tr(COLLECTION_HEADING);
+    /* Product name (e.g. 5 Letters for the Future) is not shown as a subtitle here. */
+    const subtitle = $("collection-subtitle");
+    if (subtitle) {
+      subtitle.textContent = "";
+      subtitle.hidden = true;
+    }
     const sealed = state.slots.filter((s) => s.slot_status === "SEALED").length;
-    $("collection-progress").textContent = sealed + " of " + state.slots.length + " letters sealed";
+    renderCollectionProgress(sealed, state.slots.length);
     renderCollectionDeliveryPanel();
     const emotional = $("collection-emotional");
     const emotionalLine = collectionEmotionalLine(sealed, state.slots.length);
@@ -2517,6 +3573,9 @@
       emotional.hidden = false;
     } else {
       emotional.hidden = true;
+    }
+    if (window.LvI18n && typeof LvI18n.apply === "function") {
+      LvI18n.apply($("step-collection") || document);
     }
     const list = $("slot-list");
     list.innerHTML = "";
@@ -2534,26 +3593,34 @@
         '<strong class="slot-milestone-title">' + slotTitleHtml(slot) + "</strong>";
       if (cancelled) {
         detailsHtml +=
-          '<p class="slot-status-cancelled">CANCELLED</p>';
+          '<p class="slot-status-cancelled">' + tr("CANCELLED") + "</p>";
       }
       detailsHtml +=
-        '<p class="slot-detail-line"><span class="slot-detail-label">For</span> ' +
-        slotRecipientLabel(slot) +
-        "</p>";
+        '<p class="slot-detail-line"><span class="slot-detail-label">' +
+        tr("For") +
+        '</span><span class="slot-detail-value">' +
+        escapeHtml(slotRecipientLabel(slot)) +
+        "</span></p>";
       if (slot.delivery_at) {
         detailsHtml +=
-          '<p class="slot-detail-line"><span class="slot-detail-label">Delivery</span> ' +
-          formatWrittenDate(slot.delivery_at) +
-          "</p>";
+          '<p class="slot-detail-line"><span class="slot-detail-label">' +
+          tr("Delivery") +
+          '</span><span class="slot-detail-value">' +
+          escapeHtml(formatWrittenDate(slot.delivery_at)) +
+          "</span></p>";
       } else if (slot.slot_status === "UNWRITTEN") {
         detailsHtml +=
-          '<p class="slot-detail-line slot-detail-muted">Delivery date not chosen yet</p>';
+          '<p class="slot-detail-line slot-detail-muted">' +
+          tr("Delivery date not chosen yet") +
+          "</p>";
       }
       if (slot.slot_status === "SEALED" && window.LvManage && !slot.uses_collection_delivery) {
         detailsHtml +=
-          '<p class="slot-detail-line"><span class="slot-detail-label">Delivery email</span> ' +
-          LvManage.deliveryEmailDashboardStatus(slot) +
-          "</p>";
+          '<p class="slot-detail-line"><span class="slot-detail-label">' +
+          tr("Delivery email") +
+          '</span><span class="slot-detail-value">' +
+          escapeHtml(LvManage.deliveryEmailDashboardStatus(slot)) +
+          "</span></p>";
       }
       meta.innerHTML = detailsHtml;
       li.appendChild(meta);
@@ -2562,9 +3629,11 @@
         btn.type = "button";
         btn.className = "link-btn";
         if (state.mechanism === "FREE_COLLECTION") {
-          btn.textContent = slot.delivery_at ? "WRITE LETTER →" : "CHOOSE A MOMENT →";
+          btn.textContent = slot.delivery_at
+            ? tr("WRITE LETTER →")
+            : tr("CHOOSE A MOMENT →");
         } else {
-          btn.textContent = "WRITE LETTER →";
+          btn.textContent = tr("WRITE LETTER →");
         }
         btn.addEventListener("click", () => {
           showError("");
@@ -2595,7 +3664,7 @@
         const cancelBtn = document.createElement("button");
         cancelBtn.type = "button";
         cancelBtn.className = "link-btn-destructive slot-cancel-action";
-        cancelBtn.textContent = "CANCEL THIS LETTER";
+        cancelBtn.textContent = tr("CANCEL THIS LETTER");
         cancelBtn.addEventListener("click", () => {
           LvCancel.openCancelLetter(slot, {
             onSuccess: () => renderCollection(),
@@ -2611,7 +3680,7 @@
 
   window.LvVaultRenderCollection = renderCollection;
 
-  async function refreshVaultState() {
+  async function refreshVaultState(options) {
     const st = await api("/v1/vault/state");
     if (st.status === 200 && st.json.status === "ok") {
       state.slots = st.json.slots || [];
@@ -2621,11 +3690,18 @@
       applyDeliveryCapabilities(st.json);
       applyCollectionFromResponse(st.json);
       persistVaultSession();
-    } else if (st.status === 401) {
-      clearVaultSessionStorage();
-      state.session = null;
-      state.entitlementId = null;
+      return true;
     }
+    if (isSessionExpiredResponse(st)) {
+      if (options?.redirectOnExpiry === false) {
+        clearVaultSessionStorage();
+        state.session = null;
+        state.entitlementId = null;
+      } else {
+        handleSessionExpired();
+      }
+    }
+    return false;
   }
 
   window.LvVaultRefreshState = refreshVaultState;
@@ -2676,12 +3752,8 @@
       btn.type = "button";
       btn.className = "choice-btn";
       btn.setAttribute("aria-pressed", "false");
-      btn.innerHTML =
-        "<span class='choice-label'>" +
-        r.label +
-        "</span><span class='choice-hint'>" +
-        r.hint +
-        "</span>";
+      btn.setAttribute("data-recipient-label", r.label);
+      btn.innerHTML = "<span class='choice-label'>" + tr(r.label) + "</span>";
       btn.addEventListener("click", () => {
         state.recipient = r.label;
         setRecipientSelection(grid, btn);
@@ -2730,7 +3802,7 @@
       $("someone-else-fields").hidden = false;
       $("custom-relationship").value = presetRel;
       grid.querySelectorAll(".choice-btn").forEach((b) => {
-        const on = b.querySelector(".choice-label")?.textContent === "Someone else";
+        const on = b.getAttribute("data-recipient-label") === "Someone else";
         b.classList.toggle("selected", on);
         b.setAttribute("aria-pressed", on ? "true" : "false");
       });
@@ -2790,7 +3862,14 @@
     $("date-extra").innerHTML = "";
     $("date-confirm-panel").hidden = true;
     $("btn-confirm-date").hidden = true;
-    state.deliveryAt = state.dateLocked ? state.deliveryAt : null;
+    const suggested =
+      !state.dateLocked &&
+      state.flowMode === "free-moment" &&
+      state.currentSlot?.delivery_at &&
+      isFutureDate(state.currentSlot.delivery_at)
+        ? state.currentSlot.delivery_at
+        : null;
+    state.deliveryAt = state.dateLocked ? state.deliveryAt : suggested;
     const grid = $("date-choices");
     grid.innerHTML = "";
     dateOptionsForCurrentFlow().forEach((o) => {
@@ -2801,23 +3880,31 @@
       btn.setAttribute("aria-pressed", "false");
       btn.innerHTML =
         "<span class='choice-label'>" +
-        o.label +
+        tr(o.label) +
         "</span><span class='choice-hint'>" +
-        o.hint +
+        tr(o.hint) +
         "</span>";
       btn.addEventListener("click", () => selectDateOption(o.action));
       grid.appendChild(btn);
     });
+    if (suggested) {
+      showDateConfirm(
+        suggested,
+        "You can choose a different date before you seal this letter.",
+        "Your letter will arrive",
+      );
+    }
   }
 
   function showDateConfirm(iso, subcopy, headline) {
     state.deliveryAt = iso;
     $("date-extra").hidden = true;
     $("date-confirm-panel").hidden = false;
-    $("date-confirm-panel").querySelector(".date-confirm-label").textContent =
-      headline || "Your letter will arrive";
+    $("date-confirm-panel").querySelector(".date-confirm-label").textContent = tr(
+      headline || "Your letter will arrive",
+    );
     $("confirm-date-display").textContent = formatWrittenDate(iso);
-    $("confirm-date-sub").textContent = subcopy || "We'll keep it until then.";
+    $("confirm-date-sub").textContent = tr(subcopy || "We'll keep it until then.");
     $("btn-confirm-date").hidden = false;
   }
 
@@ -2838,12 +3925,22 @@
 
     if (action === "birthday") {
       extra.innerHTML =
-        '<p class="vault-sub">Choose a milestone birthday and we\'ll calculate the date for you.</p>' +
-        '<label for="dob-input">Date of birth</label>' +
+        '<p class="vault-sub">' +
+        tr("Choose a milestone birthday and we'll calculate the date for you.") +
+        "</p>" +
+        '<label for="dob-input">' +
+        tr("Date of birth") +
+        "</label>" +
         '<input type="date" id="dob-input">' +
         '<div class="choice-grid" id="milestone-grid"></div>' +
-        '<p class="vault-hint" id="milestone-error" hidden>This milestone has already passed. Please choose another.</p>' +
-        '<div id="birthday-other" hidden><label for="other-age">Future age (years)</label><input type="number" id="other-age" min="1" max="120" placeholder="e.g. 25"></div>';
+        '<p class="vault-hint" id="milestone-error" hidden>' +
+        tr("This milestone has already passed. Please choose another.") +
+        "</p>" +
+        '<div id="birthday-other" hidden><label for="other-age">' +
+        tr("Future age (years)") +
+        '</label><input type="number" id="other-age" min="1" max="120" placeholder="' +
+        tr("e.g. 25") +
+        '"></div>';
       const mg = $("milestone-grid");
       BIRTHDAY_MILESTONES.forEach((age) => {
         const b = document.createElement("button");
@@ -2860,7 +3957,11 @@
       otherBtn.className = "choice-btn";
       otherBtn.setAttribute("aria-pressed", "false");
       otherBtn.innerHTML =
-        "<span class='choice-label'>Other</span><span class='choice-hint'>Choose another future birthday.</span>";
+        "<span class='choice-label'>" +
+        tr("Other") +
+        "</span><span class='choice-hint'>" +
+        tr("Choose another future birthday.") +
+        "</span>";
       otherBtn.onclick = () => {
         setMilestoneSelection(otherBtn);
         $("birthday-other").hidden = false;
@@ -2882,8 +3983,12 @@
 
     if (action === "anniversary") {
       extra.innerHTML =
-        '<p class="vault-sub">Choose the anniversary date you\'d like this letter to arrive.</p>' +
-        '<label for="anniversary-date">Future anniversary date</label>' +
+        '<p class="vault-sub">' +
+        tr("Choose the anniversary date you'd like this letter to arrive.") +
+        "</p>" +
+        '<label for="anniversary-date">' +
+        tr("Future anniversary date") +
+        "</label>" +
         '<input type="date" id="anniversary-date" min="' +
         new Date().toISOString().slice(0, 10) +
         '">';
@@ -2901,7 +4006,9 @@
 
     if (action === "pick") {
       extra.innerHTML =
-        '<label for="pick-date">Choose a future date</label>' +
+        '<label for="pick-date">' +
+        tr("Choose a future date") +
+        "</label>" +
         '<input type="date" id="pick-date" min="' +
         new Date().toISOString().slice(0, 10) +
         '">';
@@ -2954,52 +4061,99 @@
   }
 
   $("btn-confirm-date").addEventListener("click", async () => {
+    if (state.dateConfirmPending) return;
     if (!state.deliveryAt || !isFutureDate(state.deliveryAt)) {
       showError("Please choose a future date.");
       return;
     }
-    showError("");
-    if (state.flowMode === "free-moment") {
-      await api("/v1/vault/slots/" + state.currentSlot.slot_id, {
-        method: "PATCH",
-        body: JSON.stringify({
-          delivery_at: state.deliveryAt,
-          recipient_context: recipientContext(),
-          moment_label: state.currentSlot.moment_label,
-        }),
-      });
+    state.dateConfirmPending = true;
+    const btn = $("btn-confirm-date");
+    if (btn) btn.disabled = true;
+    try {
+      showError("");
+      if (state.flowMode === "free-moment") {
+        const saved = await api("/v1/vault/slots/" + state.currentSlot.slot_id, {
+          method: "PATCH",
+          body: JSON.stringify({
+            delivery_at: state.deliveryAt,
+            recipient_context: recipientContext(),
+            moment_label: state.currentSlot.moment_label,
+          }),
+        });
+        if (saved.networkError) {
+          showError(saved.json.message);
+          return;
+        }
+        if (isSessionExpiredResponse(saved)) {
+          handleSessionExpired();
+          return;
+        }
+        if (saved.status !== 200) {
+          showError(saved.json.message || "Could not save this date. Please try again.");
+          return;
+        }
+      }
+      goWrite();
+    } finally {
+      state.dateConfirmPending = false;
+      if (btn && !$("step-entry")?.classList.contains("active")) btn.disabled = false;
     }
-    goWrite();
   });
 
-  function goWrite() {
-    const moment =
-      state.currentSlot?.moment_label && state.flowMode === "collection-write"
-        ? state.currentSlot.moment_label + " · "
-        : "";
-    $("write-delivery-note").textContent =
-      moment +
-      "This letter will stay sealed until " +
+  function formatUiNumber(n) {
+    return Number(n).toLocaleString(uiLocale());
+  }
+
+  function writeMomentPrefix() {
+    const label = state.currentSlot?.moment_label;
+    if (!label || state.flowMode !== "collection-write") return "";
+    const letterMatch = /^Letter\s+(\d+)$/i.exec(String(label).trim());
+    const display = letterMatch ? localizedLetterLabel(letterMatch[1]) : label;
+    return display + " · ";
+  }
+
+  function refreshWriteDeliveryNote() {
+    const note = $("write-delivery-note");
+    if (!note) return;
+    note.textContent =
+      writeMomentPrefix() +
+      tr("This letter will stay sealed until") +
+      " " +
       formatWrittenDate(state.deliveryAt) +
       ".";
+  }
+
+  function goWrite() {
+    state.letterDesign = "timeless";
+    refreshWriteDeliveryNote();
     const draft = LvDraft.loadDraft(state.entitlementId, state.currentSlot.slot_id);
     $("letter-body").value = draft;
     $("dear-line").value = state.dearLine;
     $("draft-saved").hidden = !draft;
     updateCharCount();
     showStep("step-write");
+    refreshWriteDeliveryNote();
   }
 
   $("letter-body").addEventListener("input", () => {
-    LvDraft.saveDraft(state.entitlementId, state.currentSlot.slot_id, $("letter-body").value);
-    $("draft-saved").hidden = false;
+    if (state.entitlementId && state.currentSlot) {
+      LvDraft.saveDraft(state.entitlementId, state.currentSlot.slot_id, $("letter-body").value);
+      $("draft-saved").hidden = false;
+    }
     updateCharCount();
   });
+  $("dear-line").addEventListener("input", updateCharCount);
 
   function updateCharCount() {
-    const n = LvDraft.charCount($("letter-body").value);
-    $("char-count").textContent = n;
-    $("char-count").style.color = n > LvDraft.MAX_CHARS ? "#991b1b" : "";
+    const n = sealedLetterCharCount();
+    const over = n > LvDraft.MAX_CHARS;
+    const countEl = $("char-count");
+    if (countEl) countEl.textContent = formatUiNumber(n);
+    const maxEl = $("char-count-max");
+    if (maxEl) maxEl.textContent = formatUiNumber(LvDraft.MAX_CHARS);
+    if (countEl) countEl.style.color = over ? "#991b1b" : "";
+    const continueBtn = $("btn-to-review");
+    if (continueBtn) continueBtn.disabled = over;
   }
 
   $("toggle-prompts").addEventListener("click", () => {
@@ -3010,17 +4164,27 @@
     toggle.setAttribute("aria-expanded", willOpen ? "true" : "false");
   });
 
+  function ensureReviewDeliveryFieldsVisible() {
+    // Delivery fields must stay visible for new seals (no "add later" choice).
+    // Also clears stale hidden from cached older app.js that hid this block.
+    const fields = $("review-delivery-fields");
+    if (fields) {
+      fields.hidden = false;
+      fields.removeAttribute("hidden");
+    }
+  }
+
   function resetReviewDeliveryUi() {
-    state.reviewDeliveryChoice = null;
+    // New single-letter seal always requires an address before sealing.
+    // Existing sealed letters without an address still use Manage (manage.js) — unchanged.
+    state.reviewDeliveryChoice = "now";
     state.reviewDeliveryMode = null;
-    $("review-delivery-fields").hidden = true;
-    $("review-delivery-email").value = "";
-    $("review-surprise-declaration-check").checked = false;
-    $("review-surprise-declaration").hidden = true;
-    document.querySelectorAll(".review-delivery-choice").forEach((b) => {
-      b.classList.remove("selected");
-      b.setAttribute("aria-pressed", "false");
-    });
+    ensureReviewDeliveryFieldsVisible();
+    if ($("review-delivery-email")) $("review-delivery-email").value = "";
+    if ($("review-surprise-declaration-check")) {
+      $("review-surprise-declaration-check").checked = false;
+    }
+    if ($("review-surprise-declaration")) $("review-surprise-declaration").hidden = true;
     document.querySelectorAll(".review-mode-btn").forEach((b) => {
       b.classList.remove("selected");
       b.setAttribute("aria-pressed", "false");
@@ -3049,7 +4213,7 @@
       surpriseBtn.hidden = false;
       if (notice) notice.hidden = true;
       if (declarationText && state.surprise_declaration_text) {
-        declarationText.textContent = state.surprise_declaration_text;
+        declarationText.textContent = tr(state.surprise_declaration_text);
       }
     }
     const showDeclaration =
@@ -3060,21 +4224,33 @@
     }
   }
 
+  function syncDeliveryMissingWarning() {
+    const el = $("review-delivery-missing-warning");
+    if (!el) return;
+    // Collection slots may still seal without an address when the collection has none yet;
+    // address is added later via Manage / collection dashboard (unchanged).
+    const missing =
+      isPredefinedCollectionWrite() && !state.collection?.has_delivery_email;
+    el.hidden = !missing;
+    el.textContent = missing
+      ? "No delivery email yet. You can seal this letter now and add the address later. It will not be sent until a delivery email is saved."
+      : "";
+  }
+
   function updateSealButtonState() {
     const understood = $("seal-understand")?.checked;
     if (isPredefinedCollectionWrite()) {
       $("btn-seal").disabled = !understood;
+      syncDeliveryMissingWarning();
       return;
     }
-    const choice = state.reviewDeliveryChoice;
-    let deliveryReady = choice === "later";
-    if (choice === "now") {
-      const email = $("review-delivery-email")?.value.trim();
-      if (!email) {
-        deliveryReady = false;
-      } else if (!state.reviewDeliveryMode) {
-        deliveryReady = false;
-      } else if (
+    const email = $("review-delivery-email")?.value.trim();
+    const emailLooksValid = Boolean(
+      email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email),
+    );
+    let deliveryReady = false;
+    if (emailLooksValid && state.reviewDeliveryMode) {
+      if (
         state.reviewDeliveryMode === "surprise" &&
         state.surprise_delivery_email_available === true &&
         !$("review-surprise-declaration-check")?.checked
@@ -3084,35 +4260,10 @@
         deliveryReady = true;
       }
     }
-    $("btn-seal").disabled = !(understood && choice && deliveryReady);
+    $("btn-seal").disabled = !(understood && deliveryReady);
+    syncDeliveryMissingWarning();
   }
 
-  function selectReviewDeliveryChoice(choice, btn) {
-    state.reviewDeliveryChoice = choice;
-    document.querySelectorAll(".review-delivery-choice").forEach((b) => {
-      const on = b === btn;
-      b.classList.toggle("selected", on);
-      b.setAttribute("aria-pressed", on ? "true" : "false");
-    });
-    $("review-delivery-fields").hidden = choice !== "now";
-    if (choice !== "now") {
-      state.reviewDeliveryMode = null;
-      $("review-delivery-email").value = "";
-      document.querySelectorAll(".review-mode-btn").forEach((b) => {
-        b.classList.remove("selected");
-        b.setAttribute("aria-pressed", "false");
-      });
-    }
-    applyReviewSurpriseModeUi();
-    updateSealButtonState();
-  }
-
-  $("review-delivery-now")?.addEventListener("click", function () {
-    selectReviewDeliveryChoice("now", this);
-  });
-  $("review-delivery-later")?.addEventListener("click", function () {
-    selectReviewDeliveryChoice("later", this);
-  });
   $("review-mode-surprise")?.addEventListener("click", function () {
     state.reviewDeliveryMode = "surprise";
     document.querySelectorAll(".review-mode-btn").forEach((b) => {
@@ -3136,8 +4287,99 @@
   $("review-delivery-email")?.addEventListener("input", updateSealButtonState);
   $("review-surprise-declaration-check")?.addEventListener("change", updateSealButtonState);
 
+  function formatScheduledPreviewDateLine(iso) {
+    if (!iso) return "";
+    const formatted = new Date(iso).toLocaleDateString(uiLocale(), {
+      weekday: "long",
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+      timeZone: "UTC",
+    });
+    return tr("Scheduled for:") + " " + formatted;
+  }
+
+  function letterDesignPreviewSystemCopy(myself) {
+    if (myself) {
+      return {
+        lead: tr("A letter. Saved for this day."),
+      };
+    }
+    return {
+      lead: tr("Someone wrote this letter for you."),
+    };
+  }
+
+  function renderLetterDesignPreview() {
+    const mount = $("letter-design-preview");
+    const api = window.LvLetterDesign;
+    if (!mount || !api) return;
+    const design = api.normalizeDesign(state.letterDesign);
+    state.letterDesign = design;
+    document.querySelectorAll(".letter-design-choice").forEach((button) => {
+      const on = button.getAttribute("data-design") === design;
+      button.classList.toggle("selected", on);
+      button.setAttribute("aria-checked", on ? "true" : "false");
+      button.tabIndex = on ? 0 : -1;
+    });
+    const senderName =
+      $("sender-display-name")?.value.trim() ||
+      state.collection?.sender_display_name ||
+      state.currentSlot?.sender_display_name ||
+      "";
+    const myself = isMyselfRecipient();
+    const system = letterDesignPreviewSystemCopy(myself);
+    const lang =
+      window.LvI18n && typeof LvI18n.getLang === "function"
+        ? LvI18n.getLang()
+        : "en";
+    const noticeLang = lang === "hr" ? "hr" : "en";
+    const noticeUrl =
+      api && typeof api.defaultPrivacyNoticeUrl === "function"
+        ? api.defaultPrivacyNoticeUrl(noticeLang)
+        : "../privacy-safety/?lang=" +
+          encodeURIComponent(noticeLang) +
+          "#recipient-privacy";
+    mount.innerHTML = api.renderPreview({
+      design: design,
+      dear: $("dear-line")?.value || "",
+      body: $("letter-body")?.value || "",
+      deliveryAt: state.deliveryAt,
+      myself: myself,
+      senderName: senderName,
+      lead: system.lead,
+      dateLine: formatScheduledPreviewDateLine(state.deliveryAt),
+      lang: lang,
+      noticeUrl: noticeUrl,
+    });
+  }
+
+  const letterDesignChoices = Array.from(document.querySelectorAll(".letter-design-choice"));
+  function chooseLetterDesign(button) {
+    state.letterDesign = button.getAttribute("data-design") || "timeless";
+    renderLetterDesignPreview();
+  }
+  letterDesignChoices.forEach((button, index) => {
+    button.addEventListener("click", () => {
+      chooseLetterDesign(button);
+    });
+    button.addEventListener("keydown", (event) => {
+      const forward = event.key === "ArrowRight" || event.key === "ArrowDown";
+      const backward = event.key === "ArrowLeft" || event.key === "ArrowUp";
+      if (!forward && !backward) return;
+      event.preventDefault();
+      const next =
+        letterDesignChoices[
+          (index + (forward ? 1 : -1) + letterDesignChoices.length) %
+            letterDesignChoices.length
+        ];
+      next.focus();
+      chooseLetterDesign(next);
+    });
+  });
+
   $("btn-to-review").addEventListener("click", () => {
-    if (LvDraft.charCount($("letter-body").value) > LvDraft.MAX_CHARS) {
+    if (sealedLetterCharCount() > LvDraft.MAX_CHARS) {
       showError("Letter is too long (max 15,000 characters).");
       return;
     }
@@ -3147,113 +4389,271 @@
     }
     showError("");
     const reviewRecipient = authoritativeRecipientContext();
-    const forLabel = isPredefinedCollectionWrite()
-      ? formatRecipientDisplay(sharedCollectionRecipientContext() || reviewRecipient)
-      : formatRecipientDisplay(reviewRecipient) !== "—"
-        ? formatRecipientDisplay(reviewRecipient)
-        : state.recipient || "—";
+    const reviewRecipientCtx = isPredefinedCollectionWrite()
+      ? sharedCollectionRecipientContext() || reviewRecipient
+      : reviewRecipient;
+    const reviewRecipientName = (
+      reviewRecipientCtx?.recipient_name ||
+      reviewRecipientCtx?.name ||
+      ""
+    ).trim();
+    const reviewIsMyself =
+      (reviewRecipientCtx?.relationship || state.recipient) === "Myself";
+    // Seal card: personal name only when present (no "Name · relationship").
+    const forLabel = reviewIsMyself
+      ? tr("My future self")
+      : reviewRecipientName
+        ? normalizeUserEnteredDisplayText(reviewRecipientName)
+        : formatRecipientDisplay(reviewRecipientCtx) !== "—"
+          ? formatRecipientDisplay(reviewRecipientCtx)
+          : state.recipient || "—";
     let reviewMetaHtml =
       '<div class="review-summary-item">' +
-      '<p class="review-summary-label">For</p>' +
+      '<p class="review-summary-label">' +
+      tr(reviewIsMyself ? "LETTER FOR" : "Recipient") +
+      "</p>" +
       '<p class="review-summary-value">' +
-      forLabel +
+      escapeHtml(forLabel) +
       "</p></div>";
     if (isPredefinedCollectionWrite() && state.currentSlot?.moment_label) {
       reviewMetaHtml +=
         '<div class="review-summary-item">' +
-        '<p class="review-summary-label">Occasion</p>' +
+        '<p class="review-summary-label">' +
+        tr("Occasion") +
+        "</p>" +
         '<p class="review-summary-value">' +
         escapeHtml(state.currentSlot.moment_label) +
         "</p></div>";
     }
     reviewMetaHtml +=
       '<div class="review-summary-item">' +
-      '<p class="review-summary-label">Delivery date</p>' +
+      '<p class="review-summary-label">' +
+      tr("Delivery date") +
+      "</p>" +
       '<p class="review-summary-value">' +
       formatWrittenDate(state.deliveryAt) +
       "</p></div>";
     $("review-meta").innerHTML = reviewMetaHtml;
-    syncReviewDeliveryCopy();
     const deliverySection = $("review-delivery-section");
     if (isPredefinedCollectionWrite()) {
+      // Collection write: delivery email is managed at collection / Manage level.
       if (deliverySection) deliverySection.hidden = true;
       state.reviewDeliveryChoice = "later";
     } else {
       if (deliverySection) deliverySection.hidden = false;
       resetReviewDeliveryUi();
+      ensureReviewDeliveryFieldsVisible();
     }
     updateSealButtonState();
+    renderLetterDesignPreview();
     showStep("step-review");
   });
+
+  function backFromSenderName() {
+    showError("");
+    if (state.pendingCollectionInitBody) {
+      showStep("step-collection-init");
+      return;
+    }
+    showStep("step-recipient");
+  }
+
+  function backFromDateStep() {
+    showError("");
+    if (needsSenderDisplayNameForCurrentFlow()) {
+      showStep("step-sender-name");
+      return;
+    }
+    showStep("step-recipient");
+  }
+
+  function backFromWriteStep() {
+    showError("");
+    if (state.flowMode === "collection-write") {
+      renderCollection();
+      showStep("step-collection");
+      return;
+    }
+    showStep("step-date");
+  }
+
+  $("btn-back-from-sender")?.addEventListener("click", backFromSenderName);
+  $("btn-back-from-date")?.addEventListener("click", backFromDateStep);
+  $("btn-back-from-write")?.addEventListener("click", backFromWriteStep);
 
   $("seal-understand").addEventListener("change", updateSealButtonState);
   $("btn-back-write").addEventListener("click", () => showStep("step-write"));
 
+  function composeSealedLetterText(dear, body) {
+    if (window.LvLetterDesign && typeof window.LvLetterDesign.composeLetterText === "function") {
+      return window.LvLetterDesign.composeLetterText(dear, body);
+    }
+    const letter = body == null ? "" : String(body);
+    const opening = dear == null ? "" : String(dear).trim();
+    if (!opening) return letter;
+    const trimmed = letter.replace(/^\s+/, "");
+    if (
+      trimmed === opening ||
+      (trimmed.slice(0, opening.length) === opening && trimmed.charAt(opening.length) === "\n")
+    ) {
+      return letter;
+    }
+    return opening + "\n\n" + letter;
+  }
+
+  function sealedLetterText() {
+    const dear = $("dear-line") ? $("dear-line").value : "";
+    const body = $("letter-body") ? $("letter-body").value : "";
+    return composeSealedLetterText(dear, body);
+  }
+
+  function sealedLetterCharCount() {
+    return LvDraft.charCount(sealedLetterText());
+  }
+
   $("btn-seal").addEventListener("click", async () => {
+    if (state.sealPending) return;
+    state.sealPending = true;
+    const btn = $("btn-seal");
     showError("");
-    $("btn-seal").disabled = true;
-    let text = $("letter-body").value;
-    const dear = $("dear-line").value.trim();
-    if (dear) text = "Dear " + dear + ",\n\n" + text;
-
-    await api("/v1/vault/slots/" + state.currentSlot.slot_id, {
-      method: "PATCH",
-      body: JSON.stringify({
-        delivery_at: state.deliveryAt,
-        recipient_context: authoritativeRecipientContext(),
-        moment_label: state.currentSlot.moment_label,
-      }),
-    });
-
-    const res = await api("/v1/vault/slots/" + state.currentSlot.slot_id + "/seal", {
-      method: "POST",
-      body: JSON.stringify({
-        letter_text: text,
-        delivery_at: state.deliveryAt,
-        recipient_context: authoritativeRecipientContext(),
-        moment_label: state.currentSlot.moment_label,
-      }),
-    });
-
-    if (res.status !== 200 || res.json.status !== "ok") {
-      showError(res.json.message || "We couldn't seal your letter. Please try again.");
-      $("btn-seal").disabled = false;
-      return;
-    }
-
-    if (state.reviewDeliveryChoice === "now" && !isPredefinedCollectionWrite()) {
-      const email = $("review-delivery-email").value.trim();
-      const mode = state.reviewDeliveryMode === "surprise" ? "surprise" : "verify_now";
-      const deliveryPayload = {
-        public_letter_id: res.json.public_letter_id,
-        delivery_email: email,
-        delivery_email_mode: mode,
-      };
-      if (mode === "surprise") {
-        deliveryPayload.surprise_personal_declaration_accepted = true;
+    btn.disabled = true;
+    btn.textContent = tr("SEALING…");
+    btn.setAttribute("aria-busy", "true");
+    let sealedOk = false;
+    try {
+      const text = sealedLetterText();
+      if (LvDraft.charCount(text) > LvDraft.MAX_CHARS) {
+        showError("Letter is too long (max 15,000 characters).");
+        return;
       }
-      const deliveryRes = await api("/v1/vault/delivery-email", {
-        method: "POST",
-        body: JSON.stringify(deliveryPayload),
+
+      const saved = await api("/v1/vault/slots/" + state.currentSlot.slot_id, {
+        method: "PATCH",
+        body: JSON.stringify({
+          delivery_at: state.deliveryAt,
+          recipient_context: authoritativeRecipientContext(),
+          moment_label: state.currentSlot.moment_label,
+        }),
       });
-      if (deliveryRes.status !== 200 || deliveryRes.json.status !== "ok") {
-        showError(deliveryRes.json.message || sealDeliveryEmailErrorFallback());
+      if (saved.networkError) {
+        showError(saved.json.message);
+        return;
+      }
+      if (isSessionExpiredResponse(saved)) {
+        handleSessionExpired();
+        return;
+      }
+      if (saved.status !== 200) {
+        showError(saved.json.message || "We couldn't save this letter. Nothing was sealed.");
+        return;
+      }
+
+      const res = await api("/v1/vault/slots/" + state.currentSlot.slot_id + "/seal", {
+        method: "POST",
+        body: JSON.stringify({
+          letter_text: text,
+          delivery_at: state.deliveryAt,
+          recipient_context: authoritativeRecipientContext(),
+          moment_label: state.currentSlot.moment_label,
+          letter_design_key: window.LvLetterDesign
+            ? window.LvLetterDesign.normalizeDesign(state.letterDesign)
+            : "timeless",
+          locale:
+            window.LvI18n && typeof LvI18n.getLang === "function"
+              ? LvI18n.getLang()
+              : "en",
+        }),
+      });
+      if (res.networkError) {
+        showError(
+          "We couldn't confirm whether the letter was sealed. Check your connection and try again. Sealing again will not create a second letter.",
+        );
+        return;
+      }
+      if (isSessionExpiredResponse(res)) {
+        handleSessionExpired();
+        return;
+      }
+      if (res.status === 409) {
+        const refreshed = await refreshVaultState();
+        if ($("step-entry")?.classList.contains("active")) return;
+        const existing = refreshed
+          ? state.slots.find(
+              (slot) =>
+                slot.slot_id === state.currentSlot.slot_id && slot.slot_status === "SEALED",
+            )
+          : null;
+        if (existing) {
+          LvDraft.clearDraft(state.entitlementId, state.currentSlot.slot_id);
+          sealedOk = true;
+          showSuccessScreen(existing);
+          return;
+        }
+        showError(
+          refreshed
+            ? res.json.message || "This letter is already sealed or unavailable."
+            : "We couldn't confirm whether the letter was sealed. Check your connection and try again. Sealing again will not create a second letter.",
+        );
+        return;
+      }
+      if (res.status !== 200 || res.json.status !== "ok") {
+        if (res.json?.code === "minor_guardian_required" && (state.mechanism === "FIXED_MILESTONES" || isBirthdayRecurring())) {
+          requireMinorGuardianIfNeeded(collectionMinorScopeKey(), function () {
+            showStep("step-review");
+          });
+          return;
+        }
+        showError(res.json.message || "We couldn't seal your letter. Please try again.");
+        return;
+      }
+
+      let keepDeliveryError = false;
+      if (state.reviewDeliveryChoice === "now" && !isPredefinedCollectionWrite()) {
+        const email = $("review-delivery-email").value.trim();
+        const mode = state.reviewDeliveryMode === "surprise" ? "surprise" : "verify_now";
+        const deliveryPayload = {
+          public_letter_id: res.json.public_letter_id,
+          delivery_email: email,
+          delivery_email_mode: mode,
+          locale:
+            window.LvI18n && typeof LvI18n.getLang === "function"
+              ? LvI18n.getLang()
+              : "en",
+        };
+        if (mode === "surprise") {
+          deliveryPayload.surprise_personal_declaration_accepted = true;
+        }
+        const deliveryRes = await api("/v1/vault/delivery-email", {
+          method: "POST",
+          body: JSON.stringify(deliveryPayload),
+        });
+        if (deliveryRes.networkError || deliveryRes.status !== 200 || deliveryRes.json.status !== "ok") {
+          showError(deliveryRes.json?.message || sealDeliveryEmailErrorFallback());
+          keepDeliveryError = true;
+        }
+      }
+
+      LvDraft.clearDraft(state.entitlementId, state.currentSlot.slot_id);
+      await refreshVaultState({ redirectOnExpiry: false });
+      const sealedSlot =
+        state.slots.find((s) => s.public_letter_id === res.json.public_letter_id) ||
+        state.currentSlot;
+      sealedOk = true;
+      showSuccessScreen({
+        ...sealedSlot,
+        public_letter_id: res.json.public_letter_id,
+        letter_status: "SEALED",
+        cancellable: true,
+        delivery_at: res.json.delivery_at || sealedSlot?.delivery_at,
+      }, { keepError: keepDeliveryError });
+    } finally {
+      state.sealPending = false;
+      btn.setAttribute("aria-busy", "false");
+      if (!sealedOk && !$("step-entry")?.classList.contains("active")) {
+        btn.textContent = tr("SEAL MY LETTER 🔒");
+        updateSealButtonState();
       }
     }
-
-    LvDraft.clearDraft(state.entitlementId, state.currentSlot.slot_id);
-
-    await refreshVaultState();
-    const sealedSlot =
-      state.slots.find((s) => s.public_letter_id === res.json.public_letter_id) ||
-      state.currentSlot;
-    showSuccessScreen({
-      ...sealedSlot,
-      public_letter_id: res.json.public_letter_id,
-      letter_status: "SEALED",
-      cancellable: true,
-      delivery_at: res.json.delivery_at || sealedSlot?.delivery_at,
-    });
   });
 
   $("btn-copy-id").addEventListener("click", () => {
@@ -3314,6 +4714,20 @@
     chooseDifferentRecipientFromAnniversaryPartnerBlocked,
   );
   wireCollectionAgeButtons("collection-recipient-age-panel");
+  $("date-plan-individual")?.addEventListener("click", () => selectDatePlan("individual"));
+  $("date-plan-consecutive")?.addEventListener("click", () => {
+    selectDatePlan("consecutive");
+    const input = $("date-plan-start");
+    if (input && !input.min) {
+      input.min = new Date().toISOString().slice(0, 10);
+    }
+    renderDatePlanPreview();
+  });
+  $("date-plan-start")?.addEventListener("change", renderDatePlanPreview);
+  $("date-plan-start")?.addEventListener("input", renderDatePlanPreview);
+  $("date-plan-apply")?.addEventListener("click", () => {
+    applyConsecutiveDatePlan();
+  });
 
   (async function initVaultFromStorage() {
     if (window.LvManage && LvManage.tryOpenFromUrl()) return;

@@ -185,11 +185,12 @@ describe("K3/K4 recurring init copy and template config", () => {
 });
 
 describe("K5/K6 single flow copy", () => {
-  it("review later hint adapts for single vs collection", () => {
+  it("new seals require visible delivery fields (no add-later choice)", () => {
     const appJs = read("js/app.js");
-    expect(appJs).toContain("function reviewDeliveryLaterHint()");
+    expect(appJs).toContain("function ensureReviewDeliveryFieldsVisible()");
     expect(appJs).toContain("secure management link");
-    expect(appJs).toContain("syncReviewDeliveryCopy");
+    expect(appJs).not.toContain("function reviewDeliveryLaterHint()");
+    expect(appJs).not.toContain("function syncReviewDeliveryCopy()");
   });
 
   it("seal delivery email error uses single-appropriate fallback", () => {
@@ -207,8 +208,8 @@ describe("K7 collection delivery management copy", () => {
     expect(manageJs).toContain("manage-delivery-sub");
   });
 
-  it("index.html provides manage-delivery-sub hook", () => {
-    const html = read("index.html");
+  it("app/index.html provides manage-delivery-sub hook", () => {
+    const html = read("app/index.html");
     expect(html).toContain('id="manage-delivery-sub"');
   });
 });

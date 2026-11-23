@@ -33,7 +33,7 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 
-<body>
+<body class="page-home">
 
 
 
@@ -97,31 +97,40 @@
 
   <section class="home-hero">
 
-    <div class="container">
+    <div class="container home-hero-inner">
 
-      <h1 class="home-hero-title">Becoming<span>366</span></h1>
+      <div class="home-hero-art">
 
-      <p class="home-hero-tagline">For the woman who isn't there yet — but refuses to stay where she is.</p>
+        <picture>
 
-      <p class="home-hero-support">Real life. Real growth. Everything in between.</p>
+          <source media="(max-width: 600px)" type="image/webp" srcset="images/home/hero-mind-soul-mobile.webp">
 
-    </div>
+          <source media="(max-width: 600px)" type="image/png" srcset="images/home/hero-mind-soul-mobile.png">
 
-    <div class="home-hero-waves" aria-hidden="true">
+          <source type="image/webp" srcset="images/home/hero-mind-soul.webp">
 
-      <svg viewBox="0 0 1200 120" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+          <img
+            src="images/home/hero-mind-soul.png"
+            alt="Illustration of mind and soul in harmony — a silhouette with a golden brain and glowing heart"
+            width="602"
+            height="1024"
+            decoding="async"
+            fetchpriority="high"
+          >
 
-        <path class="hero-wave hero-wave--1" d="M-40,42 C120,18 280,58 480,32 S820,8 1240,38" />
+        </picture>
 
-        <path class="hero-wave hero-wave--2" d="M-40,58 C140,34 300,72 500,48 S840,24 1240,54" />
+      </div>
 
-        <path class="hero-wave hero-wave--3" d="M-40,74 C160,50 320,86 520,64 S860,40 1240,70" />
+      <div class="home-hero-copy">
 
-        <path class="hero-wave hero-wave--4" d="M-40,90 C180,66 340,100 540,80 S880,56 1240,86" />
+        <h1 class="home-hero-title">Becoming<span>366</span></h1>
 
-        <path class="hero-wave hero-wave--5" d="M-40,106 C200,82 360,114 560,96 S900,72 1240,102" />
+        <p class="home-hero-tagline">For the woman who isn't there yet — but refuses to stay where she is.</p>
 
-      </svg>
+        <p class="home-hero-support">Real life. Real growth. Everything in between.</p>
+
+      </div>
 
     </div>
 
@@ -153,78 +162,33 @@
 
 
 
-  <!-- The Becoming Path -->
-
-  <section class="home-path">
+  <section class="home-vault" aria-labelledby="home-vault-title">
 
     <div class="container">
 
-      <p class="home-path-label">The Becoming Path</p>
+      <p class="home-vault-kicker">Introducing the Letter Vault</p>
 
-      <h2 class="home-path-heading">Five chapters. One evolution.</h2>
+      <h2 id="home-vault-title">Some words are worth waiting for.</h2>
 
-      <p class="home-path-lead">The Becoming 366 journey follows five stages.</p>
+      <p class="home-vault-lead">Write a letter today. Choose when it arrives. Give your words a future.</p>
 
+      <figure class="home-vault-photo">
 
+        <picture>
 
-      <div class="becoming-path">
+          <source media="(max-width: 600px)" type="image/webp" srcset="images/home/letter-vault-home-mobile.webp">
 
-        <div class="path-stage path-stage--1">
+          <source media="(max-width: 600px)" srcset="images/home/letter-vault-home-mobile.jpg">
 
-          <span class="path-num">01</span>
+          <source type="image/webp" srcset="images/home/letter-vault-home.webp">
 
-          <h3 class="path-name">Reset Yourself</h3>
+          <img src="images/home/letter-vault-home.jpg" alt="Cream envelopes tied with a linen ribbon and a gold wax seal" width="2400" height="900">
 
-          <p class="path-principle">Awareness</p>
-          <p class="path-desc">See where you are before deciding where you're going.</p>
+        </picture>
 
-        </div>
+      </figure>
 
-        <div class="path-stage path-stage--2">
-
-          <span class="path-num">02</span>
-
-          <h3 class="path-name">Build Better Habits</h3>
-
-          <p class="path-principle">Consistency</p>
-          <p class="path-desc">Turn small choices into the way you live.</p>
-
-        </div>
-
-        <div class="path-stage path-stage--3">
-
-          <span class="path-num">03</span>
-
-          <h3 class="path-name">Discipline &amp; Confidence</h3>
-
-          <p class="path-principle">Courage</p>
-          <p class="path-desc">Keep showing up when motivation disappears.</p>
-
-        </div>
-
-        <div class="path-stage path-stage--4">
-
-          <span class="path-num">04</span>
-
-          <h3 class="path-name">Becoming Her</h3>
-
-          <p class="path-principle">Identity</p>
-          <p class="path-desc">Start living as the woman you've been building.</p>
-
-        </div>
-
-        <div class="path-stage path-stage--5">
-
-          <span class="path-num">05</span>
-
-          <h3 class="path-name">Living as Her</h3>
-
-          <p class="path-principle">The Code</p>
-          <p class="path-desc">Make the new version of you your normal.</p>
-
-        </div>
-
-      </div>
+      <a class="btn btn-primary" href="/letter-vault/">Discover the Letter Vault →</a>
 
     </div>
 
@@ -244,61 +208,61 @@
 
       <div class="journal-editorial-grid">
 
-        <article class="journal-editorial-item" data-journal-id="the-power-of-your-subconscious-mind-the-book-that-made-me-pay-attention">
+        <article class="journal-editorial-item" data-journal-id="what-if-you-had-to-be-grateful-for-everything-you-wanted-to-keep">
+
+          <p class="journal-editorial-cat">Gratitude</p>
+
+          <h3 class="journal-editorial-title">
+
+            <a href="blog/what-if-you-had-to-be-grateful-for-everything-you-wanted-to-keep.html">What If You Had to Be Grateful for Everything You Wanted to Keep?</a>
+
+          </h3>
+
+          <p class="blog-date">November 11, 2026</p>
+
+          <p class="journal-editorial-excerpt">One Instagram video made me mentally count everything I owned, from my children's health to my favourite shoes. It changed how I begin every day.</p>
+
+          <a href="blog/what-if-you-had-to-be-grateful-for-everything-you-wanted-to-keep.html" class="journal-editorial-read">Read →</a>
+
+        </article>
+
+
+
+        <article class="journal-editorial-item" data-journal-id="the-untethered-soul-the-book-that-made-me-question-every-thought">
 
           <p class="journal-editorial-cat">Books Worth Reading</p>
 
           <h3 class="journal-editorial-title">
 
-            <a href="blog/the-power-of-your-subconscious-mind-the-book-that-made-me-pay-attention.html">The Power of Your Subconscious Mind: The Book That Made Me Pay Attention to What I Tell Myself</a>
+            <a href="blog/the-untethered-soul-the-book-that-made-me-question-every-thought.html">The Untethered Soul: The Book That Made Me Question Every Thought I Believe</a>
 
           </h3>
 
-          <p class="blog-date">October 10, 2026</p>
+          <p class="blog-date">November 7, 2026</p>
 
-          <p class="journal-editorial-excerpt">It isn't about magic affirmations for me — it's about noticing the stories I repeat about myself on ordinary days.</p>
+          <p class="journal-editorial-excerpt">My mind can turn one unanswered message into an entire investigation. What if I don't have to believe everything it tells me?</p>
 
-          <a href="blog/the-power-of-your-subconscious-mind-the-book-that-made-me-pay-attention.html" class="journal-editorial-read">Read →</a>
+          <a href="blog/the-untethered-soul-the-book-that-made-me-question-every-thought.html" class="journal-editorial-read">Read →</a>
 
         </article>
 
 
 
-        <article class="journal-editorial-item" data-journal-id="the-relationships-that-only-work-when-you-make-yourself-smaller">
+        <article class="journal-editorial-item" data-journal-id="there-is-a-version-of-strength-that-looks-nothing-like-pushing">
 
-          <p class="journal-editorial-cat">Relationships &amp; Love</p>
-
-          <h3 class="journal-editorial-title">
-
-            <a href="blog/the-relationships-that-only-work-when-you-make-yourself-smaller.html">The Relationships That Only Work When You Make Yourself Smaller</a>
-
-          </h3>
-
-          <p class="blog-date">October 6, 2026</p>
-
-          <p class="journal-editorial-excerpt">Some connections feel easy until you stop accommodating — growth reveals the quiet agreements you never knew you made.</p>
-
-          <a href="blog/the-relationships-that-only-work-when-you-make-yourself-smaller.html" class="journal-editorial-read">Read →</a>
-
-        </article>
-
-
-
-        <article class="journal-editorial-item" data-journal-id="when-it-feels-like-all-your-progress-disappeared-overnight">
-
-          <p class="journal-editorial-cat">Discipline &amp; Habits</p>
+          <p class="journal-editorial-cat">Health &amp; Well-Being</p>
 
           <h3 class="journal-editorial-title">
 
-            <a href="blog/when-it-feels-like-all-your-progress-disappeared-overnight.html">When It Feels Like All Your Progress Disappeared Overnight</a>
+            <a href="blog/there-is-a-version-of-strength-that-looks-nothing-like-pushing.html">There Is a Version of Strength That Looks Nothing Like Pushing</a>
 
           </h3>
 
-          <p class="blog-date">October 1, 2026</p>
+          <p class="blog-date">November 5, 2026</p>
 
-          <p class="journal-editorial-excerpt">An interruption doesn't erase what you learned while things were working — starting again isn't the same as starting for the first time.</p>
+          <p class="journal-editorial-excerpt">Being capable of doing something doesn't always mean you should. Perhaps strength also means knowing when enough is enough.</p>
 
-          <a href="blog/when-it-feels-like-all-your-progress-disappeared-overnight.html" class="journal-editorial-read">Read →</a>
+          <a href="blog/there-is-a-version-of-strength-that-looks-nothing-like-pushing.html" class="journal-editorial-read">Read →</a>
 
         </article>
 
@@ -428,8 +392,6 @@
 
       <li><a href="about.html">About</a></li>
 
-      <li><a href="https://www.instagram.com/becoming_366/" target="_blank" rel="noopener noreferrer">Instagram</a></li>
-
     </ul>
 
     <ul class="footer-legal">
@@ -441,6 +403,8 @@
       <li><a href="cookie-policy.html">Cookie Policy</a></li>
 
       <li><a href="refund-policy.html">Refund &amp; Digital Products Policy</a></li>
+
+      <li><a href="letter-vault/privacy-safety/">Letter Vault Privacy &amp; Safety</a></li>
 
     </ul>
 

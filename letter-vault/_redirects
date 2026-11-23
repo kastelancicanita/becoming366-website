@@ -1,3 +1,7 @@
-/letter-vault	/	301
-/letter-vault/	/	301
-/letter-vault/*	/:splat	301
+# Letter Vault static path blocks (also used when preview deploys this folder as site root).
+# Do NOT strip /letter-vault. Production: sales at /letter-vault/, app at /letter-vault/app/.
+/backups/* /404.html 404
+/worker/* /404.html 404
+/migrations/* /404.html 404
+/scripts/* /404.html 404
+/compliance/* /404.html 404

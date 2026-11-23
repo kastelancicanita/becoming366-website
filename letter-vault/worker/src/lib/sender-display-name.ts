@@ -25,8 +25,17 @@ export function normalizeSenderDisplayName(name: string): string {
 
 export function recipientDeliverySourceBody(
   senderDisplayName: string,
+  locale: string | null | undefined = "en",
 ): string {
-  return `The information used to arrange this delivery was provided by ${senderDisplayName}, who used The Letter Vault to create this future delivery for you.`;
+  const name = senderDisplayName.trim();
+  if (
+    String(locale || "")
+      .trim()
+      .toLowerCase() === "hr"
+  ) {
+    return `Podatke potrebne za dostavu dao nam je pošiljatelj pisma, ${name}, putem The Letter Vaulta.`;
+  }
+  return `The information used to arrange this delivery was provided by ${name}, who used The Letter Vault to create this future delivery for you.`;
 }
 
 export function resolveSenderDisplayNameAtSeal(params: {

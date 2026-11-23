@@ -237,7 +237,7 @@ describe("collection slot generation", () => {
 
     expect(slots).toHaveLength(3);
 
-    expect(slots[1].moment_label).toBe("Birthday 2");
+    expect(slots[1].moment_label).toBe("Birthday 2028");
 
     for (const s of slots) {
 

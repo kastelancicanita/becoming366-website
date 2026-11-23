@@ -27,6 +27,7 @@ import {
 } from "../email/templates/management";
 import { sendViaResend } from "../email/resend-client";
 import type { Env } from "../env";
+import { letterVaultAppUrl } from "../lib/letter-vault-public-url";
 import {
   applyDeliveryEmailUpdate,
   customerDeliveryEmailCapabilities,
@@ -56,6 +57,7 @@ import { stagingOnlyResponse } from "../lib/staging-guard";
 import { buildManagementUiActivateUrl } from "../lib/management-link";
 import { createServiceSupabaseClient } from "../db/service-client";
 import { requireAdminToken } from "../lib/env-secrets";
+import { resolveManagementEmailLocale } from "../lib/email-locale";
 
 const SESSION_HEADER = "X-Letter-Vault-Management-Session";
 
@@ -106,7 +108,7 @@ export async function handleManagementRequest(
   );
   if (limited) return limited;
 
-  let body: { letter_id?: string; purchaser_email?: string };
+  let body: { letter_id?: string; purchaser_email?: string; locale?: string };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -144,12 +146,16 @@ export async function handleManagementRequest(
       await invalidateUnusedManagementTokens(env, letter.id);
       await createManagementToken(env, letter.id, rawToken);
 
+      const locale = resolveManagementEmailLocale({
+        explicit: body.locale,
+        recipientContext: letter.recipient_context,
+      });
       const activateUrl = buildManagementUiActivateUrl(env, rawToken);
       await sendViaResend(env, {
         to: purchaserEmail,
-        subject: buildManagementLinkSubject(),
-        html: buildManagementLinkHtml(activateUrl),
-        text: buildManagementLinkText(activateUrl),
+        subject: buildManagementLinkSubject(locale),
+        html: buildManagementLinkHtml(activateUrl, locale),
+        text: buildManagementLinkText(activateUrl, locale),
       });
     }
   } catch {
@@ -237,10 +243,7 @@ export async function handleManagementActivateGet(
     public_letter_id?: string;
   };
 
-  const uiBase =
-    env.LETTER_VAULT_UI_BASE_URL?.replace(/\/$/, "") ??
-    "https://becoming366-website.pages.dev";
-  const redirectUrl = new URL(`${uiBase}/letter-vault/index.html`);
+  const redirectUrl = new URL(letterVaultAppUrl(env.LETTER_VAULT_UI_BASE_URL));
   if (payload.session_token) {
     redirectUrl.searchParams.set("management_session", payload.session_token);
   }
@@ -341,6 +344,7 @@ export async function handleDeliveryEmailChangeRequest(
     new_delivery_email?: string;
     delivery_email_mode?: "surprise" | "verify_now";
     surprise_personal_declaration_accepted?: boolean;
+    locale?: string;
   };
   try {
     body = (await request.json()) as typeof body;
@@ -406,6 +410,7 @@ export async function handleDeliveryEmailChangeRequest(
           {
             surprisePersonalDeclarationAccepted:
               body.surprise_personal_declaration_accepted,
+            locale: body.locale,
           },
         );
       }
@@ -426,6 +431,7 @@ export async function handleDeliveryEmailChangeRequest(
     return await applyDeliveryEmailUpdate(env, request, letter, newEmail, mode, {
       surprisePersonalDeclarationAccepted:
         body.surprise_personal_declaration_accepted,
+      locale: body.locale,
     });
   } catch {
     return managementDeniedResponse();

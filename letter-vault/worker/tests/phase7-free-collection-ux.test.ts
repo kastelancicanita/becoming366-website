@@ -112,3 +112,15 @@ describe("FREE_COLLECTION date choices simplification", () => {
     expect(appJs).toContain('if (action === "anniversary")');
   });
 });
+
+describe("collection heading is not repeated as the subtitle", () => {
+  const appJs = read("js/app.js");
+
+  it("hides a subtitle that only repeats Your Letter Collection", () => {
+    expect(appJs).toContain("function collectionSubtitleText");
+    expect(appJs).toContain('const COLLECTION_HEADING = "Your Letter Collection"');
+    expect(appJs).not.toContain('state.displayTitle || "Your Letter Collection"');
+    expect(appJs).toContain("showCollectionSubtitle($(\"collection-title-display\"), state.displayTitle || \"\")");
+    expect(appJs).toContain("predefinedCollectionHeadline(relationship)");
+  });
+});

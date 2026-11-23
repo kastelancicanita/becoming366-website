@@ -183,7 +183,7 @@ export async function handleProductionIssueInternalTestEntitlement(
       email_sent: false,
       etsy_sale: false,
       delivery_instructions:
-        "Copy the access code now. Send it to your friend manually (not via Etsy). Enter at https://becoming366.com/letter-vault/",
+        "Copy the access code now. Send it to your friend manually (not via Etsy). Enter at https://becoming366.com/letter-vault/app/",
       cleanup:
         "After E2E: node letter-vault/scripts/revoke-production-internal-test-entitlement.mjs --id <entitlement_id>",
     });

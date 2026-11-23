@@ -50,5 +50,7 @@ describe("app.js vault session restore regression", () => {
     expect(appJs).toContain("tryRestoreVaultSession(");
     expect(appJs).toContain("clearVaultSessionStorage(");
     expect(appJs).toContain("/v1/vault/state");
+    expect(appJs).toContain("function collectionAwaitingInit()");
+    expect(appJs).toContain("setupCollectionInit()");
   });
 });

@@ -49,6 +49,20 @@ crons = ["* * * * *", "0 4 * * *"]
 #   wrangler secret put MAILERSEND_WEBHOOK_SECRET --env staging
 #   MailerSend webhook URL (staging): https://letter-vault-api-staging.kastelancic-anita.workers.dev/v1/webhooks/mailersend
 #
+# Stripe Checkout webhook (names only — do not put values in this file):
+#   wrangler secret put STRIPE_WEBHOOK_SECRET --env staging
+#   wrangler secret put STRIPE_SECRET_KEY --env staging
+#   Staging accepts only test mode (sk_test_ or rk_test_, and a test endpoint whsec_).
+#   Production accepts only live mode (sk_live_ or rk_live_, and a live endpoint whsec_).
+#   Webhook URL (staging): https://letter-vault-api-staging.kastelancic-anita.workers.dev/v1/webhooks/stripe
+#   Webhook URL (production): https://letter-vault-api-production.kastelancic-anita.workers.dev/v1/webhooks/stripe
+#   Price IDs are per environment and are not set in this file:
+#   wrangler secret put STRIPE_PRICE_SINGLE --env staging|production
+#   wrangler secret put STRIPE_PRICE_FREE_COLLECTION --env staging|production
+#   wrangler secret put STRIPE_PRICE_FIXED_MILESTONES --env staging|production   # optional until birthday live
+#   wrangler secret put STRIPE_PRICE_RECURRING --env staging|production         # optional until birthday live
+#   Staging: sandbox price_ IDs. Production: live price_ IDs. Fixture IDs are rejected.
+#
 # S6 production dry-run (names only — do NOT set until explicit launch approval):
 #   MAILERSEND_API_TOKEN, MAILERSEND_SURPRISE_FROM_EMAIL, MAILERSEND_SURPRISE_FROM_NAME,
 #   MAILERSEND_WEBHOOK_SECRET, SURPRISE_DELIVERY_ENABLED (must be exactly "true" to unlock Surprise)

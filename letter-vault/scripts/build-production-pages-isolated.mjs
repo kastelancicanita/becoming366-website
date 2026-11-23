@@ -1,0 +1,145 @@
+#!/usr/bin/env node
+/**
+ * Production Pages build for Letter Vault release — isolated from unfinished site edits.
+ *
+ * - Builds full public dist/ from the local working tree (LV + legal + site).
+ * - Then restores excluded paths from the LIVE production site so unfinished
+ *   blog / about / shop / 404 local edits are NOT published.
+ * - Does not modify source files in the repo working tree.
+ *
+ * Usage:
+ *   node letter-vault/scripts/build-production-pages-isolated.mjs
+ *
+ * Output: dist/ ready for:
+ *   npx wrangler pages deploy dist --project-name=becoming366-website --branch=main
+ *
+ * Does NOT deploy.
+ */
+import { execSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  writeFileSync,
+  statSync,
+} from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  assertDistExcludesCompliance,
+  assertDistExcludesSensitive,
+  DIST_DIR,
+} from "../../scripts/pages-public-build.mjs";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const repoRoot = join(here, "..", "..");
+const LIVE = "https://www.becoming366.com";
+
+/** Paths restored from live production (unrelated / unfinished local work). */
+const EXCLUDE_FROM_LOCAL_PUBLISH = [
+  "404.html",
+  "about.html",
+  "shop.html",
+  "blog.html",
+];
+
+async function fetchText(url) {
+  const res = await fetch(url, {
+    headers: { "user-agent": "letter-vault-isolated-pages-build/1.0" },
+    redirect: "follow",
+  });
+  if (!res.ok) {
+    throw new Error(`GET ${url} → HTTP ${res.status}`);
+  }
+  return res.text();
+}
+
+function listBlogHtmlFiles(blogDir) {
+  if (!existsSync(blogDir)) return [];
+  return readdirSync(blogDir)
+    .filter((name) => name.endsWith(".html"))
+    .map((name) => `blog/${name}`);
+}
+
+async function restoreFromLive(relPath) {
+  const url = `${LIVE}/${relPath.replace(/\\/g, "/")}`;
+  const body = await fetchText(url);
+  const out = join(DIST_DIR, relPath);
+  mkdirSync(dirname(out), { recursive: true });
+  writeFileSync(out, body, "utf8");
+  return { relPath, bytes: Buffer.byteLength(body, "utf8"), url };
+}
+
+console.log("=== Isolated production Pages build (Letter Vault) ===");
+console.log("1) pages:build from local working tree…");
+execSync("npm run pages:build", { stdio: "inherit", cwd: repoRoot });
+
+assertDistExcludesCompliance(DIST_DIR);
+assertDistExcludesSensitive(DIST_DIR);
+
+const blogExtras = listBlogHtmlFiles(join(DIST_DIR, "blog"));
+const restoreList = [...EXCLUDE_FROM_LOCAL_PUBLISH, ...blogExtras];
+
+console.log("");
+console.log(
+  `2) Restoring ${restoreList.length} path(s) from live ${LIVE} (leaves local sources untouched)…`,
+);
+
+const restored = [];
+const failed = [];
+for (const rel of restoreList) {
+  try {
+    restored.push(await restoreFromLive(rel));
+    console.log(`  OK  ${rel}`);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    failed.push({ rel, message });
+    console.error(`  FAIL ${rel}: ${message}`);
+  }
+}
+
+if (failed.length > 0) {
+  console.error("");
+  console.error(
+    "FATAL: could not restore excluded paths from live production. Dist may mix unfinished local pages.",
+  );
+  process.exit(1);
+}
+
+// Keep Letter Vault + legal + homepage from local build; confirm key LV files exist.
+const requiredLocal = [
+  "letter-vault/index.html",
+  "letter-vault/app/index.html",
+  "letter-vault/js/lv-i18n.js",
+  "letter-vault/js/app.js",
+  "cookie-policy.html",
+  "refund-policy.html",
+  "privacy-policy.html",
+  "terms.html",
+];
+for (const rel of requiredLocal) {
+  const abs = join(DIST_DIR, rel);
+  if (!existsSync(abs) || !statSync(abs).isFile()) {
+    console.error(`FATAL: required local LV/legal file missing in dist/: ${rel}`);
+    process.exit(1);
+  }
+}
+
+console.log("");
+console.log("Isolated dist/ ready (NOT deployed).");
+console.log(`  dist: ${DIST_DIR}`);
+console.log(`  restored_from_live: ${restored.length}`);
+console.log(
+  "  kept_from_local: letter-vault/*, legal policies, index/css/assets, etc.",
+);
+console.log(
+  JSON.stringify(
+    {
+      built_at: new Date().toISOString(),
+      restored_from_live: restored.map((r) => r.relPath),
+      required_local_ok: requiredLocal,
+    },
+    null,
+    2,
+  ),
+);

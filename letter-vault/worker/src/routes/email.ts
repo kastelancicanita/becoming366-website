@@ -16,6 +16,7 @@ import type { Env } from "../env";
 import { accessDeniedResponse, jsonResponse } from "../lib/access-response";
 import { assertDummyPurchaserEmail } from "../lib/dummy-guard";
 import { stagingOnlyResponse } from "../lib/staging-guard";
+import { normalizeEmailLocale } from "../lib/email-locale";
 
 function requireStagingAdmin(request: Request, env: Env): boolean {
   const token = env.LETTER_VAULT_STAGING_ADMIN_TOKEN;
@@ -29,6 +30,7 @@ export interface SendConfirmationBody {
   delivery_date?: string;
   letter_ref?: string;
   entitlement_ref?: string;
+  locale?: string;
 }
 
 /**
@@ -93,8 +95,15 @@ export async function handleSendSealConfirmation(
     );
   }
 
-  const html = buildSealConfirmationHtml({ deliveryDateIso: deliveryDate });
-  const text = buildSealConfirmationText({ deliveryDateIso: deliveryDate });
+  const locale = normalizeEmailLocale(body.locale);
+  const html = buildSealConfirmationHtml({
+    deliveryDateIso: deliveryDate,
+    locale,
+  });
+  const text = buildSealConfirmationText({
+    deliveryDateIso: deliveryDate,
+    locale,
+  });
 
   if (templateContainsPrivateLetterContent(html)) {
     return jsonResponse({ error: "template_invalid" }, 500);
@@ -130,7 +139,7 @@ export async function handleSendSealConfirmation(
 
     const sendResult = await sendViaResend(env, {
       to: recipientEmail,
-      subject: buildSealConfirmationSubject(),
+      subject: buildSealConfirmationSubject(locale),
       html,
       text,
     });

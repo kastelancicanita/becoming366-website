@@ -93,7 +93,8 @@ describe("seal confirmation template", () => {
   it("uses locked emotional copy", () => {
     const html = buildSealConfirmationHtml({ deliveryDateIso: "2027-06-15" });
     expect(html).toContain("Your letter is sealed.");
-    expect(html).toContain("Then forget about it. We'll remember.");
+    expect(html).toContain("We'll keep it safe until its moment arrives.");
+    expect(html).not.toContain("Then forget about it. We'll remember.");
   });
 
   it("includes collection context when provided", () => {

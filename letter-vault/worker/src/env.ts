@@ -27,6 +27,28 @@ export interface Env {
   /** MailerSend webhook signing secret (per-webhook secret from MailerSend dashboard). */
   MAILERSEND_WEBHOOK_SECRET?: string;
   /**
+   * Stripe webhook signing secret (whsec_...). Cloudflare secret only. Never log.
+   * Staging uses the test-mode endpoint secret. Production uses the live endpoint secret.
+   */
+  STRIPE_WEBHOOK_SECRET?: string;
+  /**
+   * Stripe secret key for Checkout Session creation and retrieval.
+   * Staging and development require sk_test_ or rk_test_. Production requires sk_live_ or rk_live_.
+   * Never log. Fixture values in tests are not real keys.
+   */
+  STRIPE_SECRET_KEY?: string;
+  /**
+   * Stripe Price IDs for the locked packages. One set per worker environment.
+   * Staging uses test-mode price_ IDs. Production uses live-mode price_ IDs.
+   * Development tests use local fixture IDs, which staging and production reject.
+   * Public Checkout requires SINGLE and FREE_COLLECTION. Birthday slots are optional
+   * until their live/test prices exist. The browser never sends these. Do not commit values.
+   */
+  STRIPE_PRICE_SINGLE?: string;
+  STRIPE_PRICE_FREE_COLLECTION?: string;
+  STRIPE_PRICE_FIXED_MILESTONES?: string;
+  STRIPE_PRICE_RECURRING?: string;
+  /**
    * Production Surprise unlock (S5). Must be exactly "true" to enable; missing/malformed = OFF.
    * Do not set in production until launch gate is complete.
    */

@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 
 const BASE = "https://letter-vault-api-staging.kastelancic-anita.workers.dev";
 const PREVIEW_UI =
-  "https://letter-vault-phase7-preview.becoming366-website.pages.dev/letter-vault/index.html";
+  "https://letter-vault-phase7-preview.becoming366-website.pages.dev/letter-vault/app/";
 const ORIGIN = "https://letter-vault-phase7-preview.becoming366-website.pages.dev";
 const PURCHASER = "delivered@resend.dev";
 const __dir = dirname(fileURLToPath(import.meta.url));
