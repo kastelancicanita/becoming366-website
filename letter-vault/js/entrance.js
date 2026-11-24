@@ -107,7 +107,9 @@
 
   function acceptedAffiliateToken() {
     try {
-      var value = window.sessionStorage.getItem("lv_aff_token");
+      var reader = window.LvAffiliateRef && window.LvAffiliateRef.readToken;
+      if (typeof reader !== "function") return "";
+      var value = reader();
       return typeof value === "string" ? value.trim() : "";
     } catch (error) {
       return "";

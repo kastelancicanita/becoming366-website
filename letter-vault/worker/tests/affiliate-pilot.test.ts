@@ -179,33 +179,11 @@ describe("affiliate pilot", () => {
     expect(body.stored).toBe(true);
     expect(await readAttributionToken(SECRET, body.token, NOW)).toBe("salonana");
 
-    const memory = new Map<string, string>();
-    const storage: { setItem: (key: string, value: string) => void; removeItem: (key: string) => void } = {
-      setItem(key: string, value: string) {
-        memory.set(key, value);
-      },
-      removeItem(key: string) {
-        memory.delete(key);
-      },
-    };
-    const context = {} as {
-      LvAffiliateRef: {
-        choiceEffect: (choice: string) => string;
-        rememberChoice: (
-          box: { setItem: (key: string, value: string) => void; removeItem: (key: string) => void },
-          choice: string,
-          token?: string,
-        ) => string;
-      };
-    };
+    const context = {} as { LvAffiliateRef: { choiceEffect: (choice: string) => string } };
     runInNewContext(readFileSync(new URL("../../js/affiliate-ref.js", import.meta.url), "utf8"), context);
-    const api = context.LvAffiliateRef;
-    expect(api.choiceEffect("decline")).toBe("skip");
-    expect(api.rememberChoice(storage, "decline")).toBe("skip");
-    expect(memory.size).toBe(0);
-    expect(api.rememberChoice(storage, "accept", "first")).toBe("store");
-    expect(api.rememberChoice(storage, "accept", "latest")).toBe("store");
-    expect(memory.get("lv_aff_token")).toBe("latest");
+    expect(context.LvAffiliateRef.choiceEffect("accept")).toBe("store");
+    expect(context.LvAffiliateRef.choiceEffect("decline")).toBe("skip");
+    expect(context.LvAffiliateRef.choiceEffect("close")).toBe("skip");
   });
 
   it("expires the signed referral after 30 days", async () => {
@@ -806,7 +784,8 @@ describe("purchase page referral consent", () => {
     const entrance = readFileSync(new URL("../../js/entrance.js", import.meta.url), "utf8");
     expect(page).toContain('id="affiliate-referral"');
     expect(page.indexOf('src="js/affiliate-ref.js"')).toBeLessThan(page.indexOf('src="js/entrance.js'));
-    expect(entrance).toContain('sessionStorage.getItem("lv_aff_token")');
+    expect(entrance).not.toContain("sessionStorage");
+    expect(entrance).toContain("LvAffiliateRef.readToken");
     expect(entrance).toContain("if (acceptedToken) checkoutOptions.affiliateToken = acceptedToken");
 
     const checkout = createRequire(import.meta.url)(
@@ -840,7 +819,20 @@ describe("purchase page referral consent", () => {
     expect(bodies[1].affiliate_token).toBe("signed-token");
   });
 
-  it("stores a referral token only after an explicit accept", async () => {
+  it("keeps the signed token for 30 days and rejects it afterwards", async () => {
+    const token = await issueAttributionToken(SECRET, "pilot01", NOW);
+    expect(await readAttributionToken(SECRET, token, NOW + 10 * DAY)).toBe("pilot01");
+    expect(await readAttributionToken(SECRET, token, NOW + 30 * DAY)).toBe("pilot01");
+    expect(await readAttributionToken(SECRET, token, NOW + 30 * DAY + 1)).toBeNull();
+  });
+
+  it("remembers an accepted recommendation across browser sessions and withdrawals", async () => {
+    const referralSource = readFileSync(new URL("../../js/affiliate-ref.js", import.meta.url), "utf8");
+    expect(referralSource).not.toContain("sessionStorage");
+    expect(referralSource).not.toContain("localStorage");
+    expect(referralSource).toContain("; Secure; SameSite=Lax");
+    expect(referralSource).not.toMatch(/gtag|analytics|fbq/);
+
     function element() {
       const el: {
         nodeType: number;
@@ -880,84 +872,210 @@ describe("purchase page referral consent", () => {
       });
       return el;
     }
-    const storage = {
-      value: "stale-token" as string | null,
-      setItem(_key: string, value: string) {
-        this.value = value;
-      },
-      removeItem() {
-        this.value = null;
-      },
+
+    type CookieRecord = {
+      name: string;
+      value: string;
+      path: string;
+      expires: number;
+      secure: boolean;
+      sameSite: string;
     };
-    let requests = 0;
-    const context = {
-      URL,
-      document: { createElement: element },
-      window: { location: { href: "https://preview.example/letter-vault/?ref=pilot01" } },
-    };
-    runInNewContext(readFileSync(new URL("../../js/affiliate-ref.js", import.meta.url), "utf8"), context);
-    const api = context as typeof context & {
-      LvAffiliateRef: {
-        mount: (options: {
-          lang: string;
-          host: ReturnType<typeof element>;
-          storage: typeof storage;
-          request?: (body: { choice: string; code: string }) => Promise<{ stored?: boolean; token?: string }>;
-        }) => void;
+    const records: CookieRecord[] = [];
+    const writes: string[] = [];
+    const clock = { ms: NOW };
+    function pathMatches(requestPath: string, cookiePath: string) {
+      if (cookiePath === "/") return requestPath.startsWith("/");
+      if (requestPath === cookiePath) return true;
+      const prefix = cookiePath.endsWith("/") ? cookiePath : `${cookiePath}/`;
+      return requestPath.startsWith(prefix);
+    }
+    function documentFor(location: { href: string }) {
+      const doc = { createElement: element };
+      Object.defineProperty(doc, "cookie", {
+        configurable: true,
+        get() {
+          const path = new URL(location.href).pathname;
+          return records
+            .filter((item) => item.expires > clock.ms && pathMatches(path, item.path))
+            .map((item) => `${item.name}=${item.value}`)
+            .join("; ");
+        },
+        set(line: string) {
+          writes.push(line);
+          const parts = line.split(";").map((part) => part.trim());
+          const eq = parts[0].indexOf("=");
+          const name = parts[0].slice(0, eq);
+          const value = parts[0].slice(eq + 1);
+          let path = "/";
+          let maxAge = 0;
+          let secure = false;
+          let sameSite = "";
+          for (const part of parts.slice(1)) {
+            const split = part.indexOf("=");
+            const key = (split === -1 ? part : part.slice(0, split)).toLowerCase();
+            const attr = split === -1 ? "" : part.slice(split + 1);
+            if (key === "path") path = attr;
+            if (key === "max-age") maxAge = Number(attr);
+            if (key === "secure") secure = true;
+            if (key === "samesite") sameSite = attr;
+          }
+          const index = records.findIndex((item) => item.name === name && item.path === path);
+          if (index >= 0) records.splice(index, 1);
+          if (maxAge > 0) {
+            records.push({ name, value, path, expires: clock.ms + maxAge * 1000, secure, sameSite });
+          }
+        },
+      });
+      return doc;
+    }
+
+    function openPage(href: string) {
+      const location = { href };
+      const context = {
+        URL,
+        document: documentFor(location),
+        window: { location },
+        sessionStorage: new Proxy(
+          {},
+          { get() { throw new Error("sessionStorage used"); } },
+        ),
       };
-    };
+      runInNewContext(referralSource, context);
+      return context as typeof context & {
+        LvAffiliateRef: {
+          readToken: (nowMs?: number) => string;
+          mount: (options: {
+            lang: string;
+            host: ReturnType<typeof element>;
+            nowMs?: number;
+            request?: (body: { choice: string; code: string }) => Promise<{ stored?: boolean; token?: string }>;
+          }) => void;
+        };
+      };
+    }
+
+    async function settle() {
+      for (let step = 0; step < 5; step += 1) await Promise.resolve();
+    }
+
+    const firstToken = await issueAttributionToken(SECRET, "pilot01", NOW);
+    const secondToken = await issueAttributionToken(SECRET, "pilot02", NOW);
+    let requests = 0;
+    const plain = openPage("https://preview.example/letter-vault/");
+    const quiet = element();
+    plain.LvAffiliateRef.mount({ lang: "hr", host: quiet, nowMs: NOW });
+    expect(quiet.children).toHaveLength(0);
+    expect(writes).toHaveLength(0);
+
+    const first = openPage("https://preview.example/letter-vault/?ref=pilot01");
     const host = element();
-    api.LvAffiliateRef.mount({
+    first.LvAffiliateRef.mount({
       lang: "hr",
       host,
-      storage,
+      nowMs: NOW,
       request: async () => {
         requests += 1;
-        return { stored: true, token: "signed-token" };
+        return { stored: true, token: firstToken };
       },
     });
-    expect(host.children[0].textContent).toBe("Preporuka partnera");
+    expect(host.children[0].textContent).toBe("Preporuka");
+    expect(host.children[1].textContent).toContain("30 dana");
+    expect(host.children[1].textContent).toContain("izvorom te preporuke");
     host.children[3].listeners.click();
     expect(requests).toBe(0);
-    expect(storage.value).toBeNull();
+    expect(writes).toHaveLength(0);
+    expect(first.LvAffiliateRef.readToken(NOW)).toBe("");
 
-    api.LvAffiliateRef.mount({ lang: "en", host, storage });
-    expect(host.children[4].textContent).toBe("Close");
-    host.children[4].listeners.click();
-    expect(requests).toBe(0);
-    expect(storage.value).toBeNull();
-
-    api.LvAffiliateRef.mount({
+    first.LvAffiliateRef.mount({
       lang: "en",
       host,
-      storage,
+      nowMs: NOW,
       request: async () => {
         requests += 1;
         return { stored: false };
       },
     });
+    expect(host.children[4].textContent).toBe("Close");
     host.children[2].listeners.click();
-    await Promise.resolve();
+    await settle();
     expect(requests).toBe(1);
-    expect(storage.value).toBeNull();
+    expect(writes).toHaveLength(0);
+    first.LvAffiliateRef.mount({ lang: "en", host, nowMs: NOW });
+    host.children[4].listeners.click();
+    expect(writes).toHaveLength(0);
 
-    api.LvAffiliateRef.mount({
+    first.LvAffiliateRef.mount({
       lang: "en",
       host,
-      storage,
-      request: async () => {
-        requests += 1;
-        return { stored: true, token: "signed-token" };
-      },
+      nowMs: NOW,
+      request: async () => ({ stored: true, token: firstToken }),
     });
+    expect(host.children.map((child) => child.textContent).join(" ")).not.toMatch(/partner|commission|proviz/i);
     host.children[2].listeners.click();
-    await Promise.resolve();
-    expect(storage.value).toBe("signed-token");
+    await settle();
+    expect(writes.at(-1)).toContain("Max-Age=2592000");
+    expect(writes.at(-1)).toContain("Path=/letter-vault");
+    expect(writes.at(-1)).toContain("Secure");
+    expect(writes.at(-1)).toContain("SameSite=Lax");
+    expect(writes.at(-1)).toContain(encodeURIComponent(firstToken));
+    expect(records).toHaveLength(1);
+    expect(records[0].secure).toBe(true);
+    expect(records[0].sameSite).toBe("Lax");
 
-    const quiet = element();
-    (context.window as { location: { href: string } }).location.href = "https://preview.example/letter-vault/";
-    api.LvAffiliateRef.mount({ lang: "en", host: quiet, storage });
-    expect(quiet.children).toHaveLength(0);
-    expect(storage.value).toBe("signed-token");
+    const reopened = openPage("https://preview.example/letter-vault/");
+    clock.ms = NOW + 10 * DAY;
+    expect(reopened.LvAffiliateRef.readToken(clock.ms)).toBe(firstToken);
+    const returned = element();
+    reopened.LvAffiliateRef.mount({ lang: "hr", host: returned, nowMs: clock.ms });
+    expect(returned.children[0].textContent).toContain("zapamćena 30 dana");
+    expect(returned.children[1].textContent).toBe("Ukloni preporuku");
+
+    const other = openPage("https://preview.example/letter-vault/?ref=pilot02");
+    const otherHost = element();
+    other.LvAffiliateRef.mount({
+      lang: "en",
+      host: otherHost,
+      nowMs: clock.ms,
+      request: async () => ({ stored: true, token: secondToken }),
+    });
+    const writesBeforeDecline = writes.length;
+    otherHost.children[3].listeners.click();
+    expect(writes).toHaveLength(writesBeforeDecline);
+    expect(other.LvAffiliateRef.readToken(clock.ms)).toBe(firstToken);
+    other.LvAffiliateRef.mount({
+      lang: "en",
+      host: otherHost,
+      nowMs: clock.ms,
+      request: async () => ({ stored: true, token: secondToken }),
+    });
+    otherHost.children[2].listeners.click();
+    await settle();
+    expect(other.LvAffiliateRef.readToken(clock.ms)).toBe(secondToken);
+
+    clock.ms = NOW + 30 * DAY + 1;
+    expect(reopened.LvAffiliateRef.readToken(clock.ms)).toBe("");
+    expect(records).toHaveLength(0);
+
+    const fresh = await issueAttributionToken(SECRET, "pilot01", NOW);
+    clock.ms = NOW;
+    const again = openPage("https://preview.example/?ref=pilot01");
+    const rootHost = element();
+    again.LvAffiliateRef.mount({
+      lang: "en",
+      host: rootHost,
+      nowMs: NOW,
+      request: async () => ({ stored: true, token: fresh }),
+    });
+    rootHost.children[2].listeners.click();
+    await settle();
+    expect(writes.at(-1)).toContain("Path=/;");
+    const withdrawal = element();
+    again.window.location.href = "https://preview.example/";
+    again.LvAffiliateRef.mount({ lang: "en", host: withdrawal, nowMs: NOW });
+    expect(withdrawal.children[1].textContent).toBe("Remove recommendation");
+    withdrawal.children[1].listeners.click();
+    expect(again.LvAffiliateRef.readToken(NOW)).toBe("");
+    expect(records.filter((item) => item.path === "/")).toHaveLength(0);
   });
 });
