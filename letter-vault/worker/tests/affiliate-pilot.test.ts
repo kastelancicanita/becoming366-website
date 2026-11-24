@@ -1,4 +1,6 @@
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import Stripe from "stripe";
@@ -795,5 +797,167 @@ describe("affiliate pilot", () => {
       },
     );
     expect(closed.status).toBe(404);
+  });
+});
+
+describe("purchase page referral consent", () => {
+  it("leaves an ordinary checkout request unchanged until a referral was accepted", async () => {
+    const page = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
+    const entrance = readFileSync(new URL("../../js/entrance.js", import.meta.url), "utf8");
+    expect(page).toContain('id="affiliate-referral"');
+    expect(page.indexOf('src="js/affiliate-ref.js"')).toBeLessThan(page.indexOf('src="js/entrance.js'));
+    expect(entrance).toContain('sessionStorage.getItem("lv_aff_token")');
+    expect(entrance).toContain("if (acceptedToken) checkoutOptions.affiliateToken = acceptedToken");
+
+    const checkout = createRequire(import.meta.url)(
+      fileURLToPath(new URL("../../js/checkout-start.js", import.meta.url)),
+    ) as {
+      startHostedCheckout: (options: Record<string, unknown>) => Promise<{ ok: boolean }>;
+    };
+    const bodies: Array<Record<string, unknown>> = [];
+    const fetchImpl = async (_url: string, init: { body: string }) => {
+      bodies.push(JSON.parse(init.body) as Record<string, unknown>);
+      return {
+        status: 200,
+        json: async () => ({ url: "https://checkout.stripe.com/c/pay/cs_test_page" }),
+      };
+    };
+    const base = {
+      envName: "staging",
+      packageId: "single",
+      apiBase: "https://staging.example",
+      immediateServiceRequested: true,
+      uiLocale: "en",
+      fetchImpl,
+    };
+    await checkout.startHostedCheckout(base);
+    expect(bodies[0]).toEqual({
+      package: "single",
+      immediate_service_requested: true,
+      ui_locale: "en",
+    });
+    await checkout.startHostedCheckout({ ...base, affiliateToken: " signed-token " });
+    expect(bodies[1].affiliate_token).toBe("signed-token");
+  });
+
+  it("stores a referral token only after an explicit accept", async () => {
+    function element() {
+      const el: {
+        nodeType: number;
+        className: string;
+        type: string;
+        children: Array<ReturnType<typeof element>>;
+        listeners: Record<string, () => void>;
+        textContent: string;
+        setAttribute: () => void;
+        appendChild: (child: ReturnType<typeof element>) => ReturnType<typeof element>;
+        addEventListener: (type: string, fn: () => void) => void;
+      } = {
+        nodeType: 1,
+        className: "",
+        type: "",
+        children: [],
+        listeners: {},
+        textContent: "",
+        setAttribute() {},
+        appendChild(child) {
+          this.children.push(child);
+          return child;
+        },
+        addEventListener(type, fn) {
+          this.listeners[type] = fn;
+        },
+      };
+      let text = "";
+      Object.defineProperty(el, "textContent", {
+        get() {
+          return text;
+        },
+        set(value: string) {
+          text = value;
+          el.children = [];
+        },
+      });
+      return el;
+    }
+    const storage = {
+      value: "stale-token" as string | null,
+      setItem(_key: string, value: string) {
+        this.value = value;
+      },
+      removeItem() {
+        this.value = null;
+      },
+    };
+    let requests = 0;
+    const context = {
+      URL,
+      document: { createElement: element },
+      window: { location: { href: "https://preview.example/letter-vault/?ref=pilot01" } },
+    };
+    runInNewContext(readFileSync(new URL("../../js/affiliate-ref.js", import.meta.url), "utf8"), context);
+    const api = context as typeof context & {
+      LvAffiliateRef: {
+        mount: (options: {
+          lang: string;
+          host: ReturnType<typeof element>;
+          storage: typeof storage;
+          request?: (body: { choice: string; code: string }) => Promise<{ stored?: boolean; token?: string }>;
+        }) => void;
+      };
+    };
+    const host = element();
+    api.LvAffiliateRef.mount({
+      lang: "hr",
+      host,
+      storage,
+      request: async () => {
+        requests += 1;
+        return { stored: true, token: "signed-token" };
+      },
+    });
+    expect(host.children[0].textContent).toBe("Preporuka partnera");
+    host.children[3].listeners.click();
+    expect(requests).toBe(0);
+    expect(storage.value).toBeNull();
+
+    api.LvAffiliateRef.mount({ lang: "en", host, storage });
+    expect(host.children[4].textContent).toBe("Close");
+    host.children[4].listeners.click();
+    expect(requests).toBe(0);
+    expect(storage.value).toBeNull();
+
+    api.LvAffiliateRef.mount({
+      lang: "en",
+      host,
+      storage,
+      request: async () => {
+        requests += 1;
+        return { stored: false };
+      },
+    });
+    host.children[2].listeners.click();
+    await Promise.resolve();
+    expect(requests).toBe(1);
+    expect(storage.value).toBeNull();
+
+    api.LvAffiliateRef.mount({
+      lang: "en",
+      host,
+      storage,
+      request: async () => {
+        requests += 1;
+        return { stored: true, token: "signed-token" };
+      },
+    });
+    host.children[2].listeners.click();
+    await Promise.resolve();
+    expect(storage.value).toBe("signed-token");
+
+    const quiet = element();
+    (context.window as { location: { href: string } }).location.href = "https://preview.example/letter-vault/";
+    api.LvAffiliateRef.mount({ lang: "en", host: quiet, storage });
+    expect(quiet.children).toHaveLength(0);
+    expect(storage.value).toBe("signed-token");
   });
 });

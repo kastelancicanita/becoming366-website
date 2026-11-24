@@ -164,6 +164,7 @@
     <div class="container">
       <h2 id="vault-sales-products-title" data-i18n="Two ways to begin">Two ways to begin</h2>
       <p class="vault-sales-products-lead" data-i18n="Digital letters, delivered by email on a future date you choose. The price includes every letter design. After payment, your access code arrives by email.">Digital letters, delivered by email on a future date you choose. The price includes every letter design. After payment, your access code arrives by email.</p>
+      <div id="affiliate-referral"></div>
       <ul class="vault-sales-products-list">
         <li class="vault-sales-product">
           <img src="images/collections/single-letter.png" alt="A single cream envelope with a gold wax seal" data-i18n-attr="alt:A single cream envelope with a gold wax seal" width="1200" height="800">
@@ -270,10 +271,48 @@
 <script src="js/lv-i18n.js"></script>
 <script src="js/config.js"></script>
 <script src="js/checkout-start.js"></script>
-<script src="js/entrance.js?v=checkout-modal-1"></script>
+<script src="js/affiliate-ref.js"></script>
+<script src="js/entrance.js?v=affiliate-consent-1"></script>
 <script src="js/letter-design-preview.js"></script>
 <script>
   document.addEventListener("DOMContentLoaded", function () {
+    function mountAffiliateReferral() {
+      if (!window.LvAffiliateRef) return;
+      var host = document.getElementById("affiliate-referral");
+      if (!host) return;
+      var lang =
+        window.LvI18n && typeof LvI18n.getLang === "function" && LvI18n.getLang() === "hr"
+          ? "hr"
+          : "en";
+      LvAffiliateRef.mount({
+        lang: lang,
+        host: host,
+        request: function (body) {
+          var base = window.LETTER_VAULT_API;
+          if (!base || typeof fetch !== "function") return Promise.resolve({ stored: false });
+          return fetch(String(base).replace(/\/$/, "") + "/v1/affiliates/choice", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              choice: body && body.choice,
+              code: body && body.code,
+            }),
+          })
+            .then(function (response) {
+              return response.json();
+            })
+            .catch(function () {
+              return { stored: false };
+            });
+        },
+      });
+    }
+    mountAffiliateReferral();
+    document.addEventListener("lv:langchange", function () {
+      var host = document.getElementById("affiliate-referral");
+      if (!host || !host.childElementCount) return;
+      mountAffiliateReferral();
+    });
     var letter = document.getElementById("vault-sales-letter");
     var designButtons = document.querySelectorAll(".vault-sales-design");
     var sampleBodyEn = [

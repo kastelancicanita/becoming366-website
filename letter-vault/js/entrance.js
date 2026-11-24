@@ -105,6 +105,15 @@
     showCheckoutError("");
   }
 
+  function acceptedAffiliateToken() {
+    try {
+      var value = window.sessionStorage.getItem("lv_aff_token");
+      return typeof value === "string" ? value.trim() : "";
+    } catch (error) {
+      return "";
+    }
+  }
+
   function beginCheckout(packageId) {
     if (!checkoutLock || !window.LvCheckoutStart) {
       showCheckoutError(checkoutMessage("checkout_unavailable"));
@@ -118,7 +127,7 @@
     checkoutLock
       .run(function () {
         setBuyButtonsDisabled(true);
-        return LvCheckoutStart.startHostedCheckout({
+        var checkoutOptions = {
           envName: window.LETTER_VAULT_UI_ENV,
           packageId: packageId,
           apiBase: window.LETTER_VAULT_API,
@@ -128,7 +137,10 @@
             window.LvI18n && typeof LvI18n.getLang === "function"
               ? LvI18n.getLang()
               : "en",
-        });
+        };
+        var acceptedToken = acceptedAffiliateToken();
+        if (acceptedToken) checkoutOptions.affiliateToken = acceptedToken;
+        return LvCheckoutStart.startHostedCheckout(checkoutOptions);
       })
       .then(function (result) {
         if (!result || !result.ok) {

@@ -34,12 +34,14 @@
         body: "This page was opened from a partner link. Do you want this purchase linked to that recommendation?",
         accept: "Yes, link this purchase",
         decline: "No, continue without it",
+        close: "Close",
       },
       hr: {
         title: "Preporuka partnera",
         body: "Ova je stranica otvorena preko partnerske poveznice. Želite li da se kupnja poveže s tom preporukom?",
         accept: "Da, poveži kupnju",
         decline: "Ne, nastavi bez povezivanja",
+        close: "Zatvori",
       },
     };
     var pack = text[lang] || text.en;
@@ -61,14 +63,23 @@
     body.textContent = copy(lang, "body");
     var accept = document.createElement("button");
     accept.type = "button";
+    accept.className = "btn btn-primary";
     accept.textContent = copy(lang, "accept");
     var decline = document.createElement("button");
     decline.type = "button";
+    decline.className = "btn";
     decline.textContent = copy(lang, "decline");
-    decline.addEventListener("click", function () {
+    var close = document.createElement("button");
+    close.type = "button";
+    close.className = "btn";
+    close.setAttribute("aria-label", copy(lang, "close"));
+    close.textContent = copy(lang, "close");
+    function dismiss() {
       rememberChoice(storage, "decline");
       host.textContent = "";
-    });
+    }
+    decline.addEventListener("click", dismiss);
+    close.addEventListener("click", dismiss);
     accept.addEventListener("click", function () {
       if (typeof request !== "function") return;
       request({ choice: "accept", code: ref }).then(function (result) {
@@ -84,6 +95,7 @@
     host.appendChild(body);
     host.appendChild(accept);
     host.appendChild(decline);
+    host.appendChild(close);
   }
 
   root.LvAffiliateRef = {
