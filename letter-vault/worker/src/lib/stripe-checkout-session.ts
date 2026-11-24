@@ -76,13 +76,16 @@ export function prepareStripeCheckoutSession(
   }
   const record = body as Record<string, unknown>;
   const keys = Object.keys(record);
-  // Only package + immediate-service + optional UI locale. No price/url overrides.
+  // Package, immediate service, and optional UI locale. affiliate_token is ignored
+  // here and applied only by the route when the pilot flag is on. Price and
+  // return URL overrides stay rejected.
   if (
     keys.some(
       (key) =>
         key !== "package" &&
         key !== "immediate_service_requested" &&
-        key !== "ui_locale",
+        key !== "ui_locale" &&
+        key !== "affiliate_token",
     )
   ) {
     return { ok: false, status: 400, reason: "stripe_checkout_client_override" };

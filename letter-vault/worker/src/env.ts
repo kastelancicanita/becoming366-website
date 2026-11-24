@@ -53,6 +53,14 @@ export interface Env {
    * Do not set in production until launch gate is complete.
    */
   SURPRISE_DELIVERY_ENABLED?: string;
+  /**
+   * Affiliate pilot. Must be exactly "true", and only takes effect in staging
+   * or development. Missing or any other value keeps Checkout unchanged.
+   * Production ignores this flag.
+   */
+  AFFILIATE_PILOT_ENABLED?: string;
+  /** HMAC secret for signed referral tokens. Never commit a real value. */
+  AFFILIATE_ATTRIBUTION_SECRET?: string;
   /** Staging preview UI base for management magic-link redirects (no trailing slash). */
   LETTER_VAULT_UI_BASE_URL?: string;
   /**

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Affiliate admin — The Letter Vault</title>
+  <style>
+    body { margin: 0; font-family: Georgia, serif; background: #f7f4ef; color: #2a2826; }
+    main { max-width: 46rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+    label { display: block; margin-top: 0.8rem; }
+    input, button { font: inherit; }
+    button { margin-top: 0.8rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Affiliate administracija</h1>
+    <p>Token se drži samo u memoriji ove stranice i ne upisuje se u preglednik.</p>
+    <label for="admin-token">Administratorski token</label>
+    <input id="admin-token" type="password" autocomplete="current-password">
+    <form id="create">
+      <label for="code">Kod</label>
+      <input id="code" required pattern="[a-z0-9]{4,32}">
+      <label for="name">Ime</label>
+      <input id="name" required maxlength="80">
+      <label for="email">E-mail</label>
+      <input id="email" type="email" required>
+      <button type="submit">Odobri partnera</button>
+    </form>
+    <pre id="result"></pre>
+    <form id="payout">
+      <label for="affiliate-id">ID partnera</label>
+      <input id="affiliate-id" required>
+      <label for="commission-ids">ID odabranih provizija, odvojeni zarezom</label>
+      <input id="commission-ids" required>
+      <label for="amount">Iznos u centima, točno jednak odabranim provizijama</label>
+      <input id="amount" type="number" min="0" step="1" required>
+      <button type="submit">Zabilježi isplatu</button>
+    </form>
+  </main>
+  <script>
+    function token() {
+      return document.getElementById("admin-token").value.trim();
+    }
+    function headers() {
+      return { "Content-Type": "application/json", Authorization: "Bearer " + token() };
+    }
+    document.getElementById("create").addEventListener("submit", function (event) {
+      event.preventDefault();
+      fetch("/v1/admin/affiliates", {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({
+          code: document.getElementById("code").value,
+          display_name: document.getElementById("name").value,
+          contact_email: document.getElementById("email").value,
+          locale: "hr"
+        })
+      }).then(function (response) { return response.json(); })
+        .then(function (body) {
+          document.getElementById("result").textContent = JSON.stringify(body, null, 2);
+        });
+    });
+    document.getElementById("payout").addEventListener("submit", function (event) {
+      event.preventDefault();
+      fetch("/v1/admin/affiliates/payouts", {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({
+          affiliate_id: document.getElementById("affiliate-id").value,
+          commission_ids: document.getElementById("commission-ids").value.split(",").map(function (id) {
+            return id.trim();
+          }).filter(Boolean),
+          amount_cents: Number(document.getElementById("amount").value)
+        })
+      }).then(function (response) { return response.json(); })
+        .then(function (body) {
+          document.getElementById("result").textContent = JSON.stringify(body, null, 2);
+        });
+    });
+  </script>
+</body>
+</html>

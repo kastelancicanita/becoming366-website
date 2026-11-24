@@ -72,14 +72,19 @@
     if (!apiBase || typeof fetchImpl !== "function") {
       return Promise.resolve({ ok: false, code: "environment_unavailable" });
     }
+    var payload = {
+      package: packageId,
+      immediate_service_requested: true,
+      ui_locale: uiLocale,
+    };
+    var affiliateToken = options && options.affiliateToken;
+    if (typeof affiliateToken === "string" && affiliateToken.trim() !== "") {
+      payload.affiliate_token = affiliateToken.trim();
+    }
     return fetchImpl(String(apiBase).replace(/\/$/, "") + "/v1/checkout/session", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        package: packageId,
-        immediate_service_requested: true,
-        ui_locale: uiLocale,
-      }),
+      body: JSON.stringify(payload),
     })
       .then(function (response) {
         return response.json().then(

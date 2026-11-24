@@ -15,6 +15,8 @@ import {
   stripeSignatureFailure,
   verifyStripeWebhookEvent,
 } from "../lib/stripe-webhook-verify";
+import { createSupabaseAffiliateStore, type AffiliateStore } from "../db/affiliates";
+import { affiliatePilotEnabled } from "../lib/affiliate-pilot";
 import type Stripe from "stripe";
 
 const PAID_EVENT_TYPES = new Set([
@@ -30,6 +32,7 @@ export type StripeWebhookDependencies = {
   ) => Promise<Stripe.Event>;
   retrieveSession: (sessionId: string) => Promise<RetrievedCheckoutSession>;
   fulfill: (input: StripeFulfillmentInput) => Promise<StripeFulfillmentResult>;
+  affiliateStore?: AffiliateStore;
 };
 
 function configuredSecret(value: string | undefined): string | null {
@@ -67,7 +70,7 @@ function purchaserEmail(session: RetrievedCheckoutSession): string {
 /**
  * POST /v1/webhooks/stripe
  * Signature verification uses the raw body. Nothing is stored or issued before it succeeds.
- * HTTP 200 is returned only when fulfillment reports ok: true.
+ * HTTP 200 for a paid event is returned only when fulfillment reports ok: true.
  */
 export async function handleStripeWebhook(
   request: Request,
@@ -103,6 +106,22 @@ export async function handleStripeWebhook(
   const environment = getVaultEnvironment(env);
   if (!secretKey || !keyMatchesEnvironment(environment, secretKey)) {
     return jsonResponse({ error: "stripe_webhook_not_configured" }, 503);
+  }
+
+  if (affiliatePilotEnabled(env) && AFFILIATE_ADJUSTMENT_TYPES.has(event.type)) {
+    const adjustment = affiliateAdjustment(event);
+    if (!adjustment) return jsonResponse({ received: true }, 200);
+    try {
+      const store = deps.affiliateStore ?? createSupabaseAffiliateStore(env);
+      if (adjustment.kind === "refund") {
+        await store.applyRefund(adjustment);
+      } else {
+        await store.applyDispute(adjustment);
+      }
+    } catch {
+      return jsonResponse({ error: "affiliate_adjustment_unrecorded" }, 500);
+    }
+    return jsonResponse({ received: true }, 200);
   }
 
   if (!PAID_EVENT_TYPES.has(event.type)) {
@@ -179,6 +198,23 @@ export async function handleStripeWebhook(
   }
 
   if (result.ok) {
+    if (affiliatePilotEnabled(env) && session.metadata_affiliate_code) {
+      try {
+        const store = deps.affiliateStore ?? createSupabaseAffiliateStore(env);
+        const purchaseId = await store.findPurchaseId(result.checkout_session_id);
+        if (!purchaseId) throw new Error("affiliate_purchase_missing");
+        await store.recordCheckout({
+          affiliateCode: session.metadata_affiliate_code,
+          checkoutSessionId: result.checkout_session_id,
+          purchaseId,
+          paymentIntentId: session.payment_intent_id ?? null,
+          amountTotalCents: session.amount_total,
+          amountTaxCents: session.amount_tax ?? null,
+        });
+      } catch {
+        return jsonResponse({ error: "affiliate_commission_unrecorded" }, 500);
+      }
+    }
     return jsonResponse({ received: true }, 200);
   }
   if (
@@ -188,4 +224,47 @@ export async function handleStripeWebhook(
     return jsonResponse({ error: result.reason }, 500);
   }
   return jsonResponse({ error: result.reason }, 400);
+}
+
+const AFFILIATE_ADJUSTMENT_TYPES = new Set([
+  "charge.refunded",
+  "refund.created",
+  "charge.dispute.created",
+  "charge.dispute.closed",
+]);
+
+function affiliateAdjustment(
+  event: Stripe.Event,
+):
+  | { kind: "refund"; paymentIntentId: string; refundCents: number }
+  | { kind: "dispute"; paymentIntentId: string; outcome: "opened" | "won" | "lost" }
+  | null {
+  if (!AFFILIATE_ADJUSTMENT_TYPES.has(event.type)) return null;
+  const object = event.data?.object as {
+    payment_intent?: unknown;
+    amount_refunded?: unknown;
+    amount?: unknown;
+    status?: unknown;
+  };
+  const paymentIntentId = paymentIntentIdentifier(object?.payment_intent);
+  if (!paymentIntentId) return null;
+  if (event.type === "charge.refunded" || event.type === "refund.created") {
+    const cents = event.type === "charge.refunded" ? object.amount_refunded : object.amount;
+    if (typeof cents !== "number" || cents <= 0) return null;
+    return { kind: "refund", paymentIntentId, refundCents: cents };
+  }
+  if (event.type === "charge.dispute.created") {
+    return { kind: "dispute", paymentIntentId, outcome: "opened" };
+  }
+  const outcome = object.status === "won" ? "won" : "lost";
+  return { kind: "dispute", paymentIntentId, outcome };
+}
+
+function paymentIntentIdentifier(value: unknown): string | null {
+  if (typeof value === "string" && value.trim() !== "") return value.trim();
+  if (value && typeof value === "object" && "id" in value) {
+    const id = (value as { id?: unknown }).id;
+    if (typeof id === "string" && id.trim() !== "") return id.trim();
+  }
+  return null;
 }

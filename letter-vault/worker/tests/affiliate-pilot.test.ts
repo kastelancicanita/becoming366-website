@@ -1,0 +1,799 @@
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+import { describe, expect, it } from "vitest";
+import Stripe from "stripe";
+import type { Env } from "../src/env";
+import { createMemoryAffiliateStore } from "../src/db/affiliates";
+import {
+  issueAttributionToken,
+  readAttributionToken,
+  referralChoiceEffect,
+} from "../src/lib/affiliate-attribution";
+import { deliverAffiliateLoginLink } from "../src/lib/affiliate-login-email";
+import {
+  calculateCommission,
+  commissionPayable,
+  commissionStatusAfterRefund,
+} from "../src/lib/affiliate-commission";
+import { affiliatePilotEnabled } from "../src/lib/affiliate-pilot";
+import { handleAffiliateAdminCreate, handleAffiliateAdminPayout } from "../src/routes/affiliate-admin";
+import {
+  handleAffiliateChoice,
+  handleAffiliateLoginConsume,
+  handleAffiliateLoginRequest,
+  handleAffiliateMe,
+} from "../src/routes/affiliates";
+import { handleStripeCheckoutSession } from "../src/routes/stripe-checkout";
+import type { RetrievedCheckoutSession } from "../src/lib/stripe-checkout-retrieve";
+import { handleStripeWebhook } from "../src/routes/stripe-webhook";
+import type { StripeFulfillmentResult } from "../src/lib/stripe-purchase-fulfillment";
+
+const SECRET = "affiliate_test_secret_not_real";
+const DAY = 24 * 60 * 60 * 1000;
+const NOW = Date.parse("2026-11-24T00:00:00.000Z");
+const SESSION_ID = "cs_test_a11YYufWQzNY63zpQ6QSNRQhkUpVph4WRmzW0zWJO2znZKdVujZ0N0S22u";
+const WEBHOOK_SECRET = "whsec_test_letter_vault_not_a_real_secret";
+const PRICE = "price_TestSingleLetter01";
+const cryptoProvider = Stripe.createSubtleCryptoProvider();
+
+function pilotEnv(overrides: Partial<Env> = {}): Env {
+  return {
+    VAULT_ENV: "staging",
+    AFFILIATE_PILOT_ENABLED: "true",
+    AFFILIATE_ATTRIBUTION_SECRET: SECRET,
+    STRIPE_SECRET_KEY: "sk_test_letter_vault_not_a_real_key",
+    STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
+    STRIPE_PRICE_SINGLE: PRICE,
+    STRIPE_PRICE_FREE_COLLECTION: "price_TestFreeCollection01",
+    LETTER_VAULT_UI_BASE_URL: "https://preview.example",
+    LETTER_VAULT_STAGING_ADMIN_TOKEN: "stage-admin-test",
+    ...overrides,
+  };
+}
+
+function checkoutBody(token?: string) {
+  return {
+    package: "single",
+    immediate_service_requested: true,
+    ...(token ? { affiliate_token: token } : {}),
+  };
+}
+
+async function checkout(env: Env, body: unknown, partnerActive?: (code: string) => Promise<boolean>) {
+  let params: Stripe.Checkout.SessionCreateParams | null = null;
+  const response = await handleStripeCheckoutSession(
+    new Request("https://example.com/v1/checkout/session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+    env,
+    {
+      partnerActive,
+      nowMs: NOW,
+      createSession: async (received) => {
+        params = received;
+        return { url: "https://checkout.stripe.com/c/pay/cs_test_affiliate" };
+      },
+    },
+  );
+  return { response, params };
+}
+
+function paidSession(overrides?: Partial<RetrievedCheckoutSession>): RetrievedCheckoutSession {
+  return {
+    id: SESSION_ID,
+    livemode: false,
+    mode: "payment",
+    payment_status: "paid",
+    currency: "eur",
+    amount_subtotal: 490,
+    amount_total: 490,
+    presentment_details: null,
+    customer_email: "buyer@example.com",
+    locale: "auto",
+    metadata_ui_locale: "hr",
+    line_items: {
+      data: [
+        {
+          quantity: 1,
+          currency: "eur",
+          amount_subtotal: 490,
+          amount_total: 490,
+          amount_discount: 0,
+          price: {
+            id: PRICE,
+            currency: "eur",
+            unit_amount: 490,
+            type: "one_time",
+            tax_behavior: "inclusive",
+            recurring: null,
+          },
+        },
+      ],
+    },
+    ...overrides,
+  };
+}
+
+async function sign(payload: string) {
+  return Stripe.webhooks.generateTestHeaderStringAsync({
+    payload,
+    secret: WEBHOOK_SECRET,
+    timestamp: Math.floor(Date.now() / 1000),
+    cryptoProvider,
+  });
+}
+
+function fulfilled(): StripeFulfillmentResult {
+  return {
+    ok: true,
+    outcome: "fulfilled",
+    entitlement_id: "ent-1",
+    checkout_session_id: SESSION_ID,
+    welcome_email: "sent",
+    recovery_email: "not_needed",
+    access_code_in_response: false,
+  };
+}
+
+describe("affiliate pilot", () => {
+  it("stays off unless staging or development explicitly enables it", () => {
+    expect(affiliatePilotEnabled({ VAULT_ENV: "staging" })).toBe(false);
+    expect(affiliatePilotEnabled({ VAULT_ENV: "staging", AFFILIATE_PILOT_ENABLED: "yes" })).toBe(false);
+    expect(affiliatePilotEnabled({ VAULT_ENV: "production", AFFILIATE_PILOT_ENABLED: "true" })).toBe(false);
+    expect(affiliatePilotEnabled(pilotEnv())).toBe(true);
+  });
+
+  it("stores a referral only after an explicit accept", async () => {
+    expect(referralChoiceEffect("decline")).toBe("skip");
+    expect(referralChoiceEffect("later")).toBe("skip");
+    const store = createMemoryAffiliateStore();
+    await store.createPartner({
+      code: "salonana",
+      displayName: "Salon Ana",
+      contactEmail: "ana@example.com",
+      locale: "hr",
+    });
+    const declined = await handleAffiliateChoice(
+      new Request("https://example.com/v1/affiliates/choice", {
+        method: "POST",
+        body: JSON.stringify({ choice: "decline", code: "salonana" }),
+      }),
+      pilotEnv(),
+      { store, nowMs: NOW },
+    );
+    expect(await declined.json()).toEqual({ stored: false });
+
+    const accepted = await handleAffiliateChoice(
+      new Request("https://example.com/v1/affiliates/choice", {
+        method: "POST",
+        body: JSON.stringify({ choice: "accept", code: "salonana" }),
+      }),
+      pilotEnv(),
+      { store, nowMs: NOW },
+    );
+    const body = (await accepted.json()) as { stored: boolean; token: string };
+    expect(body.stored).toBe(true);
+    expect(await readAttributionToken(SECRET, body.token, NOW)).toBe("salonana");
+
+    const memory = new Map<string, string>();
+    const storage: { setItem: (key: string, value: string) => void; removeItem: (key: string) => void } = {
+      setItem(key: string, value: string) {
+        memory.set(key, value);
+      },
+      removeItem(key: string) {
+        memory.delete(key);
+      },
+    };
+    const context = {} as {
+      LvAffiliateRef: {
+        choiceEffect: (choice: string) => string;
+        rememberChoice: (
+          box: { setItem: (key: string, value: string) => void; removeItem: (key: string) => void },
+          choice: string,
+          token?: string,
+        ) => string;
+      };
+    };
+    runInNewContext(readFileSync(new URL("../../js/affiliate-ref.js", import.meta.url), "utf8"), context);
+    const api = context.LvAffiliateRef;
+    expect(api.choiceEffect("decline")).toBe("skip");
+    expect(api.rememberChoice(storage, "decline")).toBe("skip");
+    expect(memory.size).toBe(0);
+    expect(api.rememberChoice(storage, "accept", "first")).toBe("store");
+    expect(api.rememberChoice(storage, "accept", "latest")).toBe("store");
+    expect(memory.get("lv_aff_token")).toBe("latest");
+  });
+
+  it("expires the signed referral after 30 days", async () => {
+    const token = await issueAttributionToken(SECRET, "salonana", NOW);
+    expect(token).toBeTruthy();
+    expect(await readAttributionToken(SECRET, token!, NOW + 30 * DAY)).toBe("salonana");
+    expect(await readAttributionToken(SECRET, token!, NOW + 30 * DAY + 1)).toBeNull();
+    expect(await readAttributionToken(SECRET, `${token}x`, NOW)).toBeNull();
+  });
+
+  it("leaves checkout unchanged while the pilot is off", async () => {
+    const off = await checkout(pilotEnv({ AFFILIATE_PILOT_ENABLED: undefined }), checkoutBody("signed-token"));
+    expect(off.response.status).toBe(200);
+    expect(off.params?.metadata?.affiliate_code).toBeUndefined();
+    expect(off.params?.metadata).toMatchObject({ package_id: "single", ui_locale: "en" });
+
+    const rejected = await checkout(pilotEnv({ AFFILIATE_PILOT_ENABLED: undefined }), {
+      package: "single",
+      immediate_service_requested: true,
+      price_id: "price_from_browser",
+    });
+    expect(rejected.response.status).toBe(400);
+  });
+
+  it("adds only a verified partner code when the pilot is on", async () => {
+    const store = createMemoryAffiliateStore();
+    await store.createPartner({
+      code: "salonana",
+      displayName: "Salon Ana",
+      contactEmail: "ana@example.com",
+      locale: "hr",
+    });
+    const token = await issueAttributionToken(SECRET, "salonana", NOW);
+    const accepted = await checkout(pilotEnv(), checkoutBody(token!), async (code) => store.isActiveCode(code));
+    expect(accepted.response.status).toBe(200);
+    expect(accepted.params?.metadata?.affiliate_code).toBe("salonana");
+
+    const stale = await checkout(pilotEnv(), checkoutBody("not-a-token"), async () => true);
+    expect(stale.response.status).toBe(200);
+    expect(stale.params?.metadata?.affiliate_code).toBeUndefined();
+  });
+
+  it("rounds commission half-up and refuses to guess missing VAT", () => {
+    expect(calculateCommission({ amountTotalCents: 490, amountTaxCents: 98 })).toMatchObject({
+      baseCents: 392,
+      commissionCents: 78,
+      status: "accrued",
+    });
+    expect(calculateCommission({ amountTotalCents: 490, amountTaxCents: 0 })).toMatchObject({
+      baseCents: 490,
+      commissionCents: 98,
+    });
+    expect(calculateCommission({ amountTotalCents: 5, amountTaxCents: 0 }).commissionCents).toBe(1);
+    expect(calculateCommission({ amountTotalCents: 3, amountTaxCents: 0 }).commissionCents).toBe(1);
+    expect(calculateCommission({ amountTotalCents: 2, amountTaxCents: 0 }).commissionCents).toBe(0);
+    expect(calculateCommission({ amountTotalCents: 490, amountTaxCents: null })).toMatchObject({
+      status: "tax_unresolved",
+      baseCents: null,
+      commissionCents: null,
+    });
+    expect(commissionStatusAfterRefund("accrued", 1)).toBe("voided");
+    expect(commissionStatusAfterRefund("paid", 490)).toBe("reversed");
+    expect(commissionPayable("accrued", NOW, NOW)).toBe(false);
+    expect(commissionPayable("accrued", NOW - 15 * DAY, NOW)).toBe(true);
+  });
+
+  it("records one commission after fulfillment and retries a failed insert without a second entitlement", async () => {
+    const store = createMemoryAffiliateStore();
+    await store.createPartner({
+      code: "salonana",
+      displayName: "Salon Ana",
+      contactEmail: "ana@example.com",
+      locale: "hr",
+    });
+    store.failInserts = 1;
+    let entitlements = 0;
+    const payload = JSON.stringify({
+      id: "evt_affiliatePaid01",
+      object: "event",
+      type: "checkout.session.completed",
+      livemode: false,
+      data: { object: { id: SESSION_ID, object: "checkout.session" } },
+    });
+    const signature = await sign(payload);
+    const deps = {
+      affiliateStore: store,
+      verify: async (raw: string, header: string, secret: string) =>
+        Stripe.webhooks.constructEventAsync(raw, header, secret, undefined, cryptoProvider),
+      retrieveSession: async () =>
+        paidSession({
+          metadata_affiliate_code: "salonana",
+          amount_tax: 98,
+          payment_intent_id: "pi_test_affiliate01",
+        }),
+      fulfill: async (): Promise<StripeFulfillmentResult> => {
+        entitlements += entitlements === 0 ? 1 : 0;
+        return fulfilled();
+      },
+    };
+    const first = await handleStripeWebhook(
+      new Request("https://example.com/v1/webhooks/stripe", {
+        method: "POST",
+        headers: { "stripe-signature": signature },
+        body: payload,
+      }),
+      pilotEnv(),
+      deps,
+    );
+    expect(first.status).toBe(500);
+    expect(store.commissions).toHaveLength(0);
+    const second = await handleStripeWebhook(
+      new Request("https://example.com/v1/webhooks/stripe", {
+        method: "POST",
+        headers: { "stripe-signature": signature },
+        body: payload,
+      }),
+      pilotEnv(),
+      deps,
+    );
+    expect(second.status).toBe(200);
+    expect(entitlements).toBe(1);
+    expect(store.commissions).toHaveLength(1);
+    expect(store.commissions[0]).toMatchObject({ commissionCents: 78, status: "accrued" });
+    const third = await handleStripeWebhook(
+      new Request("https://example.com/v1/webhooks/stripe", {
+        method: "POST",
+        headers: { "stripe-signature": signature },
+        body: payload,
+      }),
+      pilotEnv(),
+      deps,
+    );
+    expect(third.status).toBe(200);
+    expect(store.commissions).toHaveLength(1);
+    expect(entitlements).toBe(1);
+  });
+
+  it("voids the full commission on a partial refund and ignores refunds while disabled", async () => {
+    const store = createMemoryAffiliateStore();
+    await store.createPartner({
+      code: "salonana",
+      displayName: "Salon Ana",
+      contactEmail: "ana@example.com",
+      locale: "hr",
+    });
+    await store.recordCheckout({
+      affiliateCode: "salonana",
+      checkoutSessionId: SESSION_ID,
+      purchaseId: "purchase-1",
+      paymentIntentId: "pi_test_affiliate01",
+      amountTotalCents: 490,
+      amountTaxCents: null,
+    });
+    expect(store.commissions[0].status).toBe("tax_unresolved");
+    const payload = JSON.stringify({
+      id: "evt_affiliateRefund01",
+      object: "event",
+      type: "charge.refunded",
+      livemode: false,
+      data: {
+        object: {
+          object: "charge",
+          payment_intent: "pi_test_affiliate01",
+          amount: 490,
+          amount_refunded: 100,
+        },
+      },
+    });
+    const signature = await sign(payload);
+    let fulfilledCalls = 0;
+    const disabled = await handleStripeWebhook(
+      new Request("https://example.com/v1/webhooks/stripe", {
+        method: "POST",
+        headers: { "stripe-signature": signature },
+        body: payload,
+      }),
+      pilotEnv({ AFFILIATE_PILOT_ENABLED: undefined }),
+      {
+        affiliateStore: store,
+        verify: async (raw, header, secret) =>
+          Stripe.webhooks.constructEventAsync(raw, header, secret, undefined, cryptoProvider),
+        retrieveSession: async () => paidSession(),
+        fulfill: async () => {
+          fulfilledCalls += 1;
+          return fulfilled();
+        },
+      },
+    );
+    expect(disabled.status).toBe(400);
+    expect(fulfilledCalls).toBe(0);
+    expect(store.commissions[0].status).toBe("tax_unresolved");
+
+    const enabled = await handleStripeWebhook(
+      new Request("https://example.com/v1/webhooks/stripe", {
+        method: "POST",
+        headers: { "stripe-signature": signature },
+        body: payload,
+      }),
+      pilotEnv(),
+      {
+        affiliateStore: store,
+        verify: async (raw, header, secret) =>
+          Stripe.webhooks.constructEventAsync(raw, header, secret, undefined, cryptoProvider),
+        retrieveSession: async () => paidSession(),
+        fulfill: async () => {
+          fulfilledCalls += 1;
+          return fulfilled();
+        },
+      },
+    );
+    expect(enabled.status).toBe(200);
+    expect(fulfilledCalls).toBe(0);
+    expect(store.commissions[0].status).toBe("voided");
+  });
+
+  it("keeps partner records separate and requires the server-side admin token", async () => {
+    const store = createMemoryAffiliateStore();
+    const env = pilotEnv();
+    const missing = await handleAffiliateAdminCreate(
+      new Request("https://example.com/v1/admin/affiliates", {
+        method: "POST",
+        body: JSON.stringify({ code: "salonana", display_name: "Salon Ana", contact_email: "ana@example.com" }),
+      }),
+      env,
+      { store },
+    );
+    expect(missing.status).toBe(401);
+    const created = await handleAffiliateAdminCreate(
+      new Request("https://example.com/v1/admin/affiliates", {
+        method: "POST",
+        headers: { Authorization: "Bearer stage-admin-test" },
+        body: JSON.stringify({ code: "salonana", display_name: "Salon Ana", contact_email: "ana@example.com" }),
+      }),
+      env,
+      { store },
+    );
+    expect(created.status).toBe(201);
+    await store.createPartner({
+      code: "otherana",
+      displayName: "Other",
+      contactEmail: "other@example.com",
+      locale: "en",
+    });
+    const issued: string[] = [];
+    await handleAffiliateLoginRequest(
+      new Request("https://example.com/v1/affiliates/login/request", {
+        method: "POST",
+        body: JSON.stringify({ email: "ana@example.com" }),
+      }),
+      env,
+      {
+        store,
+        nowMs: NOW,
+        notifyLogin: async ({ token }) => {
+          issued.push(token);
+        },
+      },
+    );
+    expect(issued).toHaveLength(1);
+    const opened = await handleAffiliateLoginConsume(
+      new Request(`https://example.com/v1/affiliates/login/consume?token=${issued[0]}`),
+      env,
+      { store, nowMs: NOW },
+    );
+    const session = ((await opened.json()) as { session_token: string }).session_token;
+    await store.recordCheckout({
+      affiliateCode: "otherana",
+      checkoutSessionId: "cs_test_b22ZZvgXRaOZ74aqR7RTOSRilVqWqi5XSn0X1aXKP3aoALeWvkA1O1T33v",
+      purchaseId: "purchase-2",
+      paymentIntentId: "pi_test_other01",
+      amountTotalCents: 1290,
+      amountTaxCents: 0,
+    });
+    const me = await handleAffiliateMe(
+      new Request("https://example.com/v1/affiliates/me", {
+        headers: { Authorization: `Bearer ${session}` },
+      }),
+      env,
+      { store, nowMs: NOW },
+    );
+    const view = (await me.json()) as { code: string; commissions: Array<{ commission_cents: number | null }> };
+    expect(view.code).toBe("salonana");
+    expect(view.commissions).toEqual([]);
+    const closed = await handleAffiliateChoice(
+      new Request("https://example.com/v1/affiliates/choice", {
+        method: "POST",
+        body: JSON.stringify({ choice: "accept", code: "salonana" }),
+      }),
+      pilotEnv({ AFFILIATE_PILOT_ENABLED: undefined }),
+      { store },
+    );
+    expect(closed.status).toBe(404);
+    const tooSoon = await handleAffiliateAdminPayout(
+      new Request("https://example.com/v1/admin/affiliates/payouts", {
+        method: "POST",
+        headers: { Authorization: "Bearer stage-admin-test" },
+        body: JSON.stringify({ affiliate_id: "aff-2", commission_ids: ["com-1"], amount_cents: 258 }),
+      }),
+      env,
+      { store, nowMs: NOW },
+    );
+    expect(tooSoon.status).toBe(409);
+  });
+
+  it("pays only the selected commissions when the amount matches exactly", async () => {
+    const store = createMemoryAffiliateStore();
+    await store.createPartner({
+      code: "salonana",
+      displayName: "Salon Ana",
+      contactEmail: "ana@example.com",
+      locale: "hr",
+    });
+    await store.recordCheckout({
+      affiliateCode: "salonana",
+      checkoutSessionId: SESSION_ID,
+      purchaseId: "purchase-1",
+      paymentIntentId: "pi_test_affiliate01",
+      amountTotalCents: 490,
+      amountTaxCents: 98,
+    });
+    await store.recordCheckout({
+      affiliateCode: "salonana",
+      checkoutSessionId: "cs_test_b22ZZvgXRaOZ74aqR7RTOSRilVqWqi5XSn0X1aXKP3aoALeWvkA1O1T33v",
+      purchaseId: "purchase-2",
+      paymentIntentId: "pi_test_affiliate02",
+      amountTotalCents: 1290,
+      amountTaxCents: 0,
+    });
+    const readyAt = NOW - 15 * DAY;
+    store.commissions[0].createdAtMs = readyAt;
+    store.commissions[1].createdAtMs = readyAt;
+    const env = pilotEnv();
+    const mismatch = await handleAffiliateAdminPayout(
+      new Request("https://example.com/v1/admin/affiliates/payouts", {
+        method: "POST",
+        headers: { Authorization: "Bearer stage-admin-test" },
+        body: JSON.stringify({
+          affiliate_id: "aff-1",
+          commission_ids: ["com-1", "com-2"],
+          amount_cents: 78,
+        }),
+      }),
+      env,
+      { store, nowMs: NOW },
+    );
+    expect(mismatch.status).toBe(409);
+    expect(store.commissions.map((row) => row.status)).toEqual(["accrued", "accrued"]);
+    expect(store.payouts).toHaveLength(0);
+
+    store.failPayouts = 1;
+    const failed = await handleAffiliateAdminPayout(
+      new Request("https://example.com/v1/admin/affiliates/payouts", {
+        method: "POST",
+        headers: { Authorization: "Bearer stage-admin-test" },
+        body: JSON.stringify({
+          affiliate_id: "aff-1",
+          commission_ids: ["com-1"],
+          amount_cents: 78,
+        }),
+      }),
+      env,
+      { store, nowMs: NOW },
+    );
+    expect(failed.status).toBe(500);
+    expect(store.commissions[0].status).toBe("accrued");
+    expect(store.payouts).toHaveLength(0);
+
+    const paid = await handleAffiliateAdminPayout(
+      new Request("https://example.com/v1/admin/affiliates/payouts", {
+        method: "POST",
+        headers: { Authorization: "Bearer stage-admin-test" },
+        body: JSON.stringify({
+          affiliate_id: "aff-1",
+          commission_ids: ["com-1"],
+          amount_cents: 78,
+        }),
+      }),
+      env,
+      { store, nowMs: NOW },
+    );
+    expect(paid.status).toBe(200);
+    expect(store.commissions.map((row) => row.status)).toEqual(["paid", "accrued"]);
+    expect(store.payouts).toEqual([{ affiliateId: "aff-1", amountCents: 78, commissionIds: ["com-1"] }]);
+
+    const again = await handleAffiliateAdminPayout(
+      new Request("https://example.com/v1/admin/affiliates/payouts", {
+        method: "POST",
+        headers: { Authorization: "Bearer stage-admin-test" },
+        body: JSON.stringify({
+          affiliate_id: "aff-1",
+          commission_ids: ["com-1"],
+          amount_cents: 78,
+        }),
+      }),
+      env,
+      { store, nowMs: NOW },
+    );
+    expect(again.status).toBe(409);
+    expect(store.payouts).toHaveLength(1);
+    expect(store.commissions[1].status).toBe("accrued");
+  });
+
+  it("acknowledges an unlinkable refund without retrying or changing a commission", async () => {
+    const store = createMemoryAffiliateStore();
+    await store.createPartner({
+      code: "salonana",
+      displayName: "Salon Ana",
+      contactEmail: "ana@example.com",
+      locale: "hr",
+    });
+    await store.recordCheckout({
+      affiliateCode: "salonana",
+      checkoutSessionId: SESSION_ID,
+      purchaseId: "purchase-1",
+      paymentIntentId: "pi_test_affiliate01",
+      amountTotalCents: 490,
+      amountTaxCents: 98,
+    });
+    let refunds = 0;
+    let fulfilledCalls = 0;
+    const original = store.applyRefund.bind(store);
+    store.applyRefund = async (input) => {
+      refunds += 1;
+      return original(input);
+    };
+    const deps = {
+      affiliateStore: store,
+      verify: async (raw: string, header: string, secret: string) =>
+        Stripe.webhooks.constructEventAsync(raw, header, secret, undefined, cryptoProvider),
+      retrieveSession: async () => paidSession(),
+      fulfill: async () => {
+        fulfilledCalls += 1;
+        return fulfilled();
+      },
+    };
+    const missingIntent = JSON.stringify({
+      id: "evt_affiliateRefundMissing",
+      object: "event",
+      type: "charge.refunded",
+      livemode: false,
+      data: { object: { object: "charge", amount: 490, amount_refunded: 100 } },
+    });
+    const acknowledged = await handleStripeWebhook(
+      new Request("https://example.com/v1/webhooks/stripe", {
+        method: "POST",
+        headers: { "stripe-signature": await sign(missingIntent) },
+        body: missingIntent,
+      }),
+      pilotEnv(),
+      deps,
+    );
+    expect(acknowledged.status).toBe(200);
+    expect(refunds).toBe(0);
+    expect(fulfilledCalls).toBe(0);
+    expect(store.commissions[0].status).toBe("accrued");
+
+    const expanded = JSON.stringify({
+      id: "evt_affiliateRefundExpanded",
+      object: "event",
+      type: "charge.refunded",
+      livemode: false,
+      data: {
+        object: {
+          object: "charge",
+          payment_intent: { id: "pi_test_affiliate01", object: "payment_intent" },
+          amount_refunded: 50,
+        },
+      },
+    });
+    const applied = await handleStripeWebhook(
+      new Request("https://example.com/v1/webhooks/stripe", {
+        method: "POST",
+        headers: { "stripe-signature": await sign(expanded) },
+        body: expanded,
+      }),
+      pilotEnv(),
+      deps,
+    );
+    expect(applied.status).toBe(200);
+    expect(refunds).toBe(1);
+    expect(store.commissions[0].status).toBe("voided");
+    const repeated = await handleStripeWebhook(
+      new Request("https://example.com/v1/webhooks/stripe", {
+        method: "POST",
+        headers: { "stripe-signature": await sign(expanded) },
+        body: expanded,
+      }),
+      pilotEnv(),
+      deps,
+    );
+    expect(repeated.status).toBe(200);
+    expect(store.commissions[0].status).toBe("voided");
+
+    store.applyRefund = async () => {
+      throw new Error("affiliate_store_down");
+    };
+    const retryable = await handleStripeWebhook(
+      new Request("https://example.com/v1/webhooks/stripe", {
+        method: "POST",
+        headers: { "stripe-signature": await sign(expanded) },
+        body: expanded,
+      }),
+      pilotEnv(),
+      deps,
+    );
+    expect(retryable.status).toBe(500);
+    expect((await retryable.json()) as { error: string }).toMatchObject({
+      error: "affiliate_adjustment_unrecorded",
+    });
+    expect(store.commissions[0].status).toBe("voided");
+
+    const unsupported = JSON.stringify({
+      id: "evt_affiliateUnsupported",
+      object: "event",
+      type: "customer.created",
+      livemode: false,
+      data: { object: { object: "customer", id: "cus_test" } },
+    });
+    const rejected = await handleStripeWebhook(
+      new Request("https://example.com/v1/webhooks/stripe", {
+        method: "POST",
+        headers: { "stripe-signature": "t=1,v1=deadbeef" },
+        body: unsupported,
+      }),
+      pilotEnv(),
+      deps,
+    );
+    expect(rejected.status).toBe(400);
+    const unknown = await handleStripeWebhook(
+      new Request("https://example.com/v1/webhooks/stripe", {
+        method: "POST",
+        headers: { "stripe-signature": await sign(unsupported) },
+        body: unsupported,
+      }),
+      pilotEnv(),
+      deps,
+    );
+    expect(unknown.status).toBe(400);
+    expect(fulfilledCalls).toBe(0);
+  });
+
+  it("sends the partner login link through the injected mailer and keeps it out of the response", async () => {
+    const store = createMemoryAffiliateStore();
+    await store.createPartner({
+      code: "salonana",
+      displayName: "Salon Ana",
+      contactEmail: "ana@example.com",
+      locale: "hr",
+    });
+    const sent: Array<{ to: string; subject: string; text: string; html: string }> = [];
+    const response = await handleAffiliateLoginRequest(
+      new Request("https://example.com/v1/affiliates/login/request", {
+        method: "POST",
+        body: JSON.stringify({ email: "ana@example.com" }),
+      }),
+      pilotEnv(),
+      {
+        store,
+        nowMs: NOW,
+        sendLogin: async (_env, message) => {
+          sent.push(message);
+          return { ok: true, providerMessageId: "mock", errorSummary: null, httpStatus: 200 };
+        },
+      },
+    );
+    const body = await response.json();
+    expect(body).toEqual({ ok: true });
+    expect(JSON.stringify(body)).not.toContain("token");
+    expect(sent).toHaveLength(1);
+    expect(sent[0].to).toBe("ana@example.com");
+    expect(sent[0].text).toContain("/letter-vault/affiliate/?token=");
+    expect(sent[0].text).not.toContain("/v1/affiliates/login/consume");
+    const silent = await deliverAffiliateLoginLink(
+      pilotEnv({ RESEND_API_KEY: undefined }),
+      { to: "ana@example.com", locale: "en", token: "one-time" },
+    );
+    expect(silent.ok).toBe(false);
+    const closed = await handleAffiliateLoginRequest(
+      new Request("https://example.com/v1/affiliates/login/request", {
+        method: "POST",
+        body: JSON.stringify({ email: "ana@example.com" }),
+      }),
+      pilotEnv({ AFFILIATE_PILOT_ENABLED: undefined, VAULT_ENV: "production" }),
+      {
+        store,
+        sendLogin: async () => {
+          throw new Error("mailer must not run");
+        },
+      },
+    );
+    expect(closed.status).toBe(404);
+  });
+});

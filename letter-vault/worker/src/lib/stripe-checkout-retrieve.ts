@@ -19,6 +19,11 @@ export type RetrievedCheckoutSession = {
   locale: string | null;
   /** Purchaser UI language from session metadata (en|hr), if set at checkout. */
   metadata_ui_locale: string | null;
+  /** Server-written partner code. Absent when the pilot is off or the buyer declined. */
+  metadata_affiliate_code?: string | null;
+  /** Stripe total_details.amount_tax. Null means Stripe did not report tax. */
+  amount_tax?: number | null;
+  payment_intent_id?: string | null;
 };
 
 export async function retrieveStripeCheckoutSession(
@@ -42,6 +47,18 @@ export async function retrieveStripeCheckoutSession(
     typeof meta.ui_locale === "string" && meta.ui_locale.trim() !== ""
       ? meta.ui_locale.trim()
       : null;
+  const affiliateCode =
+    typeof meta.affiliate_code === "string" && meta.affiliate_code.trim() !== ""
+      ? meta.affiliate_code.trim().toLowerCase()
+      : null;
+  const reportedTax = session.total_details?.amount_tax;
+  const paymentIntent = session.payment_intent;
+  const paymentIntentId =
+    typeof paymentIntent === "string"
+      ? paymentIntent
+      : paymentIntent && typeof paymentIntent === "object" && "id" in paymentIntent
+        ? paymentIntent.id
+        : null;
   return {
     id: session.id,
     livemode: session.livemode,
@@ -55,5 +72,8 @@ export async function retrieveStripeCheckoutSession(
     line_items: session.line_items ?? null,
     locale: typeof session.locale === "string" ? session.locale : null,
     metadata_ui_locale: metaUi,
+    metadata_affiliate_code: affiliateCode,
+    amount_tax: typeof reportedTax === "number" ? reportedTax : null,
+    payment_intent_id: paymentIntentId,
   };
 }

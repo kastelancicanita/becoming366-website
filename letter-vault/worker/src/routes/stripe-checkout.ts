@@ -1,12 +1,24 @@
 import Stripe from "stripe";
 import type { Env } from "../env";
-import { getVaultEnvironment } from "../env";
+import { hasSupabaseConfig, getVaultEnvironment } from "../env";
 import { jsonResponse } from "../lib/access-response";
+import {
+  readAffiliateTokenFromBody,
+  readAttributionToken,
+} from "../lib/affiliate-attribution";
+import { affiliatePilotEnabled } from "../lib/affiliate-pilot";
 import { prepareStripeCheckoutSession } from "../lib/stripe-checkout-session";
+import { isActiveAffiliateCode } from "../db/affiliates";
 
 export type StripeCheckoutCreator = (
   params: Stripe.Checkout.SessionCreateParams,
 ) => Promise<{ url: string | null }>;
+
+export type StripeCheckoutDependencies = {
+  createSession?: StripeCheckoutCreator;
+  partnerActive?: (code: string) => Promise<boolean>;
+  nowMs?: number;
+};
 
 function isHostedCheckoutUrl(url: string): boolean {
   try {
@@ -36,7 +48,7 @@ async function createStripeCheckoutSession(
 export async function handleStripeCheckoutSession(
   request: Request,
   env: Env,
-  deps?: { createSession?: StripeCheckoutCreator },
+  deps?: StripeCheckoutDependencies,
 ): Promise<Response> {
   let body: unknown;
   try {
@@ -48,6 +60,21 @@ export async function handleStripeCheckoutSession(
   const prepared = prepareStripeCheckoutSession(env, getVaultEnvironment(env), body);
   if (!prepared.ok) {
     return jsonResponse({ error: prepared.reason }, prepared.status);
+  }
+
+  if (affiliatePilotEnabled(env)) {
+    const token = readAffiliateTokenFromBody(body);
+    const secret = env.AFFILIATE_ATTRIBUTION_SECRET?.trim() ?? "";
+    const code = token ? await readAttributionToken(secret, token, deps?.nowMs ?? Date.now()) : null;
+    const partnerActive =
+      deps?.partnerActive ??
+      (hasSupabaseConfig(env) ? (value: string) => isActiveAffiliateCode(env, value) : async () => false);
+    if (code && (await partnerActive(code)) && prepared.params.metadata) {
+      prepared.params = {
+        ...prepared.params,
+        metadata: { ...prepared.params.metadata, affiliate_code: code },
+      };
+    }
   }
 
   const createSession =

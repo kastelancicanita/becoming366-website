@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Affiliate — The Letter Vault</title>
+  <style>
+    body { margin: 0; font-family: Georgia, serif; background: #faf7f2; color: #2a2826; }
+    main { max-width: 40rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+    button, input { font: inherit; }
+    button { margin-right: 0.5rem; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 0.4rem 0; border-bottom: 1px solid #e4ddd4; }
+    .switch { float: right; }
+  </style>
+</head>
+<body>
+  <main>
+    <button class="switch" type="button" id="lang">EN</button>
+    <h1 id="title">Partnerska ploča</h1>
+    <form id="login">
+      <label id="email-label" for="email">E-mail</label>
+      <input id="email" type="email" autocomplete="username" required>
+      <button type="submit" id="send">Pošalji prijavu</button>
+    </form>
+    <form id="consume" hidden>
+      <label id="token-label" for="token">Jednokratna poveznica</label>
+      <input id="token" required>
+      <button type="submit" id="open">Otvori</button>
+    </form>
+    <section id="board" hidden>
+      <p id="partner"></p>
+      <table>
+        <thead>
+          <tr><th id="col-status">Status</th><th id="col-base">Osnovica</th><th id="col-commission">Provizija</th></tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </section>
+  </main>
+  <script>
+    var lang = "hr";
+    var sessionToken = "";
+    var copy = {
+      hr: { title: "Partnerska ploča", email: "E-mail", send: "Pošalji prijavu", token: "Jednokratna poveznica", open: "Otvori", status: "Status", base: "Osnovica", commission: "Provizija", sent: "Ako je adresa registrirana, poveznica je spremna." },
+      en: { title: "Partner dashboard", email: "Email", send: "Send login link", token: "One-time link", open: "Open", status: "Status", base: "Base", commission: "Commission", sent: "If the address is registered, the link is ready." }
+    };
+    function text() { return copy[lang]; }
+    function paint() {
+      var t = text();
+      document.getElementById("title").textContent = t.title;
+      document.getElementById("email-label").textContent = t.email;
+      document.getElementById("send").textContent = t.send;
+      document.getElementById("token-label").textContent = t.token;
+      document.getElementById("open").textContent = t.open;
+      document.getElementById("col-status").textContent = t.status;
+      document.getElementById("col-base").textContent = t.base;
+      document.getElementById("col-commission").textContent = t.commission;
+      document.getElementById("lang").textContent = lang === "hr" ? "EN" : "HR";
+      document.documentElement.lang = lang;
+    }
+    document.getElementById("lang").addEventListener("click", function () {
+      lang = lang === "hr" ? "en" : "hr";
+      paint();
+    });
+    document.getElementById("login").addEventListener("submit", function (event) {
+      event.preventDefault();
+      fetch("/v1/affiliates/login/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: document.getElementById("email").value })
+      }).then(function () {
+        document.getElementById("consume").hidden = false;
+      });
+    });
+    document.getElementById("consume").addEventListener("submit", function (event) {
+      event.preventDefault();
+      var token = new URL(document.getElementById("token").value, window.location.origin).searchParams.get("token") || document.getElementById("token").value;
+      fetch("/v1/affiliates/login/consume?token=" + encodeURIComponent(token))
+        .then(function (response) { return response.json(); })
+        .then(function (body) {
+          sessionToken = body.session_token || "";
+          return fetch("/v1/affiliates/me", { headers: { Authorization: "Bearer " + sessionToken } });
+        })
+        .then(function (response) { return response.json(); })
+        .then(function (body) {
+          document.getElementById("board").hidden = false;
+          document.getElementById("partner").textContent = body.display_name + " · " + body.code;
+          var rows = document.getElementById("rows");
+          rows.textContent = "";
+          (body.commissions || []).forEach(function (item) {
+            var tr = document.createElement("tr");
+            [item.status, item.base_cents, item.commission_cents].forEach(function (value) {
+              var td = document.createElement("td");
+              td.textContent = value == null ? "—" : String(value);
+              tr.appendChild(td);
+            });
+            rows.appendChild(tr);
+          });
+        });
+    });
+    paint();
+    try {
+      var incoming = new URL(window.location.href).searchParams.get("token");
+      if (incoming) {
+        document.getElementById("token").value = incoming;
+        document.getElementById("consume").hidden = false;
+        history.replaceState({}, "", window.location.pathname);
+      }
+    } catch (error) {
+      /* The form still accepts a pasted link. */
+    }
+  </script>
+</body>
+</html>

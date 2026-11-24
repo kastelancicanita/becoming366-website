@@ -102,6 +102,17 @@ import {
 } from "./routes/webhooks";
 import { handleStripeWebhook } from "./routes/stripe-webhook";
 import { handleStripeCheckoutSession } from "./routes/stripe-checkout";
+import {
+  handleAffiliateChoice,
+  handleAffiliateLoginConsume,
+  handleAffiliateLoginRequest,
+  handleAffiliateMe,
+} from "./routes/affiliates";
+import {
+  handleAffiliateAdminCreate,
+  handleAffiliateAdminList,
+  handleAffiliateAdminPayout,
+} from "./routes/affiliate-admin";
 import { handleContractWithdrawal } from "./routes/contract-withdrawal";
 import { isCronSchedulerEnvironment } from "./lib/cron-scheduler-env";
 import { runRetentionCleanupJob } from "./retention/cleanup";
@@ -197,6 +208,27 @@ const worker = {
 
     if (pathname === "/v1/checkout/session" && request.method === "POST") {
       return withCors(await handleStripeCheckoutSession(request, env), request);
+    }
+    if (pathname === "/v1/affiliates/choice" && request.method === "POST") {
+      return withCors(await handleAffiliateChoice(request, env), request);
+    }
+    if (pathname === "/v1/affiliates/login/request" && request.method === "POST") {
+      return withCors(await handleAffiliateLoginRequest(request, env), request);
+    }
+    if (pathname === "/v1/affiliates/login/consume" && request.method === "GET") {
+      return withCors(await handleAffiliateLoginConsume(request, env), request);
+    }
+    if (pathname === "/v1/affiliates/me" && request.method === "GET") {
+      return withCors(await handleAffiliateMe(request, env), request);
+    }
+    if (pathname === "/v1/admin/affiliates" && request.method === "POST") {
+      return handleAffiliateAdminCreate(request, env);
+    }
+    if (pathname === "/v1/admin/affiliates" && request.method === "GET") {
+      return handleAffiliateAdminList(request, env);
+    }
+    if (pathname === "/v1/admin/affiliates/payouts" && request.method === "POST") {
+      return handleAffiliateAdminPayout(request, env);
     }
     if (pathname === "/v1/contract-withdrawal" && request.method === "POST") {
       return withCors(await handleContractWithdrawal(request, env), request);
