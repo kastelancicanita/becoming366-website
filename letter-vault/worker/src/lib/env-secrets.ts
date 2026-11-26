@@ -26,6 +26,15 @@ export function requireAdminToken(request: Request, env: Env): boolean {
   return bearer === expected;
 }
 
+/** Affiliate admin routes only. Bearer or raw Authorization. */
+export function requireAffiliateAdminToken(request: Request, env: Env): boolean {
+  const expected = env.LETTER_VAULT_AFFILIATE_ADMIN_TOKEN?.trim();
+  if (!expected) return false;
+  const header = request.headers.get("Authorization")?.trim() ?? "";
+  const presented = header.startsWith("Bearer ") ? header.slice(7).trim() : header;
+  return presented === expected;
+}
+
 /** Production ops routes (X-Letter-Vault-Staging-Admin header — legacy name). */
 export function requireProductionAdmin(request: Request, env: Env): boolean {
   const token = env.LETTER_VAULT_PRODUCTION_ADMIN_TOKEN?.trim();

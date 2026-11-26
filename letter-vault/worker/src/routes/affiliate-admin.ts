@@ -1,5 +1,5 @@
 import type { Env } from "../env";
-import { requireAdminToken } from "../lib/env-secrets";
+import { requireAffiliateAdminToken } from "../lib/env-secrets";
 import { jsonResponse } from "../lib/access-response";
 import { AFFILIATE_PAYOUT_MINIMUM_CENTS } from "../lib/affiliate-commission";
 import { affiliatePilotEnabled } from "../lib/affiliate-pilot";
@@ -24,7 +24,7 @@ export async function handleAffiliateAdminCreate(
   deps?: AffiliateAdminDeps,
 ): Promise<Response> {
   if (!affiliatePilotEnabled(env)) return disabled();
-  if (!requireAdminToken(request, env)) return jsonResponse({ error: "affiliate_admin_unauthorized" }, 401);
+  if (!requireAffiliateAdminToken(request, env)) return jsonResponse({ error: "affiliate_admin_unauthorized" }, 401);
   let body: unknown;
   try {
     body = await request.json();
@@ -57,7 +57,7 @@ export async function handleAffiliateAdminList(
   deps?: AffiliateAdminDeps,
 ): Promise<Response> {
   if (!affiliatePilotEnabled(env)) return disabled();
-  if (!requireAdminToken(request, env)) return jsonResponse({ error: "affiliate_admin_unauthorized" }, 401);
+  if (!requireAffiliateAdminToken(request, env)) return jsonResponse({ error: "affiliate_admin_unauthorized" }, 401);
   const store = storeFor(env, deps);
   const partners = await store.listPartners();
   const rows = [];
@@ -87,7 +87,7 @@ export async function handleAffiliateAdminPayout(
   deps?: AffiliateAdminDeps,
 ): Promise<Response> {
   if (!affiliatePilotEnabled(env)) return disabled();
-  if (!requireAdminToken(request, env)) return jsonResponse({ error: "affiliate_admin_unauthorized" }, 401);
+  if (!requireAffiliateAdminToken(request, env)) return jsonResponse({ error: "affiliate_admin_unauthorized" }, 401);
   let body: unknown;
   try {
     body = await request.json();

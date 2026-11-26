@@ -18,7 +18,9 @@ import {
   commissionStatusAfterRefund,
 } from "../src/lib/affiliate-commission";
 import { affiliatePilotEnabled } from "../src/lib/affiliate-pilot";
-import { handleAffiliateAdminCreate, handleAffiliateAdminPayout } from "../src/routes/affiliate-admin";
+import { getAccessPepper } from "../src/lib/env-secrets";
+import { handleAffiliateAdminCreate, handleAffiliateAdminList, handleAffiliateAdminPayout } from "../src/routes/affiliate-admin";
+import { handleManagementTestMintToken } from "../src/routes/management";
 import {
   handleAffiliateChoice,
   handleAffiliateLoginConsume,
@@ -31,6 +33,8 @@ import { handleStripeWebhook } from "../src/routes/stripe-webhook";
 import type { StripeFulfillmentResult } from "../src/lib/stripe-purchase-fulfillment";
 
 const SECRET = "affiliate_test_secret_not_real";
+const AFFILIATE_ADMIN = "affiliate-admin-test";
+const STAGING_ADMIN = "stage-admin-test";
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.parse("2026-11-24T00:00:00.000Z");
 const SESSION_ID = "cs_test_a11YYufWQzNY63zpQ6QSNRQhkUpVph4WRmzW0zWJO2znZKdVujZ0N0S22u";
@@ -48,7 +52,8 @@ function pilotEnv(overrides: Partial<Env> = {}): Env {
     STRIPE_PRICE_SINGLE: PRICE,
     STRIPE_PRICE_FREE_COLLECTION: "price_TestFreeCollection01",
     LETTER_VAULT_UI_BASE_URL: "https://preview.example",
-    LETTER_VAULT_STAGING_ADMIN_TOKEN: "stage-admin-test",
+    LETTER_VAULT_STAGING_ADMIN_TOKEN: STAGING_ADMIN,
+    LETTER_VAULT_AFFILIATE_ADMIN_TOKEN: AFFILIATE_ADMIN,
     ...overrides,
   };
 }
@@ -414,7 +419,7 @@ describe("affiliate pilot", () => {
     const created = await handleAffiliateAdminCreate(
       new Request("https://example.com/v1/admin/affiliates", {
         method: "POST",
-        headers: { Authorization: "Bearer stage-admin-test" },
+        headers: { Authorization: `Bearer ${AFFILIATE_ADMIN}` },
         body: JSON.stringify({ code: "salonana", display_name: "Salon Ana", contact_email: "ana@example.com" }),
       }),
       env,
@@ -479,13 +484,83 @@ describe("affiliate pilot", () => {
     const tooSoon = await handleAffiliateAdminPayout(
       new Request("https://example.com/v1/admin/affiliates/payouts", {
         method: "POST",
-        headers: { Authorization: "Bearer stage-admin-test" },
+        headers: { Authorization: `Bearer ${AFFILIATE_ADMIN}` },
         body: JSON.stringify({ affiliate_id: "aff-2", commission_ids: ["com-1"], amount_cents: 258 }),
       }),
       env,
       { store, nowMs: NOW },
     );
     expect(tooSoon.status).toBe(409);
+  });
+
+  it("keeps affiliate admin authorization separate from staging administration", async () => {
+    const store = createMemoryAffiliateStore();
+    const env = pilotEnv();
+    const list = (authorization: string | undefined, current: Env = env) =>
+      handleAffiliateAdminList(
+        new Request("https://example.com/v1/admin/affiliates", {
+          headers: authorization ? { Authorization: authorization } : {},
+        }),
+        current,
+        { store },
+      );
+    const reject = async (route: "create" | "payout", authorization: string, current: Env = env) => {
+      const path = route === "create" ? "/v1/admin/affiliates" : "/v1/admin/affiliates/payouts";
+      const handler = route === "create" ? handleAffiliateAdminCreate : handleAffiliateAdminPayout;
+      const response = await handler(
+        new Request(`https://example.com${path}`, {
+          method: "POST",
+          headers: { Authorization: authorization },
+          body: "{}",
+        }),
+        current,
+        { store },
+      );
+      expect(response.status).toBe(401);
+      expect(store.partners).toHaveLength(0);
+      expect(store.payouts).toHaveLength(0);
+    };
+
+    expect((await list(undefined)).status).toBe(401);
+    expect((await list(`Bearer ${STAGING_ADMIN}`)).status).toBe(401);
+    expect((await list("Bearer wrong-token")).status).toBe(401);
+    expect((await list(AFFILIATE_ADMIN, pilotEnv({ LETTER_VAULT_AFFILIATE_ADMIN_TOKEN: undefined }))).status).toBe(401);
+    expect((await list(`Bearer ${AFFILIATE_ADMIN}`, pilotEnv({ LETTER_VAULT_AFFILIATE_ADMIN_TOKEN: "  " }))).status).toBe(401);
+    await reject("create", `Bearer ${STAGING_ADMIN}`);
+    await reject("payout", `Bearer ${STAGING_ADMIN}`);
+    await reject("create", `Bearer ${AFFILIATE_ADMIN}`, pilotEnv({ LETTER_VAULT_AFFILIATE_ADMIN_TOKEN: undefined }));
+
+    const opened = await list(`Bearer ${AFFILIATE_ADMIN}`);
+    expect(opened.status).toBe(200);
+    expect(await opened.json()).toEqual({ partners: [], payout_minimum_cents: 0 });
+    expect((await list(AFFILIATE_ADMIN)).status).toBe(200);
+
+    expect(getAccessPepper(env)).toBe(STAGING_ADMIN);
+    expect(getAccessPepper(pilotEnv({ LETTER_VAULT_AFFILIATE_ADMIN_TOKEN: "different-affiliate-admin" }))).toBe(STAGING_ADMIN);
+    expect(() => getAccessPepper(pilotEnv({ LETTER_VAULT_STAGING_ADMIN_TOKEN: undefined }))).toThrow(
+      "access_pepper_not_configured",
+    );
+
+    const blocked = await handleManagementTestMintToken(
+      new Request("https://example.com/v1/staging/management/test/mint-token", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${AFFILIATE_ADMIN}`, "Content-Type": "application/json" },
+        body: "{}",
+      }),
+      env,
+    );
+    expect(blocked.status).toBe(401);
+    expect(await blocked.json()).toMatchObject({ error: "access_denied" });
+
+    const stillOpen = await handleManagementTestMintToken(
+      new Request("https://example.com/v1/staging/management/test/mint-token", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${STAGING_ADMIN}`, "Content-Type": "application/json" },
+        body: "{}",
+      }),
+      env,
+    );
+    expect(stillOpen.status).toBe(400);
   });
 
   it("pays only the selected commissions when the amount matches exactly", async () => {
@@ -519,7 +594,7 @@ describe("affiliate pilot", () => {
     const mismatch = await handleAffiliateAdminPayout(
       new Request("https://example.com/v1/admin/affiliates/payouts", {
         method: "POST",
-        headers: { Authorization: "Bearer stage-admin-test" },
+        headers: { Authorization: `Bearer ${AFFILIATE_ADMIN}` },
         body: JSON.stringify({
           affiliate_id: "aff-1",
           commission_ids: ["com-1", "com-2"],
@@ -537,7 +612,7 @@ describe("affiliate pilot", () => {
     const failed = await handleAffiliateAdminPayout(
       new Request("https://example.com/v1/admin/affiliates/payouts", {
         method: "POST",
-        headers: { Authorization: "Bearer stage-admin-test" },
+        headers: { Authorization: `Bearer ${AFFILIATE_ADMIN}` },
         body: JSON.stringify({
           affiliate_id: "aff-1",
           commission_ids: ["com-1"],
@@ -554,7 +629,7 @@ describe("affiliate pilot", () => {
     const paid = await handleAffiliateAdminPayout(
       new Request("https://example.com/v1/admin/affiliates/payouts", {
         method: "POST",
-        headers: { Authorization: "Bearer stage-admin-test" },
+        headers: { Authorization: `Bearer ${AFFILIATE_ADMIN}` },
         body: JSON.stringify({
           affiliate_id: "aff-1",
           commission_ids: ["com-1"],
@@ -571,7 +646,7 @@ describe("affiliate pilot", () => {
     const again = await handleAffiliateAdminPayout(
       new Request("https://example.com/v1/admin/affiliates/payouts", {
         method: "POST",
-        headers: { Authorization: "Bearer stage-admin-test" },
+        headers: { Authorization: `Bearer ${AFFILIATE_ADMIN}` },
         body: JSON.stringify({
           affiliate_id: "aff-1",
           commission_ids: ["com-1"],

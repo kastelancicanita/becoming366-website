@@ -61,6 +61,11 @@ export interface Env {
   AFFILIATE_PILOT_ENABLED?: string;
   /** HMAC secret for signed referral tokens. Never commit a real value. */
   AFFILIATE_ATTRIBUTION_SECRET?: string;
+  /**
+   * Affiliate admin routes only. Never an access-code pepper, session secret,
+   * or substitute for LETTER_VAULT_STAGING_ADMIN_TOKEN.
+   */
+  LETTER_VAULT_AFFILIATE_ADMIN_TOKEN?: string;
   /** Staging preview UI base for management magic-link redirects (no trailing slash). */
   LETTER_VAULT_UI_BASE_URL?: string;
   /**
