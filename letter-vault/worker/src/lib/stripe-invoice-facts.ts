@@ -146,7 +146,7 @@ function paymentIntentId(value: unknown): string | null {
     typeof value === "string" ? value : value != null && typeof value === "object"
       ? (value as { id?: unknown }).id
       : null;
-  return typeof candidate === "string" && /^pi_(test|live)_[A-Za-z0-9]+$/.test(candidate)
+  return typeof candidate === "string" && /^pi_[A-Za-z0-9]+$/.test(candidate)
     ? candidate
     : null;
 }

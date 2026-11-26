@@ -18,6 +18,7 @@ import {
   commissionStatusAfterRefund,
 } from "../src/lib/affiliate-commission";
 import { affiliatePilotEnabled } from "../src/lib/affiliate-pilot";
+import { welcomeEmailIdempotencyKey } from "../src/lib/idempotency-keys";
 import { getAccessPepper } from "../src/lib/env-secrets";
 import { handleAffiliateAdminCreate, handleAffiliateAdminList, handleAffiliateAdminPayout } from "../src/routes/affiliate-admin";
 import { handleManagementTestMintToken } from "../src/routes/management";
@@ -30,7 +31,13 @@ import {
 import { handleStripeCheckoutSession } from "../src/routes/stripe-checkout";
 import type { RetrievedCheckoutSession } from "../src/lib/stripe-checkout-retrieve";
 import { handleStripeWebhook } from "../src/routes/stripe-webhook";
-import type { StripeFulfillmentResult } from "../src/lib/stripe-purchase-fulfillment";
+import {
+  fulfillStripePurchase,
+  type StripeEntitlementRow,
+  type StripeFulfillmentResult,
+  type StripeFulfillmentStore,
+  type StripePurchaseRow,
+} from "../src/lib/stripe-purchase-fulfillment";
 
 const SECRET = "affiliate_test_secret_not_real";
 const AFFILIATE_ADMIN = "affiliate-admin-test";
@@ -130,6 +137,101 @@ async function sign(payload: string) {
     timestamp: Math.floor(Date.now() / 1000),
     cryptoProvider,
   });
+}
+
+function trackedFulfillment() {
+  const purchases = new Map<string, StripePurchaseRow>();
+  const entitlements = new Map<string, StripeEntitlementRow>();
+  const events = new Map<string, { status: "received" | "fulfilled" }>();
+  const notices = new Map<string, "sent">();
+  const counts = { entitlements: 0, welcomes: 0, recoveries: 0, accessCodes: 0 };
+  const store: StripeFulfillmentStore = {
+    async insertPurchase(row) {
+      const existing = [...purchases.values()].find((item) => item.checkout_session_id === row.checkout_session_id);
+      if (existing) return { ok: false, reason: "duplicate" };
+      const purchase: StripePurchaseRow = {
+        id: "purchase-1",
+        checkout_session_id: row.checkout_session_id,
+        processing_status: "received",
+        entitlement_id: null,
+        price_id: row.price_id,
+        product_type: row.product_type,
+        collection_mechanism: row.collection_mechanism,
+        letters_allowed: row.letters_allowed,
+        customer_email: row.customer_email,
+      };
+      purchases.set(purchase.id, purchase);
+      return { ok: true, purchase };
+    },
+    async getPurchase(checkoutSessionId) {
+      return [...purchases.values()].find((item) => item.checkout_session_id === checkoutSessionId) ?? null;
+    },
+    async insertEvent(row) {
+      if (events.has(row.stripe_event_id)) return { ok: false, reason: "duplicate" };
+      events.set(row.stripe_event_id, { status: "received" });
+      return { ok: true };
+    },
+    async markEventFulfilled(stripeEventId) {
+      const event = events.get(stripeEventId);
+      if (!event) throw new Error("event_missing");
+      event.status = "fulfilled";
+    },
+    async insertEntitlement(row) {
+      if (entitlements.has(row.external_order_ref)) return { ok: false, reason: "duplicate" };
+      counts.entitlements += 1;
+      const entitlement: StripeEntitlementRow = {
+        id: "entitlement-1",
+        purchaser_email: row.purchaser_email,
+        product_type: row.product_type,
+        collection_mechanism: row.collection_mechanism,
+        letters_allowed: row.letters_allowed,
+      };
+      entitlements.set(row.external_order_ref, entitlement);
+      return { ok: true, entitlement };
+    },
+    async getEntitlement(externalOrderRef) {
+      return entitlements.get(externalOrderRef) ?? null;
+    },
+    async linkAndFulfill(checkoutSessionId, entitlementId) {
+      const purchase = [...purchases.values()].find((item) => item.checkout_session_id === checkoutSessionId);
+      if (!purchase) throw new Error("purchase_missing");
+      if (purchase.processing_status === "fulfilled" && purchase.entitlement_id === entitlementId) {
+        return "already_fulfilled";
+      }
+      purchase.processing_status = "fulfilled";
+      purchase.entitlement_id = entitlementId;
+      return "fulfilled";
+    },
+  };
+  return {
+    counts,
+    events,
+    notices,
+    purchases,
+    entitlements,
+    fulfill: (input: Parameters<typeof fulfillStripePurchase>[1]) =>
+      fulfillStripePurchase(
+        {
+          store,
+          createAccessCode: () => {
+            counts.accessCodes += 1;
+            return "access-code";
+          },
+          hashAccessCode: async (accessCode) => `hash:${accessCode}`,
+          sendWelcome: async (welcome) => {
+            counts.welcomes += 1;
+            notices.set(welcome.idempotencyKey, "sent");
+            return "sent";
+          },
+          readNotice: async (idempotencyKey) => notices.get(idempotencyKey) ?? null,
+          sendAccessRecovery: async () => {
+            counts.recoveries += 1;
+            return "sent";
+          },
+        },
+        input,
+      ),
+  };
 }
 
 function fulfilled(): StripeFulfillmentResult {
@@ -265,6 +367,7 @@ describe("affiliate pilot", () => {
     });
     store.failInserts = 1;
     let entitlements = 0;
+    let eventMarks = 0;
     const payload = JSON.stringify({
       id: "evt_affiliatePaid01",
       object: "event",
@@ -281,11 +384,14 @@ describe("affiliate pilot", () => {
         paidSession({
           metadata_affiliate_code: "salonana",
           amount_tax: 98,
-          payment_intent_id: "pi_test_affiliate01",
+          payment_intent_id: "pi_3MtwBwLkdIwHu7ix28a3tqPa",
         }),
       fulfill: async (): Promise<StripeFulfillmentResult> => {
         entitlements += entitlements === 0 ? 1 : 0;
         return fulfilled();
+      },
+      markEventFulfilled: async () => {
+        eventMarks += 1;
       },
     };
     const first = await handleStripeWebhook(
@@ -298,6 +404,7 @@ describe("affiliate pilot", () => {
       deps,
     );
     expect(first.status).toBe(500);
+    expect(eventMarks).toBe(0);
     expect(store.commissions).toHaveLength(0);
     const second = await handleStripeWebhook(
       new Request("https://example.com/v1/webhooks/stripe", {
@@ -309,9 +416,14 @@ describe("affiliate pilot", () => {
       deps,
     );
     expect(second.status).toBe(200);
+    expect(eventMarks).toBe(1);
     expect(entitlements).toBe(1);
     expect(store.commissions).toHaveLength(1);
-    expect(store.commissions[0]).toMatchObject({ commissionCents: 78, status: "accrued" });
+    expect(store.commissions[0]).toMatchObject({
+      commissionCents: 78,
+      status: "accrued",
+      paymentIntentId: "pi_3MtwBwLkdIwHu7ix28a3tqPa",
+    });
     const third = await handleStripeWebhook(
       new Request("https://example.com/v1/webhooks/stripe", {
         method: "POST",
@@ -324,6 +436,191 @@ describe("affiliate pilot", () => {
     expect(third.status).toBe(200);
     expect(store.commissions).toHaveLength(1);
     expect(entitlements).toBe(1);
+  });
+
+  it("finishes a missing commission on a repeated paid event without another letter", async () => {
+    const affiliate = createMemoryAffiliateStore();
+    await affiliate.createPartner({
+      code: "pilot01",
+      displayName: "Staging Pilot",
+      contactEmail: "pilot01@example.com",
+      locale: "hr",
+    });
+    affiliate.failInserts = 1;
+    const tracked = trackedFulfillment();
+    const payload = JSON.stringify({
+      id: "evt_affiliateRetry01",
+      object: "event",
+      type: "checkout.session.completed",
+      livemode: false,
+      data: { object: { id: SESSION_ID, object: "checkout.session" } },
+    });
+    const signature = await sign(payload);
+    const deps = {
+      affiliateStore: affiliate,
+      verify: async (raw: string, header: string, secret: string) =>
+        Stripe.webhooks.constructEventAsync(raw, header, secret, undefined, cryptoProvider),
+      retrieveSession: async () =>
+        paidSession({
+          metadata_affiliate_code: "pilot01",
+          amount_tax: 0,
+          payment_intent_id: "pi_3MtwBwLkdIwHu7ix28a3tqPa",
+        }),
+      fulfill: tracked.fulfill,
+      markEventFulfilled: async (eventId: string) => {
+        const event = tracked.events.get(eventId);
+        if (!event) throw new Error("event_missing");
+        event.status = "fulfilled";
+      },
+    };
+    const request = () =>
+      handleStripeWebhook(
+        new Request("https://example.com/v1/webhooks/stripe", {
+          method: "POST",
+          headers: { "stripe-signature": signature },
+          body: payload,
+        }),
+        pilotEnv(),
+        deps,
+      );
+    const failed = await request();
+    expect(failed.status).toBe(500);
+    expect(tracked.events.get("evt_affiliateRetry01")?.status).toBe("received");
+    expect(tracked.counts).toEqual({ entitlements: 1, welcomes: 1, recoveries: 0, accessCodes: 1 });
+    expect(affiliate.commissions).toHaveLength(0);
+
+    const completed = await request();
+    expect(completed.status).toBe(200);
+    expect(tracked.events.get("evt_affiliateRetry01")?.status).toBe("fulfilled");
+    expect(tracked.counts).toEqual({ entitlements: 1, welcomes: 1, recoveries: 0, accessCodes: 1 });
+    expect(affiliate.commissions).toHaveLength(1);
+    expect(affiliate.commissions[0]).toMatchObject({
+      status: "accrued",
+      commissionCents: 98,
+      paymentIntentId: "pi_3MtwBwLkdIwHu7ix28a3tqPa",
+    });
+  });
+
+  it("fulfills an ordinary purchase without waiting for an affiliate commission", async () => {
+    const affiliate = createMemoryAffiliateStore();
+    const tracked = trackedFulfillment();
+    let commissionMarks = 0;
+    const payload = JSON.stringify({
+      id: "evt_ordinaryPaid01",
+      object: "event",
+      type: "checkout.session.completed",
+      livemode: false,
+      data: { object: { id: SESSION_ID, object: "checkout.session" } },
+    });
+    const signature = await sign(payload);
+    const response = await handleStripeWebhook(
+      new Request("https://example.com/v1/webhooks/stripe", {
+        method: "POST",
+        headers: { "stripe-signature": signature },
+        body: payload,
+      }),
+      pilotEnv(),
+      {
+        affiliateStore: affiliate,
+        verify: async (raw, header, secret) =>
+          Stripe.webhooks.constructEventAsync(raw, header, secret, undefined, cryptoProvider),
+        retrieveSession: async () => paidSession(),
+        fulfill: tracked.fulfill,
+        markEventFulfilled: async () => {
+          commissionMarks += 1;
+        },
+      },
+    );
+    expect(response.status).toBe(200);
+    expect(commissionMarks).toBe(0);
+    expect(tracked.events.get("evt_ordinaryPaid01")?.status).toBe("fulfilled");
+    expect(tracked.counts).toEqual({ entitlements: 1, welcomes: 1, recoveries: 0, accessCodes: 1 });
+    expect(affiliate.commissions).toHaveLength(0);
+  });
+
+  it("records the missing commission when the purchase and webhook are already fulfilled", async () => {
+    const affiliate = createMemoryAffiliateStore();
+    await affiliate.createPartner({
+      code: "pilot01",
+      displayName: "Staging Pilot",
+      contactEmail: "pilot01@example.com",
+      locale: "hr",
+    });
+    const tracked = trackedFulfillment();
+    const eventId = "evt_existingFulfilled01";
+    tracked.purchases.set("purchase-1", {
+      id: "purchase-1",
+      checkout_session_id: SESSION_ID,
+      processing_status: "fulfilled",
+      entitlement_id: "entitlement-1",
+      price_id: PRICE,
+      product_type: "SINGLE",
+      collection_mechanism: "SINGLE",
+      letters_allowed: 1,
+      customer_email: "buyer@example.com",
+    });
+    tracked.entitlements.set(SESSION_ID, {
+      id: "entitlement-1",
+      purchaser_email: "buyer@example.com",
+      product_type: "SINGLE",
+      collection_mechanism: "SINGLE",
+      letters_allowed: 1,
+    });
+    tracked.events.set(eventId, { status: "fulfilled" });
+    tracked.notices.set(welcomeEmailIdempotencyKey("stripe", SESSION_ID), "sent");
+    const payload = JSON.stringify({
+      id: eventId,
+      object: "event",
+      type: "checkout.session.completed",
+      livemode: false,
+      data: { object: { id: SESSION_ID, object: "checkout.session" } },
+    });
+    const signature = await sign(payload);
+    const request = () =>
+      handleStripeWebhook(
+        new Request("https://example.com/v1/webhooks/stripe", {
+          method: "POST",
+          headers: { "stripe-signature": signature },
+          body: payload,
+        }),
+        pilotEnv(),
+        {
+          affiliateStore: affiliate,
+          verify: async (raw, header, secret) =>
+            Stripe.webhooks.constructEventAsync(raw, header, secret, undefined, cryptoProvider),
+          retrieveSession: async () =>
+            paidSession({
+              metadata_affiliate_code: "pilot01",
+              amount_tax: 0,
+              payment_intent_id: "pi_3MtwBwLkdIwHu7ix28a3tqPa",
+            }),
+          fulfill: tracked.fulfill,
+          markEventFulfilled: async (id: string) => {
+            const event = tracked.events.get(id);
+            if (!event) throw new Error("event_missing");
+            event.status = "fulfilled";
+          },
+        },
+      );
+
+    const completed = await request();
+    expect(completed.status).toBe(200);
+    expect(affiliate.commissions).toHaveLength(1);
+    expect(affiliate.commissions[0]).toMatchObject({
+      status: "accrued",
+      commissionCents: 98,
+      paymentIntentId: "pi_3MtwBwLkdIwHu7ix28a3tqPa",
+    });
+    expect(tracked.entitlements.size).toBe(1);
+    expect(tracked.counts).toEqual({ entitlements: 0, welcomes: 0, recoveries: 0, accessCodes: 0 });
+    expect(tracked.events.get(eventId)?.status).toBe("fulfilled");
+
+    const repeated = await request();
+    expect(repeated.status).toBe(200);
+    expect(affiliate.commissions).toHaveLength(1);
+    expect(tracked.entitlements.size).toBe(1);
+    expect(tracked.counts.welcomes).toBe(0);
+    expect(tracked.counts.recoveries).toBe(0);
   });
 
   it("voids the full commission on a partial refund and ignores refunds while disabled", async () => {

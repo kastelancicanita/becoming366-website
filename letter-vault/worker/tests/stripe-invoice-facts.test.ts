@@ -19,7 +19,7 @@ function euInput() {
     },
     session: {
       id: SESSION_ID,
-      payment_intent: "pi_test_invoice01",
+      payment_intent: "pi_3InvoiceLetterVault01",
       currency: "eur",
       amount_subtotal: 490,
       amount_total: 490,
@@ -50,7 +50,7 @@ describe("collectStripeInvoiceFacts", () => {
     if (!result.ok) return;
     expect(result.facts).toMatchObject({
       checkout_session_id: SESSION_ID,
-      payment_intent_id: "pi_test_invoice01",
+      payment_intent_id: "pi_3InvoiceLetterVault01",
       stripe_event_id: "evt_1TestInvoice01",
       livemode: false,
       price_id: STRIPE_FIXTURE_PRICE_SINGLE,
@@ -207,7 +207,7 @@ describe("collectStripeInvoiceFacts", () => {
         ...input.session,
         payment_method_details: { card: { number: "4242424242424242", cvc: "314" } },
         payment_intent: {
-          id: "pi_test_invoice01",
+          id: "pi_3InvoiceLetterVault01",
           charges: { data: [{ payment_method_details: { card: { last4: "4242" } } }] },
         },
       },
@@ -219,7 +219,7 @@ describe("collectStripeInvoiceFacts", () => {
     const serialized = JSON.stringify(result);
 
     expect(result.ok).toBe(true);
-    if (result.ok) expect(result.facts.payment_intent_id).toBe("pi_test_invoice01");
+    if (result.ok) expect(result.facts.payment_intent_id).toBe("pi_3InvoiceLetterVault01");
     expect(serialized).not.toContain("4242424242424242");
     expect(serialized).not.toContain("4242");
     expect(serialized).not.toContain("314");

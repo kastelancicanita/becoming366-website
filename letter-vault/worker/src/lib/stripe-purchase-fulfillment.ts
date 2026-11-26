@@ -99,6 +99,11 @@ export type StripeFulfillmentInput = {
   price_catalog?: StripePriceCatalog;
   /** Purchaser UI language from checkout metadata / Stripe locale. */
   email_locale?: "en" | "hr";
+  /**
+   * When an affiliate code must be recorded, leave the webhook event received
+   * until that write succeeds. The caller marks it fulfilled afterwards.
+   */
+  deferEventFulfillment?: boolean;
 };
 
 export type StripeFulfillmentResult =
@@ -265,6 +270,7 @@ export async function fulfillStripePurchase(
       welcomeKey,
       welcomeAttempt: "skipped",
       emailLocale: input.email_locale,
+      deferEventFulfillment: input.deferEventFulfillment === true,
     });
   }
 
@@ -327,6 +333,7 @@ export async function fulfillStripePurchase(
     eventId: input.event_id,
     welcomeKey,
     welcomeAttempt,
+    deferEventFulfillment: input.deferEventFulfillment === true,
   });
 }
 
@@ -345,8 +352,12 @@ async function settleCustomerNotice(
     welcomeKey: string;
     welcomeAttempt: "sent" | "failed" | "skipped";
     emailLocale?: "en" | "hr";
+    deferEventFulfillment?: boolean;
   },
 ): Promise<StripeFulfillmentResult> {
+  const finish = async () => {
+    if (!input.deferEventFulfillment) await deps.store.markEventFulfilled(input.eventId);
+  };
   const recordedWelcome = await deps.readNotice(input.welcomeKey);
   const welcomeStatus: StripeNoticeStatus | "skipped" = noticeDelivered(recordedWelcome)
     ? recordedWelcome!
@@ -355,7 +366,7 @@ async function settleCustomerNotice(
       : (recordedWelcome ?? (input.welcomeAttempt === "failed" ? "failed" : "skipped"));
 
   if (noticeDelivered(welcomeStatus === "skipped" ? null : welcomeStatus)) {
-    await deps.store.markEventFulfilled(input.eventId);
+    await finish();
     return delivered({
       outcome: input.outcome,
       entitlementId: input.entitlementId,
@@ -368,7 +379,7 @@ async function settleCustomerNotice(
   const recoveryKey = stripeAccessRecoveryIdempotencyKey(input.checkoutSessionId);
   const recordedRecovery = await deps.readNotice(recoveryKey);
   if (noticeDelivered(recordedRecovery)) {
-    await deps.store.markEventFulfilled(input.eventId);
+    await finish();
     return delivered({
       outcome: input.outcome,
       entitlementId: input.entitlementId,
@@ -401,7 +412,7 @@ async function settleCustomerNotice(
     };
   }
 
-  await deps.store.markEventFulfilled(input.eventId);
+  await finish();
   return delivered({
     outcome: input.outcome,
     entitlementId: input.entitlementId,

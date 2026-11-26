@@ -8,7 +8,7 @@ import {
 import { prepareStripeCheckoutAccessIdentity } from "../lib/stripe-checkout-identity";
 import { assessStripeCheckoutPayment } from "../lib/stripe-checkout-payment";
 import { stripePriceCatalogForEnvironment } from "../lib/stripe-price-catalog";
-import { fulfillConfirmedStripePurchase } from "../db/stripe-purchases";
+import { createStripePurchaseStore, fulfillConfirmedStripePurchase } from "../db/stripe-purchases";
 import type { StripeFulfillmentInput, StripeFulfillmentResult } from "../lib/stripe-purchase-fulfillment";
 import { emailLocaleFromStripeCheckout } from "../lib/email-locale";
 import {
@@ -33,6 +33,8 @@ export type StripeWebhookDependencies = {
   retrieveSession: (sessionId: string) => Promise<RetrievedCheckoutSession>;
   fulfill: (input: StripeFulfillmentInput) => Promise<StripeFulfillmentResult>;
   affiliateStore?: AffiliateStore;
+  /** Marks the webhook event fulfilled only after a required commission write. */
+  markEventFulfilled?: (eventId: string) => Promise<void>;
 };
 
 function configuredSecret(value: string | undefined): string | null {
@@ -88,6 +90,7 @@ export async function handleStripeWebhook(
     retrieveSession: (sessionId) =>
       retrieveStripeCheckoutSession(env.STRIPE_SECRET_KEY ?? "", sessionId),
     fulfill: (input) => fulfillConfirmedStripePurchase(env, input),
+    markEventFulfilled: (eventId) => createStripePurchaseStore(env).markEventFulfilled(eventId),
     ...overrides,
   };
 
@@ -181,6 +184,10 @@ export async function handleStripeWebhook(
     return jsonResponse({ error: payment.reason }, 400);
   }
 
+  const affiliateCode =
+    affiliatePilotEnabled(env) && session.metadata_affiliate_code
+      ? session.metadata_affiliate_code
+      : null;
   let result: StripeFulfillmentResult;
   try {
     result = await deps.fulfill({
@@ -192,28 +199,36 @@ export async function handleStripeWebhook(
         metadataUiLocale: session.metadata_ui_locale,
         sessionLocale: session.locale,
       }),
+      deferEventFulfillment: affiliateCode != null,
     });
   } catch {
     return jsonResponse({ error: "stripe_fulfillment_failed" }, 500);
   }
 
   if (result.ok) {
-    if (affiliatePilotEnabled(env) && session.metadata_affiliate_code) {
+    if (affiliateCode) {
       try {
         const store = deps.affiliateStore ?? createSupabaseAffiliateStore(env);
         const purchaseId = await store.findPurchaseId(result.checkout_session_id);
         if (!purchaseId) throw new Error("affiliate_purchase_missing");
-        await store.recordCheckout({
-          affiliateCode: session.metadata_affiliate_code,
+        const recorded = await store.recordCheckout({
+          affiliateCode,
           checkoutSessionId: result.checkout_session_id,
           purchaseId,
           paymentIntentId: session.payment_intent_id ?? null,
           amountTotalCents: session.amount_total,
           amountTaxCents: session.amount_tax ?? null,
         });
+        if (recorded !== "inserted" && recorded !== "duplicate") {
+          return jsonResponse({ error: "affiliate_commission_unrecorded" }, 500);
+        }
       } catch {
         return jsonResponse({ error: "affiliate_commission_unrecorded" }, 500);
       }
+      if (!deps.markEventFulfilled) {
+        return jsonResponse({ error: "affiliate_commission_unrecorded" }, 500);
+      }
+      await deps.markEventFulfilled(event.id);
     }
     return jsonResponse({ received: true }, 200);
   }
