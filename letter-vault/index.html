@@ -308,10 +308,10 @@
       });
     }
     mountAffiliateReferral();
-    document.addEventListener("lv:langchange", function () {
-      var host = document.getElementById("affiliate-referral");
-      if (!host || !host.childElementCount) return;
-      mountAffiliateReferral();
+    document.addEventListener("lv:langchange", function (event) {
+      if (!window.LvAffiliateRef || typeof LvAffiliateRef.setLang !== "function") return;
+      var detail = event && event.detail;
+      LvAffiliateRef.setLang(detail && detail.lang === "hr" ? "hr" : "en");
     });
     var letter = document.getElementById("vault-sales-letter");
     var designButtons = document.querySelectorAll(".vault-sales-design");

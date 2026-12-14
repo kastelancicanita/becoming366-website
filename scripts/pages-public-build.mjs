@@ -30,6 +30,7 @@ const BLOCKED_TREES = [
   "letter-vault/worker",
   "letter-vault/migrations",
   "letter-vault/scripts",
+  "letter-vault/legal-drafts",
 ];
 
 function toPosix(path) {

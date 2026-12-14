@@ -25,7 +25,22 @@ crons = ["* * * * *", "0 4 * * *"]
 [env.production]
 name = "letter-vault-api-production"
 # SURPRISE_DELIVERY_ENABLED intentionally omitted — fail-safe OFF until launch gate (S5/S6).
-vars = { VAULT_ENV = "production", LETTER_VAULT_UI_BASE_URL = "https://becoming366.com", RETENTION_CLEANUP_ENABLED = "true" }
+# Public book sales are on only while BOOK_SALES_ENABLED is exactly "true".
+# Live Surprise unlock is a production secret (must be exactly "true"), never a wrangler var.
+vars = { VAULT_ENV = "production", LETTER_VAULT_UI_BASE_URL = "https://becoming366.com", RETENTION_CLEANUP_ENABLED = "true", BOOK_SALES_ENABLED = "true" }
+# Seller-tax variables stay unset until the owner confirms the flat-rate criteria
+# and the UTC start date:
+#   AFFILIATE_SELLER_TAX_STATUS = "hr_flat_rate_not_in_vat"
+#   AFFILIATE_SELLER_TAX_STATUS_EFFECTIVE_FROM = "<UTC date confirmed by the owner>"
+# Secrets, set with wrangler secret put --env production, never in this file:
+#   AFFILIATE_ATTRIBUTION_SECRET
+#   LETTER_VAULT_AFFILIATE_ADMIN_TOKEN
+#   AFFILIATE_PILOT_ENABLED (must be exactly "true" for production affiliate pilot)
+#   STRIPE_PRICE_BOOK_LIFE (live price id)
+
+[[env.production.r2_buckets]]
+binding = "BOOK_PDF"
+bucket_name = "becoming366-book-files"
 
 # Production cron — Option B (every minute, matches staging).
 # IMPORTANT: deploying this block registers LIVE Cloudflare cron triggers.

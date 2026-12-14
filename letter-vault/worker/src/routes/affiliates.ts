@@ -1,4 +1,5 @@
 import type { Env } from "../env";
+import { getVaultEnvironment } from "../env";
 import { jsonResponse } from "../lib/access-response";
 import {
   issueAttributionToken,
@@ -7,6 +8,7 @@ import {
 } from "../lib/affiliate-attribution";
 import { bearerToken, loginExpiry, newSecretToken, sessionExpiry, sha256Hex } from "../lib/affiliate-auth";
 import { deliverAffiliateLoginLink, type AffiliateLoginSend } from "../lib/affiliate-login-email";
+import { affiliateTermsVersion } from "../lib/affiliate-commission";
 import { affiliatePilotEnabled } from "../lib/affiliate-pilot";
 import { createSupabaseAffiliateStore, type AffiliateStore } from "../db/affiliates";
 
@@ -103,6 +105,10 @@ export async function handleAffiliateLoginConsume(
   const now = deps?.nowMs ?? Date.now();
   const affiliateId = await store.consumeLoginToken(await sha256Hex(token), now);
   if (!affiliateId) return jsonResponse({ error: "affiliate_login_invalid" }, 400);
+  const partner = (await store.listPartners()).find((item) => item.id === affiliateId);
+  if (!partner || (partner.status !== "active" && partner.status !== "pending")) {
+    return jsonResponse({ error: "affiliate_login_invalid" }, 400);
+  }
   const session = newSecretToken();
   await store.saveSession({
     affiliateId,
@@ -110,6 +116,18 @@ export async function handleAffiliateLoginConsume(
     expiresAtMs: sessionExpiry(now),
   });
   return jsonResponse({ session_token: session }, 200);
+}
+
+export async function handleAffiliateLogout(
+  request: Request,
+  env: Env,
+  deps?: AffiliateRouteDeps,
+): Promise<Response> {
+  if (!affiliatePilotEnabled(env)) return disabled();
+  const token = bearerToken(request);
+  if (!token) return jsonResponse({ error: "affiliate_unauthorized" }, 401);
+  await storeFor(env, deps).revokeSession(await sha256Hex(token));
+  return jsonResponse({ ok: true }, 200);
 }
 
 export async function handleAffiliateMe(
@@ -126,10 +144,16 @@ export async function handleAffiliateMe(
   const partner = (await store.listPartners()).find((item) => item.id === affiliateId);
   if (!partner) return jsonResponse({ error: "affiliate_unauthorized" }, 401);
   const commissions = await store.commissionsForAffiliate(affiliateId);
+  const terms = await store.termsForAffiliate(affiliateId);
+  const termsVersion = affiliateTermsVersion(getVaultEnvironment(env));
   return jsonResponse(
     {
       code: partner.code,
       display_name: partner.displayName,
+      locale: partner.locale,
+      status: partner.status,
+      terms_version: termsVersion,
+      terms_accepted: terms.some((item) => item.termsVersion === termsVersion),
       commissions: commissions.map((row) => ({
         id: row.id,
         amount_total_cents: row.amountTotalCents,
@@ -139,6 +163,42 @@ export async function handleAffiliateMe(
         status: row.status,
         created_at: new Date(row.createdAtMs).toISOString(),
       })),
+    },
+    200,
+  );
+}
+
+export async function handleAffiliateTermsAccept(
+  request: Request,
+  env: Env,
+  deps?: AffiliateRouteDeps,
+): Promise<Response> {
+  if (!affiliatePilotEnabled(env)) return disabled();
+  const token = bearerToken(request);
+  if (!token) return jsonResponse({ error: "affiliate_unauthorized" }, 401);
+  const store = storeFor(env, deps);
+  const affiliateId = await store.affiliateIdForSession(await sha256Hex(token), deps?.nowMs ?? Date.now());
+  if (!affiliateId) return jsonResponse({ error: "affiliate_unauthorized" }, 401);
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse({ error: "affiliate_terms_invalid" }, 400);
+  }
+  const record = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+  if (record.locale !== "hr" && record.locale !== "en") return jsonResponse({ error: "affiliate_terms_invalid" }, 400);
+  const accepted = await store.acceptTerms({
+    affiliateId,
+    locale: record.locale,
+    termsVersion: affiliateTermsVersion(getVaultEnvironment(env)),
+    acceptedAtMs: deps?.nowMs ?? Date.now(),
+  });
+  if (!accepted.ok) return jsonResponse({ error: "affiliate_terms_invalid" }, 400);
+  return jsonResponse(
+    {
+      terms_version: accepted.acceptance.termsVersion,
+      locale: accepted.acceptance.locale,
+      accepted_at: new Date(accepted.acceptance.acceptedAtMs).toISOString(),
     },
     200,
   );

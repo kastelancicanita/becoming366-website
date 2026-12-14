@@ -1,5 +1,5 @@
 import type { Env } from "./env";
-import { handleCorsPreflight, withCors } from "./lib/cors";
+import { affiliateAdminCorsHeaders, affiliatePartnerCorsHeaders, handleCorsPreflight, withCors } from "./lib/cors";
 import { runDeliveryScheduler } from "./delivery/scheduler";
 import { handleHealth } from "./routes/health";
 import {
@@ -71,6 +71,7 @@ import {
   handleProductionRevokeInternalTestEntitlement,
   handleProductionSurpriseE2ePrecheck,
 } from "./routes/production-entitlements";
+import { handleProductionIssueGiftEntitlement } from "./routes/production-gifts";
 import {
   handleProductionCloseUndeliverable,
   handleProductionExpeditedPurge,
@@ -102,16 +103,23 @@ import {
 } from "./routes/webhooks";
 import { handleStripeWebhook } from "./routes/stripe-webhook";
 import { handleStripeCheckoutSession } from "./routes/stripe-checkout";
+import { handleBookCheckout } from "./routes/book-checkout";
+import { handleBookDownload } from "./routes/book-download";
 import {
   handleAffiliateChoice,
   handleAffiliateLoginConsume,
   handleAffiliateLoginRequest,
+  handleAffiliateLogout,
   handleAffiliateMe,
+  handleAffiliateTermsAccept,
 } from "./routes/affiliates";
 import {
   handleAffiliateAdminCreate,
   handleAffiliateAdminList,
   handleAffiliateAdminPayout,
+  handleAffiliateAdminPayoutExecute,
+  handleAffiliateAdminPayoutRelease,
+  handleAffiliateAdminStatus,
 } from "./routes/affiliate-admin";
 import { handleContractWithdrawal } from "./routes/contract-withdrawal";
 import { isCronSchedulerEnvironment } from "./lib/cron-scheduler-env";
@@ -124,10 +132,57 @@ function notFound(): Response {
   );
 }
 
+function withExactCors(
+  response: Response,
+  request: Request,
+  headersFor: (request: Request) => Record<string, string> | null,
+): Response {
+  const extra = headersFor(request);
+  if (!extra) return response;
+  const headers = new Headers(response.headers);
+  for (const [key, value] of Object.entries(extra)) headers.set(key, value);
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+function withAffiliateAdminCors(response: Response, request: Request): Response {
+  return withExactCors(response, request, affiliateAdminCorsHeaders);
+}
+
+function withAffiliatePartnerCors(response: Response, request: Request): Response {
+  return withExactCors(response, request, affiliatePartnerCorsHeaders);
+}
+
+const AFFILIATE_PARTNER_PATHS = new Set([
+  "/v1/affiliates/login/request",
+  "/v1/affiliates/login/consume",
+  "/v1/affiliates/me",
+  "/v1/affiliates/terms",
+]);
+
 const worker = {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     const { pathname } = url;
+
+    if (
+      request.method === "OPTIONS" &&
+      (pathname === "/v1/admin/affiliates" ||
+        pathname === "/v1/admin/affiliates/payouts" ||
+        pathname === "/v1/admin/affiliates/payouts/execute" ||
+        pathname === "/v1/admin/affiliates/payouts/release" ||
+        pathname === "/v1/admin/affiliates/status")
+    ) {
+      const headers = affiliateAdminCorsHeaders(request);
+      return new Response(null, { status: 204, headers: headers ?? { Vary: "Origin" } });
+    }
+    if (request.method === "OPTIONS" && AFFILIATE_PARTNER_PATHS.has(pathname)) {
+      const headers = affiliatePartnerCorsHeaders(request);
+      return new Response(null, { status: 204, headers: headers ?? { Vary: "Origin" } });
+    }
 
     const preflight = handleCorsPreflight(request);
     if (preflight) return preflight;
@@ -150,6 +205,12 @@ const worker = {
       request.method === "POST"
     ) {
       return handleProductionIssueInternalTestEntitlement(request, env);
+    }
+    if (
+      pathname === "/v1/production/ops/issue-gift-entitlement" &&
+      request.method === "POST"
+    ) {
+      return handleProductionIssueGiftEntitlement(request, env);
     }
     if (
       pathname === "/v1/production/ops/revoke-internal-test-entitlement" &&
@@ -209,26 +270,47 @@ const worker = {
     if (pathname === "/v1/checkout/session" && request.method === "POST") {
       return withCors(await handleStripeCheckoutSession(request, env), request);
     }
+    if (pathname === "/v1/shop/book/checkout" && request.method === "POST") {
+      return withCors(await handleBookCheckout(request, env), request);
+    }
+    if (pathname === "/v1/shop/book/download" && request.method === "GET") {
+      return withCors(await handleBookDownload(request, env), request);
+    }
     if (pathname === "/v1/affiliates/choice" && request.method === "POST") {
       return withCors(await handleAffiliateChoice(request, env), request);
     }
     if (pathname === "/v1/affiliates/login/request" && request.method === "POST") {
-      return withCors(await handleAffiliateLoginRequest(request, env), request);
+      return withAffiliatePartnerCors(await handleAffiliateLoginRequest(request, env), request);
     }
     if (pathname === "/v1/affiliates/login/consume" && request.method === "GET") {
-      return withCors(await handleAffiliateLoginConsume(request, env), request);
+      return withAffiliatePartnerCors(await handleAffiliateLoginConsume(request, env), request);
     }
     if (pathname === "/v1/affiliates/me" && request.method === "GET") {
-      return withCors(await handleAffiliateMe(request, env), request);
+      return withAffiliatePartnerCors(await handleAffiliateMe(request, env), request);
+    }
+    if (pathname === "/v1/affiliates/terms" && request.method === "POST") {
+      return withAffiliatePartnerCors(await handleAffiliateTermsAccept(request, env), request);
+    }
+    if (pathname === "/v1/affiliates/logout" && request.method === "POST") {
+      return handleAffiliateLogout(request, env);
     }
     if (pathname === "/v1/admin/affiliates" && request.method === "POST") {
-      return handleAffiliateAdminCreate(request, env);
+      return withAffiliateAdminCors(await handleAffiliateAdminCreate(request, env), request);
     }
     if (pathname === "/v1/admin/affiliates" && request.method === "GET") {
-      return handleAffiliateAdminList(request, env);
+      return withAffiliateAdminCors(await handleAffiliateAdminList(request, env), request);
+    }
+    if (pathname === "/v1/admin/affiliates/status" && request.method === "POST") {
+      return withAffiliateAdminCors(await handleAffiliateAdminStatus(request, env), request);
     }
     if (pathname === "/v1/admin/affiliates/payouts" && request.method === "POST") {
-      return handleAffiliateAdminPayout(request, env);
+      return withAffiliateAdminCors(await handleAffiliateAdminPayout(request, env), request);
+    }
+    if (pathname === "/v1/admin/affiliates/payouts/execute" && request.method === "POST") {
+      return withAffiliateAdminCors(await handleAffiliateAdminPayoutExecute(request, env), request);
+    }
+    if (pathname === "/v1/admin/affiliates/payouts/release" && request.method === "POST") {
+      return withAffiliateAdminCors(await handleAffiliateAdminPayoutRelease(request, env), request);
     }
     if (pathname === "/v1/contract-withdrawal" && request.method === "POST") {
       return withCors(await handleContractWithdrawal(request, env), request);

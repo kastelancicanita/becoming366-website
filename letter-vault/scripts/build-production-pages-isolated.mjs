@@ -17,9 +17,11 @@
  */
 import { execSync } from "node:child_process";
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   readdirSync,
+  readFileSync,
   writeFileSync,
   statSync,
 } from "node:fs";
@@ -125,6 +127,35 @@ for (const rel of requiredLocal) {
   }
 }
 
+const productionBoard = join(here, "production-affiliate-session", "board");
+const productionPages = [
+  ["index.html", join(DIST_DIR, "letter-vault", "affiliate", "index.html")],
+  ["terms.html", join(DIST_DIR, "letter-vault", "affiliate", "terms.html")],
+  ["admin.html", join(DIST_DIR, "letter-vault", "admin", "affiliates.html")],
+];
+for (const [name, target] of productionPages) {
+  cpSync(join(productionBoard, name), target);
+  const body = readFileSync(target, "utf8");
+  if (body.includes("letter-vault-phase7-preview") || body.includes("Stripe Sandbox") || body.includes("STAGING")) {
+    console.error(`FATAL: production page still carries staging content: ${name}`);
+    process.exit(1);
+  }
+}
+const partnerPage = readFileSync(join(DIST_DIR, "letter-vault", "affiliate", "index.html"), "utf8");
+const termsPage = readFileSync(join(DIST_DIR, "letter-vault", "affiliate", "terms.html"), "utf8");
+if (!partnerPage.includes("affiliate-terms-2026-12-e") || !termsPage.includes("affiliate-terms-2026-12-e")) {
+  console.error("FATAL: production affiliate pages are not on terms e.");
+  process.exit(1);
+}
+if (termsPage.includes("NIJE OBJAVLJENO") || termsPage.includes("NOT A CONTRACT IN FORCE")) {
+  console.error("FATAL: published terms still say they are not in force.");
+  process.exit(1);
+}
+const functionsOut = join(repoRoot, "letter-vault", ".local", "pages-functions");
+cpSync(join(here, "production-affiliate-session", "functions"), functionsOut, { recursive: true });
+
+console.log("");
+console.log(`3) Production affiliate pages overlaid. Pages functions: ${functionsOut}`);
 console.log("");
 console.log("Isolated dist/ ready (NOT deployed).");
 console.log(`  dist: ${DIST_DIR}`);

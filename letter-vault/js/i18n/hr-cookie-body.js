@@ -5,7 +5,7 @@
 (function (root) {
   "use strict";
   root.LV_COOKIE_BODY_HR = `
-    <p class="legal-updated"><strong>Zadnja izmjena: 31. kolovoza 2026.</strong></p>
+    <p class="legal-updated"><strong>Zadnja izmjena: 5. prosinca 2026.</strong></p>
 
     <p>Ova Politika kolačića objašnjava kako Becoming 366 koristi kolačiće, lokalnu pohranu preglednika i slične tehnologije kada posjetite becoming366.com.</p>
 
@@ -88,12 +88,18 @@
     <p>Kada slijedite vanjsku poveznicu, odredišna web-stranica može koristiti vlastite kolačiće i tehnologije praćenja.</p>
     <p>Te tehnologije kontrolira relevantna treća strana i uređene su njezinim praksama privatnosti i kolačića, a ne ovom Politikom kolačića.</p>
 
-    <h2>10. Izmjene ove Politike kolačića</h2>
+    <h2>10. Partnerski program The Letter Vault</h2>
+    <p>Ovaj odjeljak ne uvodi kolačić za profiliranje ni personalizirano oglašavanje. Ne mijenja rečenicu da se kolačići trenutačno ne koriste za takvo oglašavanje.</p>
+    <p>Kad je partnerski program dostupan, <code>lv_aff_token</code> je vlastiti kolačić. Postavlja se samo kad kupac odabere prihvat preporuke. Odbijanje ga ne stvara. Kupac ga može ukloniti prije kupnje. Prihvat druge poveznice zamjenjuje prijašnju. Traje 30 dana. Ima oznake Secure i SameSite=Lax, nije HttpOnly i nema atribut Domain. Na objavljenim stranicama The Letter Vaulta putanja je <code>/letter-vault</code>. Pamti kod partnera i vrijeme prihvata, ne ime kupca, pismo ni karticu. Služi samo povezivanju kasnije kupnje s partnerom.</p>
+    <p><code>__Host-lv_affiliate_session</code> je vlastiti kolačić prijave partnera. HttpOnly, Secure, SameSite=Lax, putanja <code>/</code>, bez atributa Domain. Traje najviše 12 sati od prijave. Stranično pismo ga ne čita. Odjava ga uklanja. Ne služi oglašavanju.</p>
+    <p><code>lv_lang</code> pamti jezik kupca, a <code>lv_affiliate_lang</code> jezik partnerske ploče. Oba su zapis u pregledniku, nisu kolačići i ne dijele istu vrijednost.</p>
+
+    <h2>11. Izmjene ove Politike kolačića</h2>
     <p>Ovu Politiku kolačića možemo ažurirati kada se promijene web-stranica, tehnologije koje koristimo ili primjenjivi pravni zahtjevi.</p>
     <p>Kada dođe do izmjena, datum „Zadnja izmjena” na vrhu ove stranice bit će ažuriran.</p>
     <p>Potičemo vas da povremeno pregledate ovu politiku ako želite biti informirani o tehnologijama koje koristi Becoming 366.</p>
 
-    <h2>11. Kontakt</h2>
+    <h2>12. Kontakt</h2>
     <p>Ako imate pitanja o ovoj Politici kolačića ili tehnologijama korištenima na becoming366.com, kontaktirajte:</p>
     <p><strong>A DIGITAL, obrt za usluge i izdavaštvo, vl. Anita Kaštelančić</strong><br>
     koja vodi robnu marku <strong>Becoming 366</strong><br>
