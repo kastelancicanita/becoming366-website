@@ -71,6 +71,7 @@ import {
   handleProductionRevokeInternalTestEntitlement,
   handleProductionSurpriseE2ePrecheck,
 } from "./routes/production-entitlements";
+import { handleProductionIssueGiftEntitlement } from "./routes/production-gifts";
 import {
   handleProductionCloseUndeliverable,
   handleProductionExpeditedPurge,
@@ -100,6 +101,11 @@ import {
   handleResendWebhook,
   handleStagingWebhookSimulate,
 } from "./routes/webhooks";
+import { handleStripeWebhook } from "./routes/stripe-webhook";
+import { handleStripeCheckoutSession } from "./routes/stripe-checkout";
+import { handleBookCheckout } from "./routes/book-checkout";
+import { handleBookDownload } from "./routes/book-download";
+import { handleContractWithdrawal } from "./routes/contract-withdrawal";
 import { isCronSchedulerEnvironment } from "./lib/cron-scheduler-env";
 import { runRetentionCleanupJob } from "./retention/cleanup";
 
@@ -136,6 +142,12 @@ const worker = {
       request.method === "POST"
     ) {
       return handleProductionIssueInternalTestEntitlement(request, env);
+    }
+    if (
+      pathname === "/v1/production/ops/issue-gift-entitlement" &&
+      request.method === "POST"
+    ) {
+      return handleProductionIssueGiftEntitlement(request, env);
     }
     if (
       pathname === "/v1/production/ops/revoke-internal-test-entitlement" &&
@@ -186,6 +198,23 @@ const worker = {
 
     if (pathname === "/v1/webhooks/mailersend" && request.method === "POST") {
       return handleMailerSendWebhook(request, env);
+    }
+
+    if (pathname === "/v1/webhooks/stripe" && request.method === "POST") {
+      return handleStripeWebhook(request, env);
+    }
+
+    if (pathname === "/v1/checkout/session" && request.method === "POST") {
+      return withCors(await handleStripeCheckoutSession(request, env), request);
+    }
+    if (pathname === "/v1/shop/book/checkout" && request.method === "POST") {
+      return withCors(await handleBookCheckout(request, env), request);
+    }
+    if (pathname === "/v1/shop/book/download" && request.method === "GET") {
+      return withCors(await handleBookDownload(request, env), request);
+    }
+    if (pathname === "/v1/contract-withdrawal" && request.method === "POST") {
+      return withCors(await handleContractWithdrawal(request, env), request);
     }
 
     if (pathname === "/v1/staging/poc/roundtrip" && request.method === "POST") {

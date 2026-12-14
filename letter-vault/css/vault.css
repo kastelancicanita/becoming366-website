@@ -116,6 +116,7 @@ body {
 .choice-btn .choice-label {
   display: block;
   font-weight: 600;
+  color: var(--charcoal);
 }
 
 #recipient-choices .choice-label,
@@ -400,6 +401,7 @@ textarea.letter-paper {
   background: var(--cream);
   cursor: pointer;
   font: inherit;
+  color: var(--charcoal);
 }
 
 .choice-btn:focus {
