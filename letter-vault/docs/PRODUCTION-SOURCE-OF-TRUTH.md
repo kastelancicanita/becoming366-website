@@ -1,30 +1,51 @@
 # Production source of truth (Letter Vault + Becoming 366)
 
 **Status:** candidate documentation for branch `cursor/production-consolidated-ea58`.  
-**Do not deploy** until an explicit production approval. This doc defines how future releases must avoid lineage splits.
+**Do not deploy** until an explicit production approval.
+
+## Permanent SoT rule (after approved restore)
+
+When the coordinated restore in `COORDINATED-PRODUCTION-RESTORE.md` succeeds:
+
+1. **This consolidated lineage becomes the permanent production source of truth** for both the Worker and the Pages package.
+2. Every future production change **must** branch from that SoT (or from a successor commit that already includes affiliate + gift + Surprise + book + LV).
+3. **Partial Workers are forbidden** (gift-only, book-only, affiliate-only, Surprise-only). A partial upload is what caused the Dec 2026 affiliate regression.
+4. **Regression gates are mandatory**, not optional. A production deploy must not proceed if `production-surface-guard` or the affiliate/gift/Surprise/book suites fail, or if the isolated Pages build lacks required surfaces.
+
+Until that approved restore lands, live production remains the gift+Surprise Worker (`3089bc35…`) with affiliate missing — this branch is the restore candidate only.
 
 ## 1. Worker source of truth
 
 | Item | Value |
 |------|--------|
 | Repository | `kastelancicanita/becoming366-website` |
-| Branch (candidate) | `cursor/production-consolidated-ea58` |
+| Branch (candidate → permanent SoT after restore) | `cursor/production-consolidated-ea58` |
 | Worker name | `letter-vault-api-production` |
-| Deploy command | From `letter-vault/worker`: `npx wrangler versions upload --env production` then `npx wrangler versions deploy <id>@100% --env production` (or approved equivalent) |
-| Required surfaces | Affiliate routes, gift ops, Surprise ops/policy, book/Stripe checkout, vault core |
+| Deploy command | From `letter-vault/worker`: `npx wrangler versions upload --env production` then `npx wrangler versions deploy <id>@100% --env production` |
+| Required surfaces (must stay active) | Affiliate routes + pilot, gift ops, Surprise ops/policy, book/Stripe checkout, vault core |
 
-**Rule:** Never upload a “partial” Worker (gift-only, book-only, affiliate-only). Every production Worker version must pass `production-surface-guard` + affiliate/gift/Surprise unit suites.
+**Mandatory pre-upload tests (release gate):**
+
+```bash
+npx vitest run tests/production-surface-guard.test.ts
+npx vitest run tests/gift-entitlement.test.ts
+npx vitest run tests/affiliate-production-release.test.ts tests/affiliate-pilot.test.ts
+npx vitest run tests/phase8b10-s5-surprise-feature-flag.test.ts tests/phase8b10-surprise-policy.test.ts tests/phase8b10-s3-surprise-safeguards.test.ts
+npx vitest run tests/book-checkout.test.ts
+```
+
+Fail → **no** production Worker upload/deploy.
 
 **Secrets (names only — values are not stored in git):**
 
 | Secret | Role |
 |--------|------|
-| `AFFILIATE_PILOT_ENABLED` | Must be exactly `true` for production affiliate pilot (currently **missing** on live — restore on approved deploy) |
+| `AFFILIATE_PILOT_ENABLED` | Must be exactly `true` for production affiliate pilot (missing on live — set during approved restore only) |
 | `AFFILIATE_ATTRIBUTION_SECRET` | Attribution signing |
 | `LETTER_VAULT_AFFILIATE_ADMIN_TOKEN` | Affiliate admin API |
-| `SURPRISE_DELIVERY_ENABLED` | Must be exactly `true` for Surprise (already enabled after 2026-12-14 E2E) |
+| `SURPRISE_DELIVERY_ENABLED` | Must stay exactly `true` (enabled after 2026-12-14 E2E) |
 | `LETTER_VAULT_PRODUCTION_ADMIN_TOKEN` | Production ops |
-| Stripe / Supabase / Resend / MailerSend / book secrets | Unchanged by this candidate |
+| Stripe / Supabase / Resend / MailerSend / book secrets | Unchanged by restore |
 
 ## 2. Pages source of truth
 
@@ -33,10 +54,10 @@
 | Build | `node letter-vault/scripts/build-production-pages-isolated.mjs` |
 | Output | `dist/` |
 | Deploy | `npx wrangler pages deploy dist --project-name=becoming366-website --branch=main --commit-dirty=true` |
-| Affiliate overlay | `letter-vault/scripts/production-affiliate-session/board/*` + Pages Functions under `letter-vault/.local/pages-functions` (copied by isolated build) |
+| Affiliate overlay | `letter-vault/scripts/production-affiliate-session/board/*` + Pages Functions (copied by isolated build) |
 | Live restore | Blog/about/shop/404 restored from live becoming366.com so unfinished local edits are not published |
 
-**Rule:** Never deploy Pages from `recover-letter-vault-source` or a Worker-only tree that lacks `letter-vault/app/`, vault-sales, book-sales, or the production affiliate session package.
+**Rule:** Never deploy Pages from `recover-letter-vault-source` or a Worker-only tree that lacks `letter-vault/app/`, vault-sales, book-sales, or the production affiliate session package. Dist check after build is part of the **mandatory** gate.
 
 **Required live paths after Pages deploy:**
 
@@ -44,29 +65,30 @@
 - `/letter-vault/app/` (writer UI)
 - `/letter-vault/affiliate/` (partner board, terms e)
 - `/letter-vault/admin/affiliates.html` (admin board)
-- `/shop.html` / shop assets, book CSS/JS, legal pages
+- `/shop.html` / shop assets, book CSS/JS, legal pages (privacy/cookie affiliate sections)
 
 ## 3. Future release procedure (anti-regression)
 
-1. Branch from the **current consolidated production branch** only (not from a feature-only lineage).
-2. Implement the change; keep affiliate + gift + Surprise surfaces intact.
-3. Run locally:
-   - `npx vitest run tests/production-surface-guard.test.ts`
-   - `npx vitest run tests/gift-entitlement.test.ts`
-   - `npx vitest run tests/affiliate-production-release.test.ts tests/affiliate-pilot.test.ts`
-   - Surprise S5/policy/S3 suite
-4. Build Pages with **isolated** script; confirm dist contains affiliate board + app + shop/book assets.
-5. Upload Worker as a **new inactive version**; smoke against that version if tooling allows.
+1. Branch from the **permanent consolidated production SoT** only (not from a feature-only lineage).
+2. Implement the change; keep affiliate + gift + Surprise + book surfaces intact.
+3. Run the **mandatory** local suites listed in §1 (surface-guard is required every time).
+4. Build Pages with the **isolated** script; confirm dist contains affiliate board + app + shop/book assets.
+5. Upload Worker as a **new inactive version**; smoke if tooling allows.
 6. Deploy Worker @100% only with explicit approval.
-7. Deploy Pages only with explicit approval, using the same candidate commit.
-8. Post-deploy probes: affiliate HTML 200, `/v1/affiliates/login/request` not `not_found`, gift route present, Surprise precheck `surprise_delivery_enabled` unchanged unless intentionally changed.
+7. Deploy Pages only with explicit approval, using the **same** SoT commit.
+8. Post-deploy probes: affiliate HTML 200, `/v1/affiliates/login/request` not `not_found`, gift route present, Surprise still enabled unless intentionally changed.
 
 ## 4. What caused the Dec 2026 regression
 
 Gift-only Worker (`63513f68`, 2026-12-13) was activated on production while built from a book/gift lineage **without** affiliate routes. That replaced the 2026-12-05 affiliate Worker. Pages affiliate boards were never on the live custom domain package used for later CSS deploys.
 
-**Prevention:** the surface guard test + this SoT + “no partial Worker uploads” rule.
+**Prevention:** permanent SoT + mandatory surface-guard + “no partial Worker uploads” + coordinated restore/rollback playbook.
 
-## 5. Migrations
+## 5. Migrations and data
 
-Affiliate migrations `028`–`032` already exist in-repo. **Do not re-run** them as part of restore. Use read-only preflight (`migrations/preflight/production_affiliate_readonly.sql`) only to confirm tables/data still exist.
+Affiliate migrations `028`–`032` already exist in-repo. **Do not re-run** them as part of restore. Use the unified read-only preflight (`migrations/preflight/production_affiliate_readonly.sql`) only to confirm tables, counts, functions, RLS, and grants still exist. User letters, purchases, entitlements, Stripe config, cron, and secrets stay untouched (except setting the missing pilot flag when approved).
+
+## 6. Related docs
+
+- `COORDINATED-PRODUCTION-RESTORE.md` — one-window Worker + Pages restore, probes, rollback IDs
+- `AFFILIATE-RESTORE-PLAN.md` — affiliate-focused restore notes (points at coordinated doc)

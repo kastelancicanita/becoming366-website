@@ -130,9 +130,27 @@ describe("production surface guard (consolidated candidate)", () => {
     expect(cookies).toContain("The Letter Vault affiliate programme");
     mustExist("letter-vault/docs/PRODUCTION-SOURCE-OF-TRUTH.md");
     mustExist("letter-vault/docs/AFFILIATE-RESTORE-PLAN.md");
+    mustExist("letter-vault/docs/COORDINATED-PRODUCTION-RESTORE.md");
     const sot = read("letter-vault/docs/PRODUCTION-SOURCE-OF-TRUTH.md");
     expect(sot).toContain("letter-vault-api-production");
     expect(sot).toContain("build-production-pages-isolated.mjs");
     expect(sot).toContain("production-surface-guard");
+    expect(sot).toMatch(/permanent production source of truth/i);
+    expect(sot).toMatch(/mandatory/i);
+    expect(sot).toMatch(/Partial Workers are forbidden/i);
+    const restore = read("letter-vault/docs/COORDINATED-PRODUCTION-RESTORE.md");
+    expect(restore).toContain("3089bc35-b203-4160-84af-4c879a446c94");
+    expect(restore).toContain("4780bcca");
+    expect(restore).toContain("production_affiliate_readonly.sql");
+    expect(restore).toMatch(/mandatory local regression gate/i);
+    const preflight = read(
+      "letter-vault/migrations/preflight/production_affiliate_readonly.sql",
+    );
+    expect(preflight).toMatch(/READ ONLY/i);
+    expect(preflight).not.toMatch(/^\s*(insert|update|delete|alter|drop|create)\b/im);
+    expect(preflight).toContain("letter_vault_affiliates");
+    expect(preflight).toContain("letter_vault_affiliate_tax_resolutions");
+    expect(preflight).toContain("letter_vault_affiliate_prepare_payout");
+    expect(preflight).toContain("service_role");
   });
 });
