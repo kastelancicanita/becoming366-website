@@ -89,5 +89,6 @@ Affiliate migrations `028`–`032` already exist in-repo. **Do not re-run** them
 
 ## 6. Related docs
 
+- `DAILY-OPS.md` — everyday links, gift procedure, which admin token for what, SoT branch
 - `COORDINATED-PRODUCTION-RESTORE.md` — one-window Worker + Pages restore, probes, rollback IDs
 - `AFFILIATE-RESTORE-PLAN.md` — affiliate-focused restore notes (points at coordinated doc)
