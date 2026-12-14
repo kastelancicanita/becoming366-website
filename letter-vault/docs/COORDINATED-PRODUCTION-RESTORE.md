@@ -98,8 +98,11 @@ If any fail → **rollback Worker only** (§4) before touching Pages.
 ```bash
 node letter-vault/scripts/build-production-pages-isolated.mjs
 # verify dist paths listed in AFFILIATE-RESTORE-PLAN.md
+# REQUIRED: partner board talks same-origin to /v1/affiliates/* via Pages Functions
+cp -r letter-vault/.local/pages-functions ./functions   # Windows: Copy-Item -Recurse
 npx wrangler pages deploy dist --project-name=becoming366-website --branch=main --commit-dirty=true
-# record new Pages deployment id
+rm -rf ./functions   # do not commit
+# record new Pages deployment id; confirm Functions bundle uploaded in wrangler output
 ```
 
 ### D. Pages + end-to-end probes
@@ -107,12 +110,14 @@ npx wrangler pages deploy dist --project-name=becoming366-website --branch=main 
 | URL / check | Pass |
 |-------------|------|
 | `/letter-vault/affiliate/` | 200, terms **e** label in page |
-| `/letter-vault/admin/affiliates.html` | 200 |
+| `/letter-vault/admin/affiliates` | 200 (extensionless; `.html` may 308) |
 | `/letter-vault/app/` | 200, `vault.css?v=20261214a` |
 | `/letter-vault/` | 200 |
-| `/shop.html` | 200/3xx OK |
+| `/shop` | 200/3xx OK |
+| `POST https://becoming366.com/v1/affiliates/login/request` | JSON `{"ok":true}` (not HTML 404) — proves Pages Functions |
+| `GET https://becoming366.com/v1/affiliates/me` | JSON 401 without session (not HTML) |
 | Affiliate admin list (admin token) | partners still listed if SQL counts > 0 |
-| Surprise UI / precheck | delivery remains enabled |
+| Surprise ops | still auth-gated; `SURPRISE_DELIVERY_ENABLED` secret still present |
 | Gift ops | route still auth-gated (no accidental open) |
 
 ### E. Declare SoT

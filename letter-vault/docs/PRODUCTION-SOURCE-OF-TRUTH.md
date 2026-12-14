@@ -1,18 +1,17 @@
 # Production source of truth (Letter Vault + Becoming 366)
 
-**Status:** candidate documentation for branch `cursor/production-consolidated-ea58`.  
-**Do not deploy** until an explicit production approval.
+**Status:** **ACTIVE production source of truth** (approved restore 2026-12-14, Europe/Zagreb).  
+**Live git SHA (restore base):** `3aa86badf72f638a8ae1beb14c06508f3b2ec423` on `cursor/production-consolidated-ea58`  
+**Live Worker:** secret-change version on consolidated upload `81a24453-e656-4360-8f3e-645bab821bb1` (then `AFFILIATE_PILOT_ENABLED`)  
+**Live Pages:** `de1ca79c` (affiliate boards + Pages Functions proxy)
 
-## Permanent SoT rule (after approved restore)
+## Permanent SoT rule
 
-When the coordinated restore in `COORDINATED-PRODUCTION-RESTORE.md` succeeds:
-
-1. **This consolidated lineage becomes the permanent production source of truth** for both the Worker and the Pages package.
+1. **This consolidated lineage is the permanent production source of truth** for both the Worker and the Pages package.
 2. Every future production change **must** branch from that SoT (or from a successor commit that already includes affiliate + gift + Surprise + book + LV).
 3. **Partial Workers are forbidden** (gift-only, book-only, affiliate-only, Surprise-only). A partial upload is what caused the Dec 2026 affiliate regression.
 4. **Regression gates are mandatory**, not optional. A production deploy must not proceed if `production-surface-guard` or the affiliate/gift/Surprise/book suites fail, or if the isolated Pages build lacks required surfaces.
-
-Until that approved restore lands, live production remains the gift+Surprise Worker (`3089bc35…`) with affiliate missing — this branch is the restore candidate only.
+5. **Pages Functions are mandatory** for the partner board: deploy with `letter-vault/.local/pages-functions` copied to repo-root `./functions` (Wrangler cwd binding), then remove `./functions` after deploy. Deploying `dist/` alone leaves `/v1/affiliates/*` on becoming366.com as HTML 404.
 
 ## 1. Worker source of truth
 

@@ -26,3 +26,6 @@ Thumbs.db
 
 # Cloudflare Pages public build output (generated; excludes compliance/)
 dist/
+
+# Transient Pages Functions bind dir for wrangler pages deploy (copy from letter-vault/.local/pages-functions)
+/functions/

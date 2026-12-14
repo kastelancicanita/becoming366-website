@@ -164,6 +164,16 @@ console.log(
   "  kept_from_local: letter-vault/*, legal policies, index/css/assets, etc.",
 );
 console.log(
+  "  deploy (from repo root; Wrangler binds cwd/functions for partner API proxy):",
+);
+console.log(
+  "    1) copy letter-vault/.local/pages-functions -> ./functions",
+);
+console.log(
+  "    2) npx wrangler pages deploy dist --project-name=becoming366-website --branch=main --commit-dirty=true",
+);
+console.log("    3) remove ./functions after deploy (do not commit it)");
+console.log(
   JSON.stringify(
     {
       built_at: new Date().toISOString(),

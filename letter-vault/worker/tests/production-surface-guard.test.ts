@@ -105,6 +105,14 @@ describe("production surface guard (consolidated candidate)", () => {
     );
     expect(isolated).toContain("production-affiliate-session");
     expect(isolated).toContain("affiliate-terms-2026-12-e");
+    expect(isolated).toContain("pages-functions");
+    expect(isolated).toContain("./functions");
+    mustExist(
+      "letter-vault/scripts/production-affiliate-session/functions/_shared/affiliate-proxy.mjs",
+    );
+    mustExist(
+      "letter-vault/scripts/production-affiliate-session/functions/v1/affiliates/login/request.js",
+    );
   });
 
   it("keeps book sales and Letter Vault public surfaces in the tree", () => {
