@@ -54,9 +54,35 @@ export interface Env {
    */
   SURPRISE_DELIVERY_ENABLED?: string;
   /**
-   * Affiliate pilot. Must be exactly "true", and only takes effect in staging
-   * or development. Missing or any other value keeps Checkout unchanged.
-   * Production ignores this flag.
+   * Live book Stripe price id (production secret). Sandbox id may appear in
+   * development/staging vars only. Public book sales stay off until
+   * BOOK_SALES_ENABLED is exactly "true".
+   */
+  STRIPE_PRICE_BOOK_LIFE?: string;
+  /**
+   * Public book sales. Missing or any value other than "true" keeps production checkout off.
+   */
+  BOOK_SALES_ENABLED?: string;
+  /** Retired private-purchase gate. Ignored. Kept so an old secret name stays unused. */
+  BOOK_PURCHASE_REVIEW_TOKEN?: string;
+  /**
+   * HMAC secret for book download links. Optional in test mode, where the
+   * link can be signed with the sandbox Stripe secret. Never a public value.
+   */
+  BOOK_DOWNLOAD_SECRET?: string;
+  /** Private book PDF. Not a Pages asset. */
+  BOOK_PDF?: {
+    get(key: string): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>;
+  };
+  /**
+   * Return address for the book Checkout only. When set, Letter Vault links stay
+   * on LETTER_VAULT_UI_BASE_URL.
+   */
+  BOOK_UI_BASE_URL?: string;
+  /**
+   * Affiliate pilot. Must be exactly "true". Takes effect in staging,
+   * development, and production. Missing or any other value keeps Checkout unchanged.
+   * Leave unset in production until activation is separately approved.
    */
   AFFILIATE_PILOT_ENABLED?: string;
   /** HMAC secret for signed referral tokens. Never commit a real value. */

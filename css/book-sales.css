@@ -1,0 +1,68 @@
+/* Layout for the book sales page only. Loaded after the site stylesheet. */
+#buy-book[hidden] {
+  display: none !important;
+}
+.shop-featured {
+  display: grid;
+  gap: 48px;
+  align-items: start;
+}
+
+.shop-product-block {
+  padding: 40px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.shop-product-block:first-child {
+  border-top: 1px solid var(--line);
+}
+
+.shop-price {
+  font-family: var(--font-serif);
+  font-size: 2rem;
+  font-weight: 500;
+  line-height: 1.2;
+  margin: 8px 0 16px;
+}
+
+.shop-gallery {
+  display: grid;
+  gap: 20px;
+  margin-top: 28px;
+}
+
+.shop-gallery figure {
+  margin: 0;
+}
+
+.shop-gallery img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.shop-gallery figcaption {
+  margin-top: 8px;
+  font-size: 0.8125rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--charcoal-soft);
+}
+
+.shop-buy-note {
+  margin-top: 12px;
+  font-size: 0.875rem;
+  color: var(--charcoal-soft);
+}
+
+@media (min-width: 768px) {
+  .shop-featured {
+    grid-template-columns: 1fr 1fr;
+    gap: 64px;
+  }
+
+  .shop-gallery {
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+}

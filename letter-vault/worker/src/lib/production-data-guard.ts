@@ -5,6 +5,7 @@ import {
   isDummyEmailDomain,
   isTestOrderRef,
 } from "./dummy-guard";
+import { assertGiftEntitlementPolicy } from "./gift-entitlement";
 import { assertInternalTestEntitlementPolicy } from "./internal-test-entitlement";
 import { jsonResponse } from "./management-response";
 
@@ -74,6 +75,14 @@ export function assertProductionEntitlement(row: {
     return internalPolicy;
   }
   if (row.source?.trim().toLowerCase() === "internal_test") {
+    return null;
+  }
+
+  const giftPolicy = assertGiftEntitlementPolicy(row);
+  if (giftPolicy !== null) {
+    return giftPolicy;
+  }
+  if (row.source?.trim().toLowerCase() === "gift") {
     return null;
   }
 

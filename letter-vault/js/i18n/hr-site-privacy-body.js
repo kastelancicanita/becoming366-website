@@ -6,7 +6,7 @@
 (function (root) {
   "use strict";
   root.LV_SITE_PRIVACY_BODY_HR = `
-    <p class="legal-updated"><strong>Posljednje ažuriranje: 21. listopada 2026.</strong></p>
+    <p class="legal-updated"><strong>Posljednje ažuriranje: 5. prosinca 2026.</strong></p>
 
     <p>Vaša privatnost nam je važna. Ova Politika privatnosti objašnjava kako se osobni podaci prikupljaju, koriste i štite kada posjećujete Becoming 366, pretplatite se na The Becoming Letter ili na drugi način koristite ovu web-stranicu.</p>
 
@@ -172,6 +172,15 @@
     <p>Becoming 366 može koristiti kolačiće, lokalnu pohranu u pregledniku ili slične tehnologije kada su potrebne za funkcioniranje web-stranice ili korisničke postavke.</p>
     <p>Pojedinosti o tehnologijama koje web-stranica trenutačno koristi, njihovim svrhama i vašim mogućnostima izbora navedene su u našoj <a href="cookie-policy.html" data-lv-lang-href>Politici kolačića</a>.</p>
     <p>Ako u budućnosti uvedemo dodatne tehnologije, uključujući oglašivačke ili druge tehnologije praćenja koje nisu nužne za rad web-stranice, ažurirat ćemo informacije o privatnosti i kolačićima te uvesti mehanizme privole kada je to potrebno.</p>
+
+    <h3>Partnerski program The Letter Vault</h3>
+    <p>Ako kupac na stranici The Letter Vaulta prihvati partnersku preporuku, povezujemo tu preporuku s kasnijom kupnjom radi obračuna jedne provizije. Partner ne dobiva sadržaj pisma, primatelja, pristupni kod ni podatke kartice. Objavljena pravila o kupnji, pismima i dostavi ostaju ista.</p>
+    <p>Podaci partnera služe vođenju suradnje. Kategorije su ime, kontaktni e-mail, jezik ploče, status i partnerski kod. Čuvaju se dok je račun otvoren, a nakon prestanka suradnje samo dok su potrebni za proviziju, korekciju, spor ili zakonsku obvezu. Zatim se brišu. Jezik ploče sprema se odvojeno od jezika kupca.</p>
+    <p>Prihvat uvjeta pokazuje koja je inačica vrijedila. Kategorije su identitet partnera, oznaka inačice, jezik HR ili EN i UTC vrijeme. Zapis ostaje dok postoji provizija nastala pod tom inačicom ili dok za nju traje zakonska obveza, spor ili potraživanje. Novi prihvat ne briše stari.</p>
+    <p>Iznosi, statusi provizija i zasebne financijske korekcije služe obračunu i isplati. Čuvaju se onoliko dugo koliko je potrebno za tu svrhu i koliko za poslovne knjige zahtijeva primjenjivi zakon, po istom mjerilu kao ostali poslovni računi. Kad svrha i zakonski razlog prestanu, brišu se.</p>
+    <p>Prijava nema lozinku. Na e-mail partnera šalje se jednokratna poveznica koja vrijedi oko 15 minuta. Nakon otvaranja nastaje prijava koja traje najviše 12 sati od prijave i ne produljuje se osvježavanjem stranice. Odjava prekida tu prijavu odmah.</p>
+    <p>Aplikacija ne sprema IBAN ni porezni identifikator. Prije prve isplate, i izvan aplikacije, čuvamo broj računa, porezni identifikator kad ga obračun zahtijeva, obračun provizija, račun poslovnog partnera ili obračun honorara fizičke osobe te dokaz o uplati. Ti zapisi ostaju uz računovodstveni zapis te isplate.</p>
+    <p>Preporuka kupca obrađuje se radi jedne provizije, na temelju kupčeva izričitog prihvata. Podaci partnera obrađuju se radi ugovora o suradnji. Računovodstveni zapisi obrađuju se radi zakonske obveze vođenja poslovnih knjiga. Kolačići i pohrana preglednika za ovaj program opisani su u Politici kolačića.</p>
 
     <h2>18. Izmjene ove Politike privatnosti</h2>
     <p>Ovu Politiku privatnosti možemo ažurirati kada se promijene naša web-stranica, usluge, tehnologija ili zakonske obveze.</p>
