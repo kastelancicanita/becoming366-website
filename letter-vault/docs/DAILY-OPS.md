@@ -11,6 +11,9 @@ Za svakodnevni rad. Vrijednosti tajni/tokena **nikad** ne upisuj u chat, commit 
 | Affiliate uvjeti (terms e) | https://becoming366.com/letter-vault/affiliate/terms |
 | Writer / app | https://becoming366.com/letter-vault/app/ |
 | Letter Vault sales | https://becoming366.com/letter-vault/ |
+| Book product (Instagram / canonical) | https://becoming366.com/shop/the-life-you-havent-lived-yet.html |
+| Book product (clean URL) | https://becoming366.com/shop/the-life-you-havent-lived-yet |
+| Shop listing | https://becoming366.com/shop |
 
 ## Koji administratorski token za što
 

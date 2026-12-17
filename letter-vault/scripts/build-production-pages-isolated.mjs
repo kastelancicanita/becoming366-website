@@ -37,11 +37,15 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(here, "..", "..");
 const LIVE = "https://www.becoming366.com";
 
-/** Paths restored from live production (unrelated / unfinished local work). */
+/**
+ * Paths restored from live production (unrelated / unfinished local work).
+ * shop.html is NOT restored from live: the approved book listing must ship from
+ * this SoT tree. Restoring shop.html from a broken live package caused the
+ * product page to stay 404 while the listing looked fine.
+ */
 const EXCLUDE_FROM_LOCAL_PUBLISH = [
   "404.html",
   "about.html",
-  "shop.html",
   "blog.html",
 ];
 
@@ -108,7 +112,7 @@ if (failed.length > 0) {
   process.exit(1);
 }
 
-// Keep Letter Vault + legal + homepage from local build; confirm key LV files exist.
+// Keep Letter Vault + legal + homepage + book shop from local build.
 const requiredLocal = [
   "letter-vault/index.html",
   "letter-vault/app/index.html",
@@ -118,13 +122,38 @@ const requiredLocal = [
   "refund-policy.html",
   "privacy-policy.html",
   "terms.html",
+  "index.html",
+  "shop.html",
+  "shop/the-life-you-havent-lived-yet.html",
+  "css/book-sales.css",
+  "js/shop-book-checkout.js",
+  "images/shop/the-life-you-havent-lived-yet/01-cover.jpg",
 ];
 for (const rel of requiredLocal) {
   const abs = join(DIST_DIR, rel);
   if (!existsSync(abs) || !statSync(abs).isFile()) {
-    console.error(`FATAL: required local LV/legal file missing in dist/: ${rel}`);
+    console.error(`FATAL: required production surface missing in dist/: ${rel}`);
     process.exit(1);
   }
+}
+
+const homeHtml = readFileSync(join(DIST_DIR, "index.html"), "utf8");
+if (!homeHtml.includes("/shop/the-life-you-havent-lived-yet") || !homeHtml.includes("Explore the book")) {
+  console.error("FATAL: homepage missing Explore the book CTA.");
+  process.exit(1);
+}
+const shopHtml = readFileSync(join(DIST_DIR, "shop.html"), "utf8");
+if (!shopHtml.includes("shop/the-life-you-havent-lived-yet.html")) {
+  console.error("FATAL: shop.html missing book product link.");
+  process.exit(1);
+}
+const bookHtml = readFileSync(
+  join(DIST_DIR, "shop", "the-life-you-havent-lived-yet.html"),
+  "utf8",
+);
+if (!bookHtml.includes("buy-book") || !bookHtml.includes("shop-book-checkout.js")) {
+  console.error("FATAL: book product page missing checkout wiring.");
+  process.exit(1);
 }
 
 const productionBoard = join(here, "production-affiliate-session", "board");

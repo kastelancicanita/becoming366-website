@@ -12,6 +12,8 @@
 3. **Partial Workers are forbidden** (gift-only, book-only, affiliate-only, Surprise-only). A partial upload is what caused the Dec 2026 affiliate regression.
 4. **Regression gates are mandatory**, not optional. A production deploy must not proceed if `production-surface-guard` or the affiliate/gift/Surprise/book suites fail, or if the isolated Pages build lacks required surfaces.
 5. **Pages Functions are mandatory** for the partner board: deploy with `letter-vault/.local/pages-functions` copied to repo-root `./functions` (Wrangler cwd binding), then remove `./functions` after deploy. Deploying `dist/` alone leaves `/v1/affiliates/*` on becoming366.com as HTML 404.
+6. **Book shop surfaces are mandatory** on every Pages package: `shop/the-life-you-havent-lived-yet.html`, `css/book-sales.css`, `js/shop-book-checkout.js`, cover image, homepage “Explore the book” CTA, and `shop.html` book listing. Run `node letter-vault/scripts/validate-production-surfaces.mjs` (and `--dist` after isolated build). Missing surfaces must fail the deploy gate.
+7. **Project isolation:** Cloudflare Pages project `becoming366-website` is the live Becoming production site. Any `wrangler pages deploy … --project-name=becoming366-website --branch=main` from a partial tree (Argola-only, gift-only, CSS-only) **overwrites** production. There is no separate Argola Pages project. Deploy **only** from this SoT branch via the isolated build + Functions helper.
 
 ## 1. Worker source of truth
 

@@ -120,15 +120,59 @@ describe("production surface guard (consolidated candidate)", () => {
     mustExist("letter-vault/app/index.html");
     mustExist("css/vault-sales.css");
     mustExist("shop.html");
+    mustExist("shop/the-life-you-havent-lived-yet.html");
+    mustExist("css/book-sales.css");
+    mustExist("js/shop-book-checkout.js");
+    mustExist("images/shop/the-life-you-havent-lived-yet/01-cover.jpg");
     mustExist("letter-vault/worker/src/routes/book-checkout.ts");
     mustExist("letter-vault/worker/src/routes/book-download.ts");
     mustExist("letter-vault/worker/src/routes/stripe-webhook.ts");
+    const home = read("index.html");
+    expect(home).toContain("/shop/the-life-you-havent-lived-yet");
+    expect(home).toContain("Explore the book");
+    const shop = read("shop.html");
+    expect(shop).toContain("shop/the-life-you-havent-lived-yet.html");
+    expect(shop).toContain("The Life You Haven't Lived Yet");
+    const bookPage = read("shop/the-life-you-havent-lived-yet.html");
+    expect(bookPage).toContain('id="buy-book"');
+    expect(bookPage).toContain("shop-book-checkout.js");
+    expect(bookPage).toContain(
+      "https://becoming366.com/shop/the-life-you-havent-lived-yet.html",
+    );
+    const checkoutJs = read("js/shop-book-checkout.js");
+    expect(checkoutJs).toContain("/v1/shop/book/checkout");
+    expect(checkoutJs).toContain("letter-vault-api-production");
     const index = read("letter-vault/worker/src/index.ts");
     expect(index).toContain("/v1/shop/book/checkout");
     expect(index).toContain("/v1/shop/book/download");
     const wrangler = read("letter-vault/worker/wrangler.toml");
     expect(wrangler).toContain('binding = "BOOK_PDF"');
     expect(wrangler).toContain('BOOK_SALES_ENABLED = "true"');
+    const pagesBuild = read("scripts/pages-public-build.mjs");
+    expect(pagesBuild).toContain(
+      "/shop/the-life-you-havent-lived-yet /shop/the-life-you-havent-lived-yet.html 200",
+    );
+    const isolated = read(
+      "letter-vault/scripts/build-production-pages-isolated.mjs",
+    );
+    expect(isolated).toContain("shop/the-life-you-havent-lived-yet.html");
+    expect(isolated).toContain("Explore the book");
+    // Must not silently replace local approved shop.html from a broken live copy.
+    expect(isolated).not.toMatch(
+      /EXCLUDE_FROM_LOCAL_PUBLISH\s*=\s*\[[^\]]*["']shop\.html["']/s,
+    );
+  });
+
+  it("keeps Letter Vault HR/EN sales and legal entry surfaces", () => {
+    mustExist("letter-vault/index.html");
+    mustExist("letter-vault/js/i18n/hr.js");
+    mustExist("letter-vault/js/lv-i18n.js");
+    mustExist("privacy-policy.html");
+    mustExist("cookie-policy.html");
+    mustExist("terms.html");
+    mustExist("refund-policy.html");
+    const lvSales = read("letter-vault/index.html");
+    expect(lvSales.length).toBeGreaterThan(500);
   });
 
   it("keeps affiliate privacy/cookie copy and SoT docs", () => {

@@ -14,6 +14,10 @@ const dist = join(repoRoot, "dist");
 const functionsSrc = join(here, "..", ".local", "pages-functions");
 const functionsCwd = join(repoRoot, "functions");
 
+execSync("node letter-vault/scripts/validate-production-surfaces.mjs --dist", {
+  stdio: "inherit",
+  cwd: repoRoot,
+});
 if (!existsSync(join(dist, "letter-vault", "affiliate", "index.html"))) {
   console.error("FATAL: dist missing affiliate board. Run build-production-pages-isolated.mjs first.");
   process.exit(1);

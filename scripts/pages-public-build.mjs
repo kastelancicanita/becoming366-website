@@ -159,6 +159,8 @@ function ensurePublicPathBlocks(outDir) {
     "/letter-vault/worker/* /404.html 404",
     "/letter-vault/migrations/* /404.html 404",
     "/letter-vault/scripts/* /404.html 404",
+    // Instagram / clean URL compatibility for the approved book product page.
+    "/shop/the-life-you-havent-lived-yet /shop/the-life-you-havent-lived-yet.html 200",
   ]);
 
   const previewRedirects = join(outDir, "letter-vault", "_redirects");
