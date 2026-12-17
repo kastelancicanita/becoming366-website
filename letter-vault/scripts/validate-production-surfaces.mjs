@@ -113,8 +113,15 @@ if (checkDist) {
     failures.push("dist/_redirects missing");
   } else {
     const text = readFileSync(redirects, "utf8");
-    if (!text.includes("/shop/the-life-you-havent-lived-yet")) {
-      failures.push("dist/_redirects missing book clean-URL rule");
+    // A rewrite between clean URL and .html fights Cloudflare pretty URLs (loop).
+    if (
+      /\/shop\/the-life-you-havent-lived-yet\s+\/shop\/the-life-you-havent-lived-yet\.html/.test(
+        text,
+      )
+    ) {
+      failures.push(
+        "dist/_redirects must not rewrite book clean URL ↔ .html (redirect loop)",
+      );
     }
   }
   for (const rel of [

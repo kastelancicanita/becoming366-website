@@ -149,8 +149,8 @@ describe("production surface guard (consolidated candidate)", () => {
     expect(wrangler).toContain('binding = "BOOK_PDF"');
     expect(wrangler).toContain('BOOK_SALES_ENABLED = "true"');
     const pagesBuild = read("scripts/pages-public-build.mjs");
-    expect(pagesBuild).toContain(
-      "/shop/the-life-you-havent-lived-yet /shop/the-life-you-havent-lived-yet.html 200",
+    expect(pagesBuild).not.toMatch(
+      /\/shop\/the-life-you-havent-lived-yet\s+\/shop\/the-life-you-havent-lived-yet\.html/,
     );
     const isolated = read(
       "letter-vault/scripts/build-production-pages-isolated.mjs",

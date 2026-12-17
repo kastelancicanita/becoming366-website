@@ -159,8 +159,9 @@ function ensurePublicPathBlocks(outDir) {
     "/letter-vault/worker/* /404.html 404",
     "/letter-vault/migrations/* /404.html 404",
     "/letter-vault/scripts/* /404.html 404",
-    // Instagram / clean URL compatibility for the approved book product page.
-    "/shop/the-life-you-havent-lived-yet /shop/the-life-you-havent-lived-yet.html 200",
+    // Do NOT add a book .html↔clean-URL rewrite here: Cloudflare Pages pretty
+    // URLs already map /shop/the-life-you-havent-lived-yet ↔ .html; a 200 rewrite
+    // fights that and causes a redirect loop.
   ]);
 
   const previewRedirects = join(outDir, "letter-vault", "_redirects");
