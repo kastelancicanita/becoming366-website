@@ -386,8 +386,16 @@ function closeNewsletterPopup() {
   document.body.classList.remove("newsletter-popup-open");
 }
 
+function isNewsletterPopupDisabledOnThisPage() {
+  if (document.body?.getAttribute("data-newsletter-popup") === "off") return true;
+  const path = window.location.pathname.replace(/\/+$/, "").toLowerCase();
+  return path === "/free-exercise" || path.endsWith("/free-exercise.html");
+}
+
 function initNewsletterPopup() {
   initNewsletterStorage();
+
+  if (isNewsletterPopupDisabledOnThisPage()) return;
 
   if (hasNewsletterPopupDismissed() || hasNewsletterSubscribed()) return;
 
