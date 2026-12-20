@@ -38,3 +38,41 @@ export function handleCorsPreflight(request: Request): Response | null {
   if (request.method !== "OPTIONS") return null;
   return new Response(null, { status: 204, headers: corsHeaders(request) });
 }
+
+/** Browser calls from the staging preview or the production site. This does not authorize the request. */
+export const AFFILIATE_ADMIN_PREVIEW_ORIGIN =
+  "https://letter-vault-phase7-preview.becoming366-website.pages.dev";
+
+const AFFILIATE_ADMIN_PRODUCTION_ORIGINS = new Set([
+  "https://becoming366.com",
+  "https://www.becoming366.com",
+]);
+
+export function affiliateAdminCorsHeaders(request: Request): Record<string, string> | null {
+  const origin = request.headers.get("Origin");
+  if (origin !== AFFILIATE_ADMIN_PREVIEW_ORIGIN && !AFFILIATE_ADMIN_PRODUCTION_ORIGINS.has(origin ?? "")) {
+    return null;
+  }
+  return {
+    "Access-Control-Allow-Origin": origin,
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    "Access-Control-Max-Age": "86400",
+    Vary: "Origin",
+  };
+}
+
+/** Partner login and dashboard calls from the same staging preview. This does not authorize the request. */
+export const AFFILIATE_PARTNER_PREVIEW_ORIGIN = AFFILIATE_ADMIN_PREVIEW_ORIGIN;
+
+export function affiliatePartnerCorsHeaders(request: Request): Record<string, string> | null {
+  const origin = request.headers.get("Origin");
+  if (origin !== AFFILIATE_PARTNER_PREVIEW_ORIGIN) return null;
+  return {
+    "Access-Control-Allow-Origin": origin,
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    "Access-Control-Max-Age": "86400",
+    Vary: "Origin",
+  };
+}

@@ -24,6 +24,12 @@ import {
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(here, "..", "..");
 const PREVIEW_DEPLOY_DIR = join(DIST_DIR, "letter-vault");
+/**
+ * Wrangler binds Pages Functions to <cwd>/functions.
+ * This directory is preview-only. Production deploy stays at the repo root,
+ * which has no functions directory, so these routes are not part of production.
+ */
+const PREVIEW_FUNCTIONS_DIR = join(here, "preview-affiliate-session");
 
 function rewritePreviewHtml(filePath) {
   let html = readFileSync(filePath, "utf8");
@@ -214,10 +220,24 @@ if (!redirectsText.includes("/compliance/*")) {
   appendFileSync(previewRedirectsPath, `\n${complianceBlockRule}\n`);
 }
 
+// Preview serves Letter Vault at the site root. Stripe still returns to the
+// production-shaped /letter-vault/ paths, so only this preview aliases them.
+const previewCheckoutReturns = [
+  "/letter-vault/checkout-success.html /checkout-success.html 301",
+  "/letter-vault/checkout-cancelled.html /checkout-cancelled.html 301",
+];
+let previewRedirects = readFileSync(previewRedirectsPath, "utf8");
+for (const rule of previewCheckoutReturns) {
+  if (!previewRedirects.includes(rule)) {
+    appendFileSync(previewRedirectsPath, `${rule}\n`);
+    previewRedirects += `${rule}\n`;
+  }
+}
+
 console.log("Deploying letter-vault preview branch (Pages only)...");
 execSync(
   `npx wrangler pages deploy "${PREVIEW_DEPLOY_DIR}" --project-name=becoming366-website --branch=letter-vault-phase7-preview --commit-dirty=true`,
-  { stdio: "inherit", cwd: repoRoot },
+  { stdio: "inherit", cwd: PREVIEW_FUNCTIONS_DIR },
 );
 
 console.log("Preview URL: https://letter-vault-phase7-preview.becoming366-website.pages.dev/?lang=hr");

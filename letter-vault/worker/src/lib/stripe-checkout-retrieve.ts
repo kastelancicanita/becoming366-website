@@ -19,10 +19,16 @@ export type RetrievedCheckoutSession = {
   locale: string | null;
   /** Purchaser UI language from session metadata (en|hr), if set at checkout. */
   metadata_ui_locale: string | null;
+  /** Shop product id from session metadata. Absent for Letter Vault checkout. */
+  metadata_product?: string | null;
+  /** Checkout Session created time, unix seconds. Used to keep book download links stable. */
+  created?: number | null;
   /** Server-written partner code. Absent when the pilot is off or the buyer declined. */
   metadata_affiliate_code?: string | null;
   /** Stripe total_details.amount_tax. Null means Stripe did not report tax. */
   amount_tax?: number | null;
+  /** True only when Stripe Tax finished. A zero without this flag is unknown. */
+  tax_calculation_complete?: boolean;
   payment_intent_id?: string | null;
 };
 
@@ -47,11 +53,16 @@ export async function retrieveStripeCheckoutSession(
     typeof meta.ui_locale === "string" && meta.ui_locale.trim() !== ""
       ? meta.ui_locale.trim()
       : null;
+  const metaProduct =
+    typeof meta.product === "string" && meta.product.trim() !== ""
+      ? meta.product.trim()
+      : null;
   const affiliateCode =
     typeof meta.affiliate_code === "string" && meta.affiliate_code.trim() !== ""
       ? meta.affiliate_code.trim().toLowerCase()
       : null;
   const reportedTax = session.total_details?.amount_tax;
+  const automaticTax = session.automatic_tax;
   const paymentIntent = session.payment_intent;
   const paymentIntentId =
     typeof paymentIntent === "string"
@@ -72,8 +83,11 @@ export async function retrieveStripeCheckoutSession(
     line_items: session.line_items ?? null,
     locale: typeof session.locale === "string" ? session.locale : null,
     metadata_ui_locale: metaUi,
+    metadata_product: metaProduct,
+    created: typeof session.created === "number" ? session.created : null,
     metadata_affiliate_code: affiliateCode,
     amount_tax: typeof reportedTax === "number" ? reportedTax : null,
+    tax_calculation_complete: automaticTax?.enabled === true && automaticTax.status === "complete",
     payment_intent_id: paymentIntentId,
   };
 }

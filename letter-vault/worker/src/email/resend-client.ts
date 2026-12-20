@@ -18,6 +18,8 @@ export async function sendViaResend(
     html: string;
     text: string;
     replyTo?: string;
+    /** Book mail only. Every other caller keeps The Letter Vault sender. */
+    from?: string;
   },
 ): Promise<ResendSendResult> {
   const apiKey = env.RESEND_API_KEY;
@@ -37,7 +39,7 @@ export async function sendViaResend(
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      from: VAULT_SENDER,
+      from: input.from ?? VAULT_SENDER,
       to: [input.to],
       ...(input.replyTo ? { reply_to: [input.replyTo] } : {}),
       subject: input.subject,
