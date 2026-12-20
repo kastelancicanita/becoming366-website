@@ -2,9 +2,8 @@
   "use strict";
 
   var MAILERLITE_FORM_URL =
-    "https://assets.mailerlite.com/jsonp/2606766/forms/197318874706740920/subscribe";
+    "https://assets.mailerlite.com/jsonp/2606766/forms/207378760811414980/subscribe";
   var PDF_URL = "/downloads/An_Ordinary_Wednesday_free_exercise.pdf";
-  var TAG = "ordinary-wednesday";
 
   var form = document.getElementById("signup");
   var done = document.getElementById("done");
@@ -47,7 +46,6 @@
     body.set("ml-submit", "1");
     body.set("anticsrf", "true");
     body.set("ajax", "1");
-    body.set("tags", TAG);
     return body;
   }
 
