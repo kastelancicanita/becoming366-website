@@ -14,6 +14,7 @@
     Sv. Martina 105<br>
     Podstrana – Sveti Martin<br>
     Hrvatska</p>
+    <p>OIB: 25953623967</p>
     <p>E-mail: <strong><a href="mailto:hello@becoming366.com">hello@becoming366.com</a></strong></p>
 
     <h2>1. Digitalni proizvodi</h2>
@@ -129,6 +130,7 @@
     Sv. Martina 105<br>
     Podstrana – Sveti Martin<br>
     Hrvatska</p>
+    <p>OIB: 25953623967</p>
     <p>E-mail: <strong><a href="mailto:hello@becoming366.com">hello@becoming366.com</a></strong></p>
     <p>Pregledajte i naše <a href="terms.html" data-lv-lang-href>Uvjete korištenja</a> i <a href="privacy-policy.html" data-lv-lang-href>Politiku privatnosti</a>.</p>
   `;

@@ -16,13 +16,8 @@
     Sv. Martina 105<br>
     Podstrana – Sveti Martin<br>
     Hrvatska</p>
+    <p>OIB: 25953623967</p>
     <p>E-mail: <strong><a href="mailto:hello@becoming366.com">hello@becoming366.com</a></strong></p>
-
-    <h2>Tko smo</h2>
-    <p><strong>[BUSINESS NAME]</strong><br>
-    [ADDRESS]</p>
-    <p>OIB: [OIB]</p>
-    <p>E-mail: [EMAIL]</p>
 
     <h2>1. O brendu Becoming 366</h2>
     <p>Becoming 366 nudi sadržaje o osobnom razvoju, članke u rubrici Journal, digitalne resurse i informacije o proizvodima nastalima pod brendom Becoming 366.</p>
@@ -168,6 +163,7 @@
     Sv. Martina 105<br>
     Podstrana – Sveti Martin<br>
     Hrvatska</p>
+    <p>OIB: 25953623967</p>
     <p>E-mail: <strong><a href="mailto:hello@becoming366.com">hello@becoming366.com</a></strong></p>
   `;
 })(typeof window !== "undefined" ? window : globalThis);
