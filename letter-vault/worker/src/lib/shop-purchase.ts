@@ -1,7 +1,7 @@
 import type { Env } from "../env";
 import { getVaultEnvironment } from "../env";
 import { jsonResponse } from "./access-response";
-import { BOOK_SENDER, bookDownloadEmail } from "../email/templates/book-download";
+import { BOOK_SENDER } from "../email/templates/book-download";
 import { shopDownloadEmail } from "../email/templates/shop-download";
 import { sendViaResend } from "../email/resend-client";
 import type { RetrievedCheckoutSession } from "./stripe-checkout-retrieve";
@@ -11,10 +11,7 @@ import {
   signBookDownloadToken,
   signShopDownloadToken,
 } from "./book-download-token";
-import {
-  BOOK_PDF_OBJECT_KEY,
-  BOOK_PRODUCT_ID,
-} from "./book-product";
+import { BOOK_PDF_OBJECT_KEY } from "./book-product";
 import {
   filesForPurchase,
   fulfillmentPriceIdsForProduct,
@@ -143,32 +140,29 @@ export async function fulfillShopPurchase(
 
   const origin = new URL(request.url).origin;
   const expiresAt = bookDownloadExpiry(session.created);
-  const onlyBookFile =
-    product.id === BOOK_PRODUCT_ID &&
-    files.length === 1 &&
-    files[0]?.key === BOOK_PDF_OBJECT_KEY;
-
-  let message: { subject: string; html: string; text: string };
-  if (onlyBookFile) {
-    const token = await signBookDownloadToken(secret, { sessionId: session.id, expiresAt });
-    const downloadUrl = `${origin}/v1/shop/book/download?token=${encodeURIComponent(token)}`;
-    message = bookDownloadEmail(downloadUrl);
-  } else {
-    const links = [];
-    for (const file of files) {
-      const token = await signShopDownloadToken(secret, {
-        sessionId: session.id,
-        expiresAt,
-        productId: product.id,
-        fileKey: file.key,
-      });
+  const links = [];
+  for (const file of files) {
+    const existingBookFile = file.key === BOOK_PDF_OBJECT_KEY;
+    if (existingBookFile) {
+      const token = await signBookDownloadToken(secret, { sessionId: session.id, expiresAt });
       links.push({
         label: file.label,
-        url: `${origin}/v1/shop/download?token=${encodeURIComponent(token)}`,
+        url: `${origin}/v1/shop/book/download?token=${encodeURIComponent(token)}`,
       });
+      continue;
     }
-    message = shopDownloadEmail(product.name, links);
+    const token = await signShopDownloadToken(secret, {
+      sessionId: session.id,
+      expiresAt,
+      productId: product.id,
+      fileKey: file.key,
+    });
+    links.push({
+      label: file.label,
+      url: `${origin}/v1/shop/download?token=${encodeURIComponent(token)}`,
+    });
   }
+  const message = shopDownloadEmail(product.name, links);
 
   const deliver =
     send ??

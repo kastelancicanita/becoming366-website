@@ -300,14 +300,16 @@ describe("shop catalog", () => {
     expect(emails[0]).toContain("US Letter printable:");
     expect(emails[0]).toContain("A4 printable:");
     expect(emails[0]).toContain("Book and workbook PDF:");
-    const links = [...emails[0].matchAll(/https:\/\/api\.example\/v1\/shop\/download\?token=\S+/g)].map((match) => match[0]);
-    expect(links).toHaveLength(3);
+    const plannerLinks = [...emails[0].matchAll(/https:\/\/api\.example\/v1\/shop\/download\?token=\S+/g)].map((match) => match[0]);
+    const bookLinks = [...emails[0].matchAll(/https:\/\/api\.example\/v1\/shop\/book\/download\?token=\S+/g)].map((match) => match[0]);
+    expect(plannerLinks).toHaveLength(2);
+    expect(bookLinks).toHaveLength(1);
 
     const file = new TextEncoder().encode("%PDF-shop");
-    const download = await handleShopDownload(new Request(links[0]!), stagingEnv(), {
+    const download = await handleShopDownload(new Request(plannerLinks[0]!), stagingEnv(), {
       now: CREATED + 60,
       readFile: async (key) => {
-        expect(["planner-letter.pdf", "planner-a4.pdf", BOOK_PDF_OBJECT_KEY]).toContain(key);
+        expect(["planner-letter.pdf", "planner-a4.pdf"]).toContain(key);
         return file;
       },
     });
@@ -340,10 +342,11 @@ describe("shop catalog", () => {
     expect(letterCalls).toBe(0);
   });
 
-  it("still emails the book through the catalog and does not grant letters", async () => {
+  it("emails the book with its file label and the existing book download link", async () => {
     const store = memoryStore([bookProduct()]);
     const payload = eventBody();
     let text = "";
+    let html = "";
     const response = await handleStripeWebhook(
       new Request("https://api.example/v1/webhooks/stripe", {
         method: "POST",
@@ -359,14 +362,19 @@ describe("shop catalog", () => {
         },
         sendBookEmail: async (input) => {
           text = input.text;
+          html = input.html;
           return { ok: true };
         },
       },
     );
     expect(response.status).toBe(200);
     expect(store.orders).toHaveLength(1);
+    expect(text).toContain("Your payment is confirmed.");
+    expect(text).toContain("Book and workbook PDF:");
     expect(text).toContain("/v1/shop/book/download?token=");
-    expect(text).toContain("142 pages");
+    expect(text).not.toContain("/v1/shop/download?token=");
+    expect(html).toContain(">Book and workbook PDF</a>");
+    expect(text).not.toContain("142 pages");
   });
 
   it("emails each labeled file for a single product with several files", async () => {
