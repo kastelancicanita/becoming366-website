@@ -105,6 +105,9 @@ import { handleStripeWebhook } from "./routes/stripe-webhook";
 import { handleStripeCheckoutSession } from "./routes/stripe-checkout";
 import { handleBookCheckout } from "./routes/book-checkout";
 import { handleBookDownload } from "./routes/book-download";
+import { handleShopCheckout } from "./routes/shop-checkout";
+import { handleShopDownload } from "./routes/shop-download";
+import { handleShopProducts } from "./routes/shop-products";
 import {
   handleAffiliateChoice,
   handleAffiliateLoginConsume,
@@ -269,6 +272,15 @@ const worker = {
 
     if (pathname === "/v1/checkout/session" && request.method === "POST") {
       return withCors(await handleStripeCheckoutSession(request, env), request);
+    }
+    if (pathname === "/v1/shop/products" && request.method === "GET") {
+      return withCors(await handleShopProducts(env), request);
+    }
+    if (pathname === "/v1/shop/checkout" && request.method === "POST") {
+      return withCors(await handleShopCheckout(request, env), request);
+    }
+    if (pathname === "/v1/shop/download" && request.method === "GET") {
+      return withCors(await handleShopDownload(request, env), request);
     }
     if (pathname === "/v1/shop/book/checkout" && request.method === "POST") {
       return withCors(await handleBookCheckout(request, env), request);

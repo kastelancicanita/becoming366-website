@@ -1,6 +1,7 @@
 import type Stripe from "stripe";
 import type { Env, VaultEnvironment } from "../env";
 import { BOOK_PRODUCT_ID, BOOK_SANDBOX_PRICE_ID } from "./book-product";
+import { shopConsentAccepted, shopConsentMetadata } from "./shop-catalog";
 
 export type BookCheckoutPrepareResult =
   | { ok: true; params: Stripe.Checkout.SessionCreateParams }
@@ -65,7 +66,10 @@ export function prepareBookCheckoutSession(
   }
   const record = body as Record<string, unknown>;
   const keys = Object.keys(record);
-  if (keys.some((key) => key !== "product" && key !== "review_token")) {
+  if (keys.some((key) => key !== "product" && key !== "review_token" && key !== "consent_given" && key !== "consent_text")) {
+    return { ok: false, status: 400, reason: "book_checkout_request_invalid" };
+  }
+  if (!shopConsentAccepted(body)) {
     return { ok: false, status: 400, reason: "book_checkout_request_invalid" };
   }
   if (record.product !== BOOK_PRODUCT_ID) {
@@ -89,7 +93,7 @@ export function prepareBookCheckoutSession(
       line_items: [{ price: priceId, quantity: 1 }],
       success_url: `${page}?checkout=success`,
       cancel_url: `${page}?checkout=cancelled`,
-      metadata: { product: BOOK_PRODUCT_ID },
+      metadata: { product: BOOK_PRODUCT_ID, ...shopConsentMetadata() },
     },
   };
 }

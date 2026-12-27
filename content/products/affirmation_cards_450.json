@@ -1,0 +1,32 @@
+{
+  "id": "affirmation_cards_450",
+  "path": "/shop/affirmation_cards_450",
+  "title": "450 Affirmation Cards",
+  "subtitle": "Print, cut, and put them where you'll actually see them.",
+  "short_description": "Print, cut, and put them where you'll actually see them.",
+  "what_it_is": "450 affirmations, designed as cards you print at home and cut out. Put them on the mirror, the fridge, in the car, in your wallet. Say them out loud if you can. It feels silly for about three days.",
+  "whats_inside": [
+    "450 printable affirmation cards",
+    "An affirmation library to read and pick from"
+  ],
+  "who_its_for": "For anyone who knows that how you talk to yourself matters and wants to start practicing.",
+  "details": "Digital download, 2 PDFs. Files arrive by email right after payment.",
+  "faq": [
+    {
+      "q": "What paper should I use?",
+      "a": "Thicker paper or card stock works best, but normal paper is fine too."
+    },
+    {
+      "q": "Can I print them more than once?",
+      "a": "Yes, for your own personal use."
+    }
+  ],
+  "card_image": "/images/shop/affirmation_cards_450/01.webp",
+  "card_image_alt": "450 Affirmation Cards",
+  "images": [
+    { "src": "/images/shop/affirmation_cards_450/01.webp", "alt": "450 Affirmation Cards preview" }
+  ],
+  "price_eur": 5,
+  "show_bundle_offer": false,
+  "sort_order": 50
+}

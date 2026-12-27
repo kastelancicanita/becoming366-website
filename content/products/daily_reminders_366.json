@@ -1,0 +1,36 @@
+{
+  "id": "daily_reminders_366",
+  "path": "/shop/daily_reminders_366",
+  "title": "366 Daily Reminders for Women",
+  "subtitle": "One small reminder for every day of the year. Ten seconds, done.",
+  "short_description": "One small reminder for every day of the year. Ten seconds, done.",
+  "what_it_is": "Some days you don't need a whole chapter, just one sentence at the right moment. Open the mobile version on your phone, tap today's number, read your reminder. That's it. Prefer paper? Print the cards and keep today's one on your desk or mirror.",
+  "whats_inside": [
+    "366 reminders, grouped by theme (self-love, gratitude, growth and more)",
+    "A clickable mobile version: tap a day number, jump straight to it",
+    "Printable cards"
+  ],
+  "who_its_for": "For busy days, heavy days and the days you just need a nudge.",
+  "details": "Digital download. Mobile PDF (clickable) and printable cards. Files arrive by email right after payment.",
+  "faq": [
+    {
+      "q": "How do I use it on my phone?",
+      "a": "Save the PDF to your phone (Files or Books on iPhone, any PDF app on Android), open it and tap a number."
+    },
+    {
+      "q": "Is it dated?",
+      "a": "No. Start with Day 1 or with today's date, whichever feels right."
+    }
+  ],
+  "card_image": "/images/shop/daily_reminders_366/01.webp",
+  "card_image_alt": "366 Daily Reminders for Women",
+  "images": [
+    { "src": "/images/shop/daily_reminders_366/01.webp", "alt": "Daily reminders preview 1" },
+    { "src": "/images/shop/daily_reminders_366/02.webp", "alt": "Daily reminders preview 2" },
+    { "src": "/images/shop/daily_reminders_366/03.webp", "alt": "Daily reminders preview 3" },
+    { "src": "/images/shop/daily_reminders_366/04.webp", "alt": "Daily reminders preview 4" }
+  ],
+  "price_eur": 7,
+  "show_bundle_offer": false,
+  "sort_order": 40
+}

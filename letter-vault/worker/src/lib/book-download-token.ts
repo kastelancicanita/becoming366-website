@@ -74,6 +74,78 @@ export async function signBookDownloadToken(
   return `${payload}.${bytesToBase64Url(signature)}`;
 }
 
+export type ShopDownloadClaims = {
+  sessionId: string;
+  expiresAt: number;
+  productId: string;
+  fileKey: string;
+};
+
+export async function signShopDownloadToken(
+  secret: string,
+  claims: ShopDownloadClaims,
+): Promise<string> {
+  const payload = bytesToBase64Url(
+    new TextEncoder().encode(
+      JSON.stringify({
+        v: 2,
+        product: claims.productId,
+        sid: claims.sessionId,
+        exp: claims.expiresAt,
+        file: claims.fileKey,
+      }),
+    ),
+  );
+  const key = await hmacKey(secret, ["sign"]);
+  const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payload)));
+  return `${payload}.${bytesToBase64Url(signature)}`;
+}
+
+export async function verifyShopDownloadToken(
+  secret: string,
+  token: string,
+  nowUnix: number,
+  mode: "test" | "live" = "test",
+): Promise<ShopDownloadClaims | null> {
+  const parts = token.split(".");
+  if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
+  const signature = base64UrlToBytes(parts[1]);
+  const payloadBytes = base64UrlToBytes(parts[0]);
+  if (!signature || !payloadBytes) return null;
+
+  const key = await hmacKey(secret, ["verify"]);
+  const valid = await crypto.subtle.verify(
+    "HMAC",
+    key,
+    signature,
+    new TextEncoder().encode(parts[0]),
+  );
+  if (!valid) return null;
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(new TextDecoder().decode(payloadBytes));
+  } catch {
+    return null;
+  }
+  if (parsed == null || typeof parsed !== "object") return null;
+  const record = parsed as Record<string, unknown>;
+  if (record.v !== 2) return null;
+  if (typeof record.product !== "string" || !/^[a-z0-9]+(?:_[a-z0-9]+)*$/.test(record.product)) return null;
+  if (typeof record.file !== "string" || record.file.includes("..") || record.file.startsWith("/")) return null;
+  if (!/^[A-Za-z0-9][A-Za-z0-9._/-]{0,240}$/.test(record.file)) return null;
+  const prefix = mode === "live" ? "cs_live_" : "cs_test_";
+  if (typeof record.sid !== "string" || !new RegExp(`^${prefix}[A-Za-z0-9]+$`).test(record.sid)) return null;
+  if (typeof record.exp !== "number" || !Number.isSafeInteger(record.exp)) return null;
+  if (record.exp <= nowUnix) return null;
+  return {
+    sessionId: record.sid,
+    expiresAt: record.exp,
+    productId: record.product,
+    fileKey: record.file,
+  };
+}
+
 export async function verifyBookDownloadToken(
   secret: string,
   token: string,

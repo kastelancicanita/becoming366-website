@@ -3,10 +3,10 @@ import type { Env } from "../env";
 import { getVaultEnvironment } from "../env";
 import { jsonResponse } from "../lib/access-response";
 import { prepareBookCheckoutSession } from "../lib/book-checkout-session";
+import type { ShopCatalogStore } from "../lib/shop-catalog";
+import { handleShopCheckout, shopStoreFromEnv, type ShopCheckoutCreator } from "./shop-checkout";
 
-export type BookCheckoutCreator = (
-  params: Stripe.Checkout.SessionCreateParams,
-) => Promise<{ url: string | null }>;
+export type BookCheckoutCreator = ShopCheckoutCreator;
 
 function isHostedCheckoutUrl(url: string): boolean {
   try {
@@ -36,8 +36,37 @@ async function createStripeCheckoutSession(
 export async function handleBookCheckout(
   request: Request,
   env: Env,
-  deps?: { createSession?: BookCheckoutCreator },
+  deps?: { createSession?: BookCheckoutCreator; shopStore?: ShopCatalogStore },
 ): Promise<Response> {
+  const store = shopStoreFromEnv(env, deps?.shopStore);
+  if (store) {
+    const catalogRequest = request.clone();
+    let body: unknown = null;
+    try {
+      body = await request.clone().json();
+    } catch {
+      body = null;
+    }
+    const productId =
+      body && typeof body === "object" && !Array.isArray(body)
+        ? String((body as { product_id?: unknown; product?: unknown }).product_id
+          ?? (body as { product?: unknown }).product
+          ?? "")
+        : "";
+    try {
+      const product = productId ? await store.getProduct(productId) : null;
+      if (product) {
+        return handleShopCheckout(catalogRequest, env, {
+          createSession: deps?.createSession,
+          shopStore: store,
+          bookEndpoint: true,
+        });
+      }
+    } catch {
+      // Catalog table missing or unreadable: keep the existing book checkout path.
+    }
+  }
+
   let body: unknown;
   try {
     body = await request.json();

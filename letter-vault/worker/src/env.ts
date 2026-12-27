@@ -14,8 +14,13 @@ export interface Env {
   LETTER_VAULT_ACCESS_PEPPER?: string;
   /** Production: admin token for ops routes (issue/revoke internal test). */
   LETTER_VAULT_PRODUCTION_ADMIN_TOKEN?: string;
-  /** Resend API key — Cloudflare secret only. */
+  /** Resend API key — Cloudflare secret only. Letter Vault mail uses this key. */
   RESEND_API_KEY?: string;
+  /**
+   * Separate Resend API key for shop download mail only.
+   * When this is missing or blank, shop mail falls back to RESEND_API_KEY.
+   */
+  RESEND_SHOP_API_KEY?: string;
   /** Resend webhook signing secret (whsec_...) — Cloudflare secret only. */
   RESEND_WEBHOOK_SECRET?: string;
   /** MailerSend API token — Surprise recipient delivery only (S2+ routing). */

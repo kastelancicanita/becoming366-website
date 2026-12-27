@@ -8,6 +8,7 @@ import { BOOK_DOWNLOAD_BUTTON, BOOK_SENDER } from "../src/email/templates/book-d
 import { sendViaResend, VAULT_SENDER } from "../src/email/resend-client";
 import { BOOK_PRODUCT_ID, BOOK_SANDBOX_PRICE_ID } from "../src/lib/book-product";
 import { prepareBookCheckoutSession } from "../src/lib/book-checkout-session";
+import { SHOP_DIGITAL_CONSENT_TEXT } from "../src/lib/shop-catalog";
 import { prepareStripeCheckoutSession } from "../src/lib/stripe-checkout-session";
 import type { RetrievedCheckoutSession } from "../src/lib/stripe-checkout-retrieve";
 import { handleBookCheckout } from "../src/routes/book-checkout";
@@ -112,6 +113,7 @@ describe("book checkout stays off the Letter Vault path", () => {
         html: "<p>Book</p>",
         text: "Book",
         from: BOOK_SENDER,
+        shop: true,
       });
       expect(letter.ok).toBe(true);
       expect(book.ok).toBe(true);
@@ -119,6 +121,96 @@ describe("book checkout stays off the Letter Vault path", () => {
       globalThis.fetch = original;
     }
     expect(sentFrom).toEqual([VAULT_SENDER, BOOK_SENDER]);
+    expect(VAULT_SENDER).toBe("The Letter Vault <letters@vault.becoming366.com>");
+  });
+
+  it("sends shop mail with the shop Resend key and leaves Letter Vault on the vault key", async () => {
+    const auths: string[] = [];
+    const sentFrom: string[] = [];
+    const original = globalThis.fetch;
+    globalThis.fetch = async (_url, init) => {
+      const headers = new Headers(init && "headers" in init ? init.headers : undefined);
+      auths.push(headers.get("Authorization") ?? "");
+      const body = JSON.parse(String(init && "body" in init ? init.body : "{}")) as { from?: string };
+      sentFrom.push(body.from ?? "");
+      return new Response(JSON.stringify({ id: "msg_shop_key_test" }), { status: 200 });
+    };
+    try {
+      const env = stagingEnv({
+        RESEND_API_KEY: "re_vault_test_not_a_real_key",
+        RESEND_SHOP_API_KEY: "re_shop_test_not_a_real_key",
+      });
+      const shop = await sendViaResend(env, {
+        to: "buyer@example.com",
+        subject: "Shop",
+        html: "<p>Shop</p>",
+        text: "Shop",
+        from: BOOK_SENDER,
+        shop: true,
+      });
+      const letter = await sendViaResend(env, {
+        to: "buyer@example.com",
+        subject: "Letter",
+        html: "<p>Letter</p>",
+        text: "Letter",
+      });
+      expect(shop.ok).toBe(true);
+      expect(letter.ok).toBe(true);
+    } finally {
+      globalThis.fetch = original;
+    }
+    expect(auths).toEqual([
+      "Bearer re_shop_test_not_a_real_key",
+      "Bearer re_vault_test_not_a_real_key",
+    ]);
+    expect(sentFrom).toEqual([BOOK_SENDER, VAULT_SENDER]);
+    expect(BOOK_SENDER).toBe("Anita at Becoming 366 <hello@becoming366.com>");
+    expect(VAULT_SENDER).toBe("The Letter Vault <letters@vault.becoming366.com>");
+  });
+
+  it("falls back to the vault Resend key when the shop key is missing", async () => {
+    const auths: string[] = [];
+    const original = globalThis.fetch;
+    globalThis.fetch = async (_url, init) => {
+      const headers = new Headers(init && "headers" in init ? init.headers : undefined);
+      auths.push(headers.get("Authorization") ?? "");
+      return new Response(JSON.stringify({ id: "msg_shop_fallback_test" }), { status: 200 });
+    };
+    try {
+      const missing = await sendViaResend(
+        stagingEnv({ RESEND_API_KEY: "re_vault_test_not_a_real_key" }),
+        {
+          to: "buyer@example.com",
+          subject: "Shop",
+          html: "<p>Shop</p>",
+          text: "Shop",
+          from: BOOK_SENDER,
+          shop: true,
+        },
+      );
+      const blank = await sendViaResend(
+        stagingEnv({
+          RESEND_API_KEY: "re_vault_test_not_a_real_key",
+          RESEND_SHOP_API_KEY: "   ",
+        }),
+        {
+          to: "buyer@example.com",
+          subject: "Shop",
+          html: "<p>Shop</p>",
+          text: "Shop",
+          from: BOOK_SENDER,
+          shop: true,
+        },
+      );
+      expect(missing.ok).toBe(true);
+      expect(blank.ok).toBe(true);
+    } finally {
+      globalThis.fetch = original;
+    }
+    expect(auths).toEqual([
+      "Bearer re_vault_test_not_a_real_key",
+      "Bearer re_vault_test_not_a_real_key",
+    ]);
   });
 
   it("rejects the book as a letter package and ignores a client price", () => {
@@ -136,21 +228,28 @@ describe("book checkout stays off the Letter Vault path", () => {
     });
     expect(withPrice.ok).toBe(false);
     if (!withPrice.ok) expect(withPrice.reason).toBe("book_checkout_request_invalid");
+
+    const withoutConsent = prepareBookCheckoutSession(env, "staging", { product: BOOK_PRODUCT_ID });
+    expect(withoutConsent.ok).toBe(false);
+    if (!withoutConsent.ok) expect(withoutConsent.reason).toBe("book_checkout_request_invalid");
   });
 
   it("uses the sandbox price only outside production", () => {
-    const prepared = prepareBookCheckoutSession(stagingEnv(), "staging", { product: BOOK_PRODUCT_ID });
+    const prepared = prepareBookCheckoutSession(stagingEnv(), "staging", { product: BOOK_PRODUCT_ID, consent_given: true, consent_text: SHOP_DIGITAL_CONSENT_TEXT });
     expect(prepared.ok).toBe(true);
     if (!prepared.ok) return;
     expect(prepared.params.line_items).toEqual([{ price: BOOK_SANDBOX_PRICE_ID, quantity: 1 }]);
-    expect(prepared.params.metadata).toEqual({ product: BOOK_PRODUCT_ID });
+    expect(prepared.params.metadata?.product).toBe(BOOK_PRODUCT_ID);
+    expect(prepared.params.metadata?.consent_given).toBe("true");
+    expect(prepared.params.metadata?.consent_text).toBe(SHOP_DIGITAL_CONSENT_TEXT);
+    expect(String(prepared.params.metadata?.consent_at ?? "")).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(prepared.params.success_url).toBe(
       "https://preview.example/shop/the-life-you-havent-lived-yet.html?checkout=success",
     );
     const bookPage = prepareBookCheckoutSession(
       stagingEnv({ BOOK_UI_BASE_URL: "https://book-sandbox.example" }),
       "staging",
-      { product: BOOK_PRODUCT_ID },
+      { product: BOOK_PRODUCT_ID, consent_given: true, consent_text: SHOP_DIGITAL_CONSENT_TEXT },
     );
     expect(bookPage.ok).toBe(true);
     if (bookPage.ok) {
@@ -164,7 +263,7 @@ describe("book checkout stays off the Letter Vault path", () => {
     const production = prepareBookCheckoutSession(
       stagingEnv({ VAULT_ENV: "production", STRIPE_SECRET_KEY: "sk_live_letter_vault_not_a_real_key" }),
       "production",
-      { product: BOOK_PRODUCT_ID },
+      { product: BOOK_PRODUCT_ID, consent_given: true, consent_text: SHOP_DIGITAL_CONSENT_TEXT },
     );
     expect(production.ok).toBe(false);
     if (!production.ok) expect(production.reason).toBe("book_checkout_not_configured");
@@ -178,7 +277,7 @@ describe("book checkout stays off the Letter Vault path", () => {
         LETTER_VAULT_UI_BASE_URL: "https://becoming366.com",
       }),
       "production",
-      { product: BOOK_PRODUCT_ID },
+      { product: BOOK_PRODUCT_ID, consent_given: true, consent_text: SHOP_DIGITAL_CONSENT_TEXT },
     );
     expect(explicitOff.ok).toBe(false);
     if (!explicitOff.ok) expect(explicitOff.reason).toBe("book_checkout_not_configured");
@@ -193,7 +292,7 @@ describe("book checkout stays off the Letter Vault path", () => {
         LETTER_VAULT_UI_BASE_URL: "https://becoming366.com",
       }),
       "production",
-      { product: BOOK_PRODUCT_ID, review_token: "review-token-for-test-only" },
+      { product: BOOK_PRODUCT_ID, review_token: "review-token-for-test-only", consent_given: true, consent_text: SHOP_DIGITAL_CONSENT_TEXT },
     );
     expect(retiredReviewLink.ok).toBe(false);
     if (!retiredReviewLink.ok) expect(retiredReviewLink.reason).toBe("book_checkout_not_configured");
@@ -207,7 +306,7 @@ describe("book checkout stays off the Letter Vault path", () => {
         LETTER_VAULT_UI_BASE_URL: "https://becoming366.com",
       }),
       "production",
-      { product: BOOK_PRODUCT_ID, review_token: "wrong" },
+      { product: BOOK_PRODUCT_ID, review_token: "wrong", consent_given: true, consent_text: SHOP_DIGITAL_CONSENT_TEXT },
     );
     expect(wrongReview.ok).toBe(false);
 
@@ -219,7 +318,7 @@ describe("book checkout stays off the Letter Vault path", () => {
         LETTER_VAULT_UI_BASE_URL: "https://becoming366.com",
       }),
       "production",
-      { product: BOOK_PRODUCT_ID },
+      { product: BOOK_PRODUCT_ID, consent_given: true, consent_text: SHOP_DIGITAL_CONSENT_TEXT },
     );
     expect(livePriceHeld.ok).toBe(false);
     if (!livePriceHeld.ok) expect(livePriceHeld.reason).toBe("book_checkout_not_configured");
@@ -232,7 +331,7 @@ describe("book checkout stays off the Letter Vault path", () => {
         LETTER_VAULT_UI_BASE_URL: "https://becoming366.com",
       }),
       "production",
-      { product: BOOK_PRODUCT_ID },
+      { product: BOOK_PRODUCT_ID, consent_given: true, consent_text: SHOP_DIGITAL_CONSENT_TEXT },
     );
     expect(armedWithSandboxPrice.ok).toBe(false);
 
@@ -245,7 +344,7 @@ describe("book checkout stays off the Letter Vault path", () => {
         LETTER_VAULT_UI_BASE_URL: "https://becoming366.com",
       }),
       "production",
-      { product: BOOK_PRODUCT_ID },
+      { product: BOOK_PRODUCT_ID, consent_given: true, consent_text: SHOP_DIGITAL_CONSENT_TEXT },
     );
     expect(liveReady.ok).toBe(true);
     if (liveReady.ok) {
@@ -370,7 +469,7 @@ describe("book checkout stays off the Letter Vault path", () => {
     const response = await handleBookCheckout(
       new Request("https://api.example/v1/shop/book/checkout", {
         method: "POST",
-        body: JSON.stringify({ product: BOOK_PRODUCT_ID }),
+        body: JSON.stringify({ product: BOOK_PRODUCT_ID, consent_given: true, consent_text: SHOP_DIGITAL_CONSENT_TEXT }),
       }),
       stagingEnv(),
       {
@@ -412,10 +511,11 @@ describe("book checkout stays off the Letter Vault path", () => {
     expect(letterCalls).toBe(0);
     expect(emails).toHaveLength(1);
     expect(emails[0].from).toBe(BOOK_SENDER);
-    expect(emails[0].from.startsWith("Becoming 366 <")).toBe(true);
-    expect(VAULT_SENDER.startsWith("The Letter Vault <")).toBe(true);
+    expect(emails[0].from).toBe("Anita at Becoming 366 <hello@becoming366.com>");
+    expect(VAULT_SENDER).toBe("The Letter Vault <letters@vault.becoming366.com>");
     expect(emails[0].text).toContain("142 pages");
     expect(emails[0].text).toContain("This download link works for 14 days.");
+    expect(emails[0].text.trim().endsWith("Anita, Becoming 366")).toBe(true);
     expect(emails[0].html).toContain("This download link works for 14 days.");
     expect(emails[0].html).toContain(">Download your book &amp; workbook</a>");
     expect(emails[0].text).toContain(BOOK_DOWNLOAD_BUTTON);
