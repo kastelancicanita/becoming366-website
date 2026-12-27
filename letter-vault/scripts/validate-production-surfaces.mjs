@@ -21,8 +21,19 @@ const requiredFiles = [
   "index.html",
   "shop.html",
   "shop/the-life-you-havent-lived-yet.html",
+  "shop/planner_366_days_becoming_her.html",
+  "shop/bundle_planner_book.html",
+  "shop/daily_reminders_366.html",
+  "shop/affirmation_cards_450.html",
   "css/book-sales.css",
-  "js/shop-book-checkout.js",
+  "js/shop-catalog.js",
+  "js/shop-product.js",
+  "content/products/catalog.json",
+  "content/products/life_you_havent_lived_yet.json",
+  "content/products/planner_366_days_becoming_her.json",
+  "content/products/bundle_planner_book.json",
+  "content/products/daily_reminders_366.json",
+  "content/products/affirmation_cards_450.json",
   "images/shop/the-life-you-havent-lived-yet/01-cover.jpg",
   "letter-vault/index.html",
   "letter-vault/app/index.html",
@@ -64,21 +75,69 @@ function mustContain(rel, needle, label) {
   if (!body.includes(needle)) failures.push(`${label}: ${rel} missing “${needle}”`);
 }
 
+mustContain(
+  "index.html",
+  "Self-growth for women who believe in manifestation and still have to do the dishes.",
+  "homepage tagline",
+);
 mustContain("index.html", "Explore the book", "homepage CTA");
 mustContain("index.html", "/shop/the-life-you-havent-lived-yet", "homepage book href");
-mustContain("shop.html", "shop/the-life-you-havent-lived-yet.html", "shop listing link");
-mustContain("shop.html", "The Life You Haven't Lived Yet", "shop listing title");
+mustContain("shop.html", 'id="shop-catalog"', "shop catalog root");
+mustContain("shop.html", "shop-catalog.js", "shop catalog script");
+mustContain("js/shop-catalog.js", "/v1/shop/products", "shop catalog API path");
+mustContain("js/shop-catalog.js", "letter-vault-api-production", "shop catalog production API");
+mustContain("js/shop-product.js", "/v1/shop/products", "product catalog API path");
+mustContain("js/shop-product.js", "/v1/shop/checkout", "product checkout API path");
 mustContain(
   "shop/the-life-you-havent-lived-yet.html",
-  'id="buy-book"',
+  'id="product-buy"',
   "book buy button",
 );
 mustContain(
   "shop/the-life-you-havent-lived-yet.html",
-  "shop-book-checkout.js",
-  "book checkout script",
+  'id="product-consent-box"',
+  "book consent box",
 );
-mustContain("js/shop-book-checkout.js", "/v1/shop/book/checkout", "checkout API path");
+mustContain(
+  "shop/the-life-you-havent-lived-yet.html",
+  "shop-product.js",
+  "book product script",
+);
+for (const rel of [
+  "shop/planner_366_days_becoming_her.html",
+  "shop/bundle_planner_book.html",
+  "shop/daily_reminders_366.html",
+  "shop/affirmation_cards_450.html",
+]) {
+  mustContain(rel, 'id="product-buy"', "product buy button");
+  mustContain(rel, 'id="product-consent-box"', "product consent box");
+  mustContain(rel, "shop-product.js", "product script");
+}
+
+function mustNotContainEtsyShopLink(rel) {
+  const abs = join(root, rel);
+  if (!existsSync(abs)) return;
+  const body = readFileSync(abs, "utf8");
+  if (/etsy\.com\/shop\/becoming366/i.test(body) || /etsy\.com\/listing\//i.test(body)) {
+    failures.push(`Etsy shop link still present: ${rel}`);
+  }
+}
+
+for (const rel of [
+  "index.html",
+  "shop.html",
+  "about.html",
+  "blog.html",
+  "404.html",
+  "shop/the-life-you-havent-lived-yet.html",
+  "shop/planner_366_days_becoming_her.html",
+  "shop/bundle_planner_book.html",
+  "shop/daily_reminders_366.html",
+  "shop/affirmation_cards_450.html",
+  "letter-vault/index.html",
+]) {
+  mustNotContainEtsyShopLink(rel);
+}
 mustContain(
   "letter-vault/app/index.html",
   "vault.css?v=20261214a",
@@ -123,6 +182,9 @@ if (checkDist) {
         "dist/_redirects must not rewrite book clean URL ↔ .html (redirect loop)",
       );
     }
+  }
+  if (existsSync(join(root, "letter-vault", "private"))) {
+    failures.push("dist must not publish letter-vault/private");
   }
   for (const rel of [
     "letter-vault/affiliate/index.html",

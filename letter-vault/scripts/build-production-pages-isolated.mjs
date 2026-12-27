@@ -3,8 +3,9 @@
  * Production Pages build for Letter Vault release — isolated from unfinished site edits.
  *
  * - Builds full public dist/ from the local working tree (LV + legal + site).
- * - Then restores excluded paths from the LIVE production site so unfinished
- *   blog / about / shop / 404 local edits are NOT published.
+ * - Does not restore blog / about / 404 / shop from live production. Those live
+ *   pages still carry the old Etsy navigation and would overwrite the approved
+ *   merged site.
  * - Does not modify source files in the repo working tree.
  *
  * Usage:
@@ -38,16 +39,12 @@ const repoRoot = join(here, "..", "..");
 const LIVE = "https://www.becoming366.com";
 
 /**
- * Paths restored from live production (unrelated / unfinished local work).
- * shop.html is NOT restored from live: the approved book listing must ship from
- * this SoT tree. Restoring shop.html from a broken live package caused the
- * product page to stay 404 while the listing looked fine.
+ * Paths restored from live production.
+ * Empty for this release: the merged site must ship from this SoT tree.
+ * Restoring blog/about/404 from live would republish the old Etsy navigation.
+ * shop.html is also never restored from live.
  */
-const EXCLUDE_FROM_LOCAL_PUBLISH = [
-  "404.html",
-  "about.html",
-  "blog.html",
-];
+const EXCLUDE_FROM_LOCAL_PUBLISH = [];
 
 async function fetchText(url) {
   const res = await fetch(url, {
@@ -83,7 +80,10 @@ execSync("npm run pages:build", { stdio: "inherit", cwd: repoRoot });
 assertDistExcludesCompliance(DIST_DIR);
 assertDistExcludesSensitive(DIST_DIR);
 
-const blogExtras = listBlogHtmlFiles(join(DIST_DIR, "blog"));
+const blogExtras =
+  EXCLUDE_FROM_LOCAL_PUBLISH.includes("blog.html")
+    ? listBlogHtmlFiles(join(DIST_DIR, "blog"))
+    : [];
 const restoreList = [...EXCLUDE_FROM_LOCAL_PUBLISH, ...blogExtras];
 
 console.log("");
@@ -125,8 +125,14 @@ const requiredLocal = [
   "index.html",
   "shop.html",
   "shop/the-life-you-havent-lived-yet.html",
+  "shop/planner_366_days_becoming_her.html",
+  "shop/bundle_planner_book.html",
+  "shop/daily_reminders_366.html",
+  "shop/affirmation_cards_450.html",
   "css/book-sales.css",
-  "js/shop-book-checkout.js",
+  "js/shop-catalog.js",
+  "js/shop-product.js",
+  "content/products/catalog.json",
   "images/shop/the-life-you-havent-lived-yet/01-cover.jpg",
 ];
 for (const rel of requiredLocal) {
@@ -138,22 +144,56 @@ for (const rel of requiredLocal) {
 }
 
 const homeHtml = readFileSync(join(DIST_DIR, "index.html"), "utf8");
-if (!homeHtml.includes("/shop/the-life-you-havent-lived-yet") || !homeHtml.includes("Explore the book")) {
-  console.error("FATAL: homepage missing Explore the book CTA.");
+if (
+  !homeHtml.includes(
+    "Self-growth for women who believe in manifestation and still have to do the dishes.",
+  ) ||
+  !homeHtml.includes("/shop/the-life-you-havent-lived-yet") ||
+  !homeHtml.includes("Explore the book")
+) {
+  console.error("FATAL: homepage missing tagline or Explore the book CTA.");
+  process.exit(1);
+}
+if (/etsy\.com\/shop\/becoming366/i.test(homeHtml) || /etsy\.com\/listing\//i.test(homeHtml)) {
+  console.error("FATAL: homepage still contains an Etsy shop link.");
   process.exit(1);
 }
 const shopHtml = readFileSync(join(DIST_DIR, "shop.html"), "utf8");
-if (!shopHtml.includes("shop/the-life-you-havent-lived-yet.html")) {
-  console.error("FATAL: shop.html missing book product link.");
+if (!shopHtml.includes('id="shop-catalog"') || !shopHtml.includes("shop-catalog.js")) {
+  console.error("FATAL: shop.html missing catalog wiring.");
   process.exit(1);
 }
 const bookHtml = readFileSync(
   join(DIST_DIR, "shop", "the-life-you-havent-lived-yet.html"),
   "utf8",
 );
-if (!bookHtml.includes("buy-book") || !bookHtml.includes("shop-book-checkout.js")) {
+if (
+  !bookHtml.includes('id="product-buy"') ||
+  !bookHtml.includes('id="product-consent-box"') ||
+  !bookHtml.includes("shop-product.js")
+) {
   console.error("FATAL: book product page missing checkout wiring.");
   process.exit(1);
+}
+function listHtmlFiles(dir, files = []) {
+  if (!existsSync(dir)) return files;
+  for (const name of readdirSync(dir)) {
+    const abs = join(dir, name);
+    if (statSync(abs).isDirectory()) {
+      listHtmlFiles(abs, files);
+      continue;
+    }
+    if (name.endsWith(".html")) files.push(abs);
+  }
+  return files;
+}
+
+for (const abs of listHtmlFiles(DIST_DIR)) {
+  const body = readFileSync(abs, "utf8");
+  if (/etsy\.com\/shop\/becoming366/i.test(body) || /etsy\.com\/listing\//i.test(body)) {
+    console.error(`FATAL: ${abs} still contains an Etsy shop link.`);
+    process.exit(1);
+  }
 }
 
 const productionBoard = join(here, "production-affiliate-session", "board");
