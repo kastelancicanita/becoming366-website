@@ -72,14 +72,15 @@
     if (!box.checked) return;
     button.disabled = true;
     status.textContent = "Opening checkout…";
-    fetch(api + "/v1/shop/checkout", {
+    var checkoutPath = productId === "life_you_havent_lived_yet" ? "/v1/shop/book/checkout" : "/v1/shop/checkout";
+    var checkoutBody =
+      productId === "life_you_havent_lived_yet"
+        ? { product: "life_you_havent_lived_yet", consent_given: true, consent_text: CONSENT_TEXT }
+        : { product_id: productId, consent_given: true, consent_text: CONSENT_TEXT };
+    fetch(api + checkoutPath, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        product_id: productId,
-        consent_given: true,
-        consent_text: CONSENT_TEXT,
-      }),
+      body: JSON.stringify(checkoutBody),
     })
       .then(function (response) {
         return response.json().then(function (data) {
@@ -147,6 +148,11 @@
         img.alt = item.alt || content.title;
         img.loading = "lazy";
         figure.appendChild(img);
+        if (item.caption) {
+          var caption = document.createElement("figcaption");
+          caption.textContent = item.caption;
+          figure.appendChild(caption);
+        }
         galleryEl.appendChild(figure);
       });
 

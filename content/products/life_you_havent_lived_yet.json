@@ -6,17 +6,43 @@
   "short_description": "The book and the workbook together, in one PDF of 142 pages.",
   "what_it_is": "One PDF, 142 pages. You receive the book and the workbook together. After the payment is confirmed, a private download link is sent to your email. The link works for 14 days.",
   "whats_inside": [
-    "The book and the workbook together, in one PDF of 142 pages"
+    "The book and the workbook together, in one PDF of 142 pages",
+    "What you get",
+    "Seven phases",
+    "Inside the ebook",
+    "Companion workbook",
+    "See and sort",
+    "An ordinary Wednesday",
+    "Seven-day experiment",
+    "Rewrite the dream",
+    "Digital download"
   ],
   "who_its_for": "",
-  "details": "After payment, the download link arrives by email.",
-  "faq": [],
-  "card_image": "/images/shop/life_you_havent_lived_yet/01-cover.webp",
+  "details": "After the payment is confirmed, a private download link is sent to your email. The link works for 14 days.",
+  "faq": [
+    {
+      "q": "How do I receive the book?",
+      "a": "After the payment is confirmed, a private download link is sent to your email."
+    },
+    {
+      "q": "How long does the download link work?",
+      "a": "The link works for 14 days."
+    }
+  ],
+  "card_image": "/images/shop/the-life-you-havent-lived-yet/01-cover.webp",
   "card_image_alt": "Cover of The Life You Haven't Lived Yet",
   "images": [
-    { "src": "/images/shop/life_you_havent_lived_yet/01-cover.webp", "alt": "Cover of The Life You Haven't Lived Yet" }
+    { "src": "/images/shop/the-life-you-havent-lived-yet/01-cover.webp", "alt": "Cover of The Life You Haven't Lived Yet" },
+    { "src": "/images/shop/the-life-you-havent-lived-yet/02-what-you-get.webp", "alt": "What you get with the book and workbook", "caption": "What you get" },
+    { "src": "/images/shop/the-life-you-havent-lived-yet/03-seven-phases.webp", "alt": "The seven phases", "caption": "Seven phases" },
+    { "src": "/images/shop/the-life-you-havent-lived-yet/04-inside-the-ebook.webp", "alt": "A page from inside the ebook", "caption": "Inside the ebook" },
+    { "src": "/images/shop/the-life-you-havent-lived-yet/05-companion-workbook.webp", "alt": "The companion workbook", "caption": "Companion workbook" },
+    { "src": "/images/shop/the-life-you-havent-lived-yet/06-see-and-sort.webp", "alt": "See and sort", "caption": "See and sort" },
+    { "src": "/images/shop/the-life-you-havent-lived-yet/07-ordinary-wednesday.webp", "alt": "An ordinary Wednesday", "caption": "An ordinary Wednesday" },
+    { "src": "/images/shop/the-life-you-havent-lived-yet/08-seven-day-experiment.webp", "alt": "The seven-day experiment", "caption": "Seven-day experiment" },
+    { "src": "/images/shop/the-life-you-havent-lived-yet/09-rewrite-the-dream.webp", "alt": "Rewrite the dream", "caption": "Rewrite the dream" },
+    { "src": "/images/shop/the-life-you-havent-lived-yet/10-digital-download.webp", "alt": "Digital download of the book and workbook", "caption": "Digital download" }
   ],
   "show_bundle_offer": true,
-  "keep_existing_page": true,
   "sort_order": 30
 }
