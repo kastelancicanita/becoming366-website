@@ -4,6 +4,7 @@
   var status = document.getElementById("book-checkout-status");
   var button = document.getElementById("buy-book");
   var consent = document.getElementById("book-consent");
+  var links = document.getElementById("book-consent-links");
   var box = document.getElementById("book-consent-box");
   if (!status || !button || !consent || !box) return;
 
@@ -26,10 +27,12 @@
   if (!production && !sandbox) {
     button.hidden = true;
     consent.hidden = true;
+    if (links) links.hidden = true;
     return;
   }
   button.hidden = false;
   consent.hidden = false;
+  if (links) links.hidden = false;
   box.checked = false;
   syncBuy();
   box.addEventListener("change", syncBuy);

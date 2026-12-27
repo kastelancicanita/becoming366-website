@@ -93,6 +93,21 @@
     consent.appendChild(box);
     consent.appendChild(sentence);
 
+    var policyLinks = document.createElement("p");
+    policyLinks.className = "shop-consent-links";
+    var termsLink = document.createElement("a");
+    termsLink.href = "terms.html";
+    termsLink.target = "_blank";
+    termsLink.rel = "noopener noreferrer";
+    termsLink.textContent = "Terms";
+    var refundLink = document.createElement("a");
+    refundLink.href = "refund-policy.html";
+    refundLink.target = "_blank";
+    refundLink.rel = "noopener noreferrer";
+    refundLink.textContent = "Refund Policy";
+    policyLinks.appendChild(termsLink);
+    policyLinks.appendChild(refundLink);
+
     var buy = document.createElement("button");
     buy.type = "button";
     buy.className = "btn btn-primary";
@@ -110,6 +125,7 @@
     copy.appendChild(price);
     copy.appendChild(description);
     copy.appendChild(consent);
+    copy.appendChild(policyLinks);
     copy.appendChild(buy);
 
     if (product.id === "life_you_havent_lived_yet") {

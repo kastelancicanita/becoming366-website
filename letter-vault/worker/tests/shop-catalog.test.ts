@@ -5,6 +5,7 @@ import { BOOK_PRODUCT_ID, BOOK_SANDBOX_PRICE_ID, BOOK_PDF_OBJECT_KEY } from "../
 import {
   SHOP_CONSENT_EMAIL_LINE,
   SHOP_DIGITAL_CONSENT_TEXT,
+  SHOP_DOWNLOAD_HELP_LINE,
   type ShopCatalogStore,
   type ShopOrder,
   type ShopProduct,
@@ -328,6 +329,7 @@ describe("shop catalog", () => {
     expect(store.orders[0]?.consent_at).toBe(CONSENT_AT);
     expect(emails).toHaveLength(1);
     expect(emails[0]).toContain(SHOP_CONSENT_EMAIL_LINE);
+    expect(emails[0]).toContain(SHOP_DOWNLOAD_HELP_LINE);
     expect(emails[0]).toContain("Your payment is confirmed.");
     expect(emails[0]).toContain("This download link works for 14 days.");
     expect(emails[0]).toContain("US Letter printable:");
@@ -404,6 +406,7 @@ describe("shop catalog", () => {
     expect(store.orders).toHaveLength(1);
     expect(text).toContain("Your payment is confirmed.");
     expect(text).toContain(SHOP_CONSENT_EMAIL_LINE);
+    expect(text).toContain(SHOP_DOWNLOAD_HELP_LINE);
     expect(store.orders[0]?.consent_given).toBe(true);
     expect(text).toContain("Book and workbook PDF:");
     expect(text).toContain("/v1/shop/book/download?token=");

@@ -34,6 +34,9 @@ export const SHOP_DIGITAL_CONSENT_TEXT =
 export const SHOP_CONSENT_EMAIL_LINE =
   "You asked for immediate access to the digital files and confirmed that you lose your 14-day right of withdrawal once the download is available.";
 
+export const SHOP_DOWNLOAD_HELP_LINE =
+  "If your link has expired or you lost your files, email us from your purchase email and we will send a new link.";
+
 export type ShopConsent = {
   consent_given: true;
   consent_text: string;

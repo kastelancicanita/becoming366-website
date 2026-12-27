@@ -1,6 +1,7 @@
 /* Layout for the book sales page only. Loaded after the site stylesheet. */
 #buy-book[hidden],
-#book-consent[hidden] {
+#book-consent[hidden],
+#book-consent-links[hidden] {
   display: none !important;
 }
 
@@ -8,9 +9,18 @@
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  margin: 16px 0 12px;
+  margin: 16px 0 6px;
   font-size: 0.875rem;
   color: var(--charcoal-soft);
+}
+
+.shop-consent-links {
+  margin: 0 0 12px;
+  font-size: 0.75rem;
+}
+
+.shop-consent-links a {
+  margin-right: 12px;
 }
 
 .shop-consent input {

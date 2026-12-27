@@ -49,6 +49,7 @@
     <p>Kad preuzimanje postane dostupno, 14-dnevno pravo na odustajanje za taj digitalni sadržaj prestaje, tamo gdje primjenjivo pravo dopušta tu posljedicu jer ste dali tu izričitu prethodnu privolu i potvrdili da ćete izgubiti pravo na odustajanje. To pravo gubite kad preuzimanje postane dostupno. Otvaranje datoteke nije potrebno da bi preuzimanje bilo dostupno.</p>
     <p>Prava koja se zakonito ne mogu odreći ostaju. Ako je kupljena datoteka oštećena, ne može se otvoriti odgovarajućim kompatibilnim softverom, nedostaje, pogrešna je ili ne odgovara opisu proizvoda, kontaktirajte nas. Problem ćemo ispraviti ili poslati zamjenski primjerak. Ako datoteke ne možemo isporučiti kako je opisano, vratit ćemo novac za kupnju.</p>
     <p>Promjena mišljenja nakon što je preuzimanje postalo dostupno sama po sebi nije razlog za povrat, uz prava koja ostaju prema primjenjivom pravu.</p>
+    <p>Ako je vaša poveznica istekla ili ste izgubili datoteke, pošaljite nam e-mail s adrese korištene pri kupnji i poslat ćemo vam novu poveznicu.</p>
 
     <h2>3. Povrati i zamjene (Etsy / datoteke za preuzimanje)</h2>
     <p>Budući da se digitalni proizvodi za preuzimanje ne mogu fizički vratiti ili zamijeniti na isti način kao fizička roba, na te proizvode za preuzimanje (uključujući Etsy oglase) primjenjuje se sljedeće. Ovaj odjeljak ne opisuje kupnje The Letter Vaulta putem Stripea.</p>
