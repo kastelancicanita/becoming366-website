@@ -468,13 +468,13 @@ function initJournalReadTracking() {
     const id = item.dataset.journalId;
     if (!id || isJournalPostRead(id)) return;
 
-    const category = item.querySelector(".journal-editorial-cat");
-    if (!category) return;
+    const tags = item.querySelector(".journal-tags") || item.querySelector(".journal-editorial-cat");
+    if (!tags) return;
 
     const meta = document.createElement("div");
     meta.className = "journal-editorial-meta";
-    category.parentNode.insertBefore(meta, category);
-    meta.appendChild(category);
+    tags.parentNode.insertBefore(meta, tags);
+    meta.appendChild(tags);
 
     const badge = document.createElement("span");
     badge.className = "journal-new-badge";
