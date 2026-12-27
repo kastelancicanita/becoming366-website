@@ -84,7 +84,7 @@
     <p>Blokiranje ili brisanje strogo nužnih podataka web-stranice može uzrokovati da neke značajke ili postavke web-stranice prestanu raditi ili se ponište.</p>
 
     <h2>9. Vanjske web-stranice</h2>
-    <p>Becoming 366 sadrži poveznice na vanjske web-stranice i platforme, uključujući Etsy i potencijalno druge usluge trećih strana.</p>
+    <p>Becoming 366 sadrži poveznice na vanjske web-stranice i platforme, uključujući potencijalno druge usluge trećih strana.</p>
     <p>Kada slijedite vanjsku poveznicu, odredišna web-stranica može koristiti vlastite kolačiće i tehnologije praćenja.</p>
     <p>Te tehnologije kontrolira relevantna treća strana i uređene su njezinim praksama privatnosti i kolačića, a ne ovom Politikom kolačića.</p>
 

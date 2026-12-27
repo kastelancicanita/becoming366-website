@@ -1,0 +1,22 @@
+{
+  "id": "life_you_havent_lived_yet",
+  "path": "/shop/the-life-you-havent-lived-yet",
+  "title": "The Life You Haven't Lived Yet",
+  "subtitle": "The book and the workbook, together.",
+  "short_description": "The book and the workbook together, in one PDF of 142 pages.",
+  "what_it_is": "One PDF, 142 pages. You receive the book and the workbook together. After the payment is confirmed, a private download link is sent to your email. The link works for 14 days.",
+  "whats_inside": [
+    "The book and the workbook together, in one PDF of 142 pages"
+  ],
+  "who_its_for": "",
+  "details": "After payment, the download link arrives by email.",
+  "faq": [],
+  "card_image": "/images/shop/life_you_havent_lived_yet/01-cover.webp",
+  "card_image_alt": "Cover of The Life You Haven't Lived Yet",
+  "images": [
+    { "src": "/images/shop/life_you_havent_lived_yet/01-cover.webp", "alt": "Cover of The Life You Haven't Lived Yet" }
+  ],
+  "show_bundle_offer": true,
+  "keep_existing_page": true,
+  "sort_order": 30
+}

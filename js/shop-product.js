@@ -1,0 +1,169 @@
+(function () {
+  var CONSENT_TEXT =
+    "I want immediate access to the digital files and I understand that I lose my 14-day right of withdrawal once the download is available.";
+
+  var titleEl = document.getElementById("product-title");
+  var subtitleEl = document.getElementById("product-subtitle");
+  var imageEl = document.getElementById("product-hero-image");
+  var priceEl = document.getElementById("product-price");
+  var offerEl = document.getElementById("product-bundle-offer");
+  var whatEl = document.getElementById("product-what");
+  var insideEl = document.getElementById("product-inside");
+  var whoEl = document.getElementById("product-who");
+  var detailsEl = document.getElementById("product-details");
+  var faqEl = document.getElementById("product-faq");
+  var galleryEl = document.getElementById("product-gallery");
+  var status = document.getElementById("product-checkout-status");
+  var button = document.getElementById("product-buy");
+  var consent = document.getElementById("product-consent");
+  var links = document.getElementById("product-consent-links");
+  var box = document.getElementById("product-consent-box");
+  if (!titleEl || !button || !box) return;
+
+  var path = window.location.pathname.replace(/\/+$/, "").replace(/\.html$/, "");
+  var slug = path.split("/").pop();
+  var productId = slug;
+  if (slug === "the-life-you-havent-lived-yet") productId = "life_you_havent_lived_yet";
+
+  var host = window.location.hostname;
+  var production = host === "becoming366.com" || host === "www.becoming366.com";
+  var sandbox =
+    host === "localhost" ||
+    host === "127.0.0.1" ||
+    host === "book-sandbox.becoming366-website.pages.dev";
+  var api = production
+    ? "https://letter-vault-api-production.kastelancic-anita.workers.dev"
+    : host === "localhost" || host === "127.0.0.1"
+      ? "http://127.0.0.1:8787"
+      : "https://letter-vault-api-staging.kastelancic-anita.workers.dev";
+
+  var params = new URLSearchParams(window.location.search);
+  var checkout = params.get("checkout");
+  if (checkout === "success") {
+    status.textContent = "You are back from checkout. If the payment went through, the download link is on its way to your email.";
+  } else if (checkout === "cancelled") {
+    status.textContent = "Checkout was cancelled. You have not been charged.";
+  }
+
+  function formatPrice(value) {
+    var amount = Number(value);
+    if (!isFinite(amount)) return "";
+    return "€" + amount.toFixed(2);
+  }
+
+  function syncBuy() {
+    button.disabled = !box.checked;
+  }
+
+  if (!production && !sandbox) {
+    button.hidden = true;
+    consent.hidden = true;
+    if (links) links.hidden = true;
+  } else {
+    button.hidden = false;
+    consent.hidden = false;
+    if (links) links.hidden = false;
+    box.checked = false;
+    syncBuy();
+    box.addEventListener("change", syncBuy);
+  }
+
+  button.addEventListener("click", function () {
+    if (!box.checked) return;
+    button.disabled = true;
+    status.textContent = "Opening checkout…";
+    fetch(api + "/v1/shop/checkout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        product_id: productId,
+        consent_given: true,
+        consent_text: CONSENT_TEXT,
+      }),
+    })
+      .then(function (response) {
+        return response.json().then(function (data) {
+          return { ok: response.ok, data: data };
+        });
+      })
+      .then(function (result) {
+        if (!result.ok || !result.data || typeof result.data.url !== "string") {
+          status.textContent = "Checkout could not start. Nothing was charged.";
+          syncBuy();
+          return;
+        }
+        window.location.href = result.data.url;
+      })
+      .catch(function () {
+        status.textContent = "Checkout could not start. Nothing was charged.";
+        syncBuy();
+      });
+  });
+
+  fetch("/content/products/" + productId + ".json")
+    .then(function (response) {
+      if (!response.ok) throw new Error("missing");
+      return response.json();
+    })
+    .then(function (content) {
+      document.title = content.title + " — Becoming 366";
+      titleEl.textContent = content.title;
+      subtitleEl.textContent = content.subtitle || "";
+      whatEl.textContent = content.what_it_is || "";
+      whoEl.textContent = content.who_its_for || "";
+      detailsEl.textContent = content.details || "";
+      if (content.show_bundle_offer) offerEl.hidden = false;
+
+      var images = Array.isArray(content.images) ? content.images : [];
+      var hero = images[0] || { src: content.card_image, alt: content.card_image_alt || content.title };
+      imageEl.src = hero.src || "/images/shop/placeholder.webp";
+      imageEl.alt = hero.alt || content.title;
+
+      insideEl.textContent = "";
+      (content.whats_inside || []).forEach(function (item) {
+        var li = document.createElement("li");
+        li.textContent = item;
+        insideEl.appendChild(li);
+      });
+
+      faqEl.textContent = "";
+      (content.faq || []).forEach(function (item) {
+        var wrap = document.createElement("div");
+        wrap.className = "shop-faq-item";
+        var q = document.createElement("h3");
+        q.textContent = item.q;
+        var a = document.createElement("p");
+        a.textContent = item.a;
+        wrap.appendChild(q);
+        wrap.appendChild(a);
+        faqEl.appendChild(wrap);
+      });
+
+      galleryEl.textContent = "";
+      images.slice(1).forEach(function (item) {
+        var figure = document.createElement("figure");
+        var img = document.createElement("img");
+        img.src = item.src;
+        img.alt = item.alt || content.title;
+        img.loading = "lazy";
+        figure.appendChild(img);
+        galleryEl.appendChild(figure);
+      });
+
+      return fetch(api + "/v1/shop/products").then(function (response) {
+        return response.json().then(function (data) {
+          return { ok: response.ok, data: data };
+        });
+      });
+    })
+    .then(function (result) {
+      if (!result || !result.ok || !result.data || !Array.isArray(result.data.products)) return;
+      var match = result.data.products.filter(function (product) {
+        return product && product.id === productId;
+      })[0];
+      if (match && match.price_eur != null) priceEl.textContent = formatPrice(match.price_eur);
+    })
+    .catch(function () {
+      status.textContent = "This product page could not be loaded just now.";
+    });
+})();

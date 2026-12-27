@@ -22,7 +22,7 @@
     <h2>1. O brendu Becoming 366</h2>
     <p>Becoming 366 nudi sadržaje o osobnom razvoju, članke u rubrici Journal, digitalne resurse i informacije o proizvodima nastalima pod brendom Becoming 366.</p>
     <p>Web-stranica namijenjena je pružanju informativnih, edukativnih i sadržaja iz područja osobnog razvoja.</p>
-    <p>Proizvodi prikazani na becoming366.com mogu se nuditi za kupnju putem Etsyja i/ili izravno putem ove web-stranice. The Letter Vault kupuje se izravno na becoming366.com putem sustava Stripe Checkout. Digitalni proizvodi iz trgovine, uključujući knjigu, druge proizvode i pakete, također se mogu kupiti izravno na ovoj web-stranici putem sustava Stripe Checkout.</p>
+    <p>Proizvodi prikazani na becoming366.com mogu se kupiti izravno putem ove web-stranice. The Letter Vault kupuje se izravno na becoming366.com putem sustava Stripe Checkout. Digitalni proizvodi iz trgovine, uključujući knjigu, druge proizvode i pakete, također se mogu kupiti izravno na ovoj web-stranici putem sustava Stripe Checkout. Ranije kupnje putem Etsyja i dalje su obuhvaćene odjeljkom 5.1.</p>
 
     <h2>2. Korištenje web-stranice</h2>
     <p>Web-stranicu becoming366.com smijete koristiti u zakonite, osobne i nekomercijalne svrhe.</p>
@@ -131,7 +131,7 @@
     <p>Možemo ažurirati, ispraviti, ukloniti ili promijeniti sadržaj web-stranice kada je to razumno potrebno.</p>
 
     <h2>12. Vanjske poveznice</h2>
-    <p>Becoming 366 može sadržavati poveznice na Etsy, društvene mreže i druge web-stranice ili usluge trećih strana.</p>
+    <p>Becoming 366 može sadržavati poveznice na društvene mreže i druge web-stranice ili usluge trećih strana.</p>
     <p>Ne upravljamo tim vanjskim uslugama i nismo odgovorni za njihov neovisni sadržaj, dostupnost, sigurnost, uvjete korištenja ili prakse zaštite privatnosti.</p>
     <p>Vanjske poveznice otvarate prema vlastitoj odluci, a mogu se primjenjivati uvjeti i pravila odgovarajuće treće strane.</p>
 

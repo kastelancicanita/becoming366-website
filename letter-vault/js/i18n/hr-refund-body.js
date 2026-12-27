@@ -26,7 +26,7 @@
     <p>Digitalni proizvodi Becoming 366 mogu se kupiti putem različitih kanala, ovisno o proizvodu.</p>
 
     <h3>2.1 Kupnje putem Etsyja</h3>
-    <p>Neki proizvodi Becoming 366 kupuju se i dostavljaju putem Etsyja.</p>
+    <p>Neki proizvodi Becoming 366 kupljeni su i dostavljeni putem Etsyja.</p>
     <p>Kada kupujete putem Etsyja, vaša transakcija i digitalna dostava obrađuju se putem Etsyja i podliježu i primjenjivim Etsyjevim uvjetima, politikama i procesu naplate.</p>
 
     <h3>2.2 Izravne kupnje The Letter Vaulta</h3>
