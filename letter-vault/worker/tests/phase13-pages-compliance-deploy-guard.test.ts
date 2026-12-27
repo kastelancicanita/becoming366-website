@@ -106,6 +106,12 @@ describe("Pages production deploy — compliance exclusion guard", () => {
     expect(shouldExcludePagesPath("letter-vault/worker/.dev.vars")).toBe(true);
     expect(shouldExcludePagesPath("letter-vault/worker/.env.staging.local")).toBe(true);
     expect(shouldExcludePagesPath("letter-vault/migrations/001.sql")).toBe(true);
+    expect(shouldExcludePagesPath("letter-vault/private")).toBe(true);
+    expect(
+      shouldExcludePagesPath(
+        "letter-vault/private/books/The-Life-You-Havent-Lived-Yet-Ebook-Workbook.pdf",
+      ),
+    ).toBe(true);
     expect(shouldExcludePagesPath(".env")).toBe(true);
     expect(shouldExcludePagesPath("letter-vault/.env.example")).toBe(true);
     expect(shouldExcludePagesPath("notes.enc")).toBe(true);
