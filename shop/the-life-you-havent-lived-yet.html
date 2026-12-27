@@ -23,7 +23,7 @@
   <meta name="twitter:description" content="The book and the workbook together, in one PDF of 142 pages.">
   <meta name="twitter:image" content="https://becoming366.com/images/shop/the-life-you-havent-lived-yet/01-cover.webp">
   <link rel="stylesheet" href="/css/style.css">
-  <link rel="stylesheet" href="/css/book-sales.css?v=5">
+  <link rel="stylesheet" href="/css/book-sales.css?v=6">
 </head>
 <body>
 
@@ -54,12 +54,11 @@
   </div>
 </header>
 
-<main>
+<main class="shop-product-main">
   <section class="page-hero">
     <div class="container">
       <p class="section-tag">SHOP</p>
-      <h1 id="product-title">The Life You Haven't Lived Yet</h1>
-      <p id="product-subtitle">The book and the workbook, together.</p>
+      <h1 id="product-title">The Life You Haven't Lived Yet</h1>
     </div>
   </section>
 
@@ -67,16 +66,29 @@
     <div class="container">
       <article class="shop-product-page" id="product-page">
         <div class="shop-product-hero">
-          <img id="product-hero-image" src="/images/shop/the-life-you-havent-lived-yet/01-cover.webp" alt="Cover of The Life You Haven't Lived Yet" width="1200" height="900">
-          <div>
-            <p class="shop-price" id="product-price">€19.00</p>
-            <p class="shop-bundle-offer" id="product-bundle-offer">
+          <div class="shop-product-media">
+            <img id="product-hero-image" src="/images/shop/placeholder.webp" alt="" width="1200" height="900">
+            <div class="shop-thumbs" id="product-thumbs"></div>
+          </div>
+          <div class="shop-buy-box" id="product-buy-block">
+            <p class="shop-price" id="product-price"></p>
+            <p class="shop-buy-subtitle" id="product-subtitle"></p>
+            <ul class="shop-buy-highlights" id="product-highlights"></ul>
+            <label class="shop-consent" id="product-consent">
+              <input type="checkbox" id="product-consent-box">
+              <span>I want immediate access to the digital files and I understand that I lose my 14-day right of withdrawal once the download is available.</span>
+            </label>
+            <p class="shop-consent-links" id="product-consent-links">
+              <a href="/terms.html" target="_blank" rel="noopener noreferrer">Terms</a>
+              <a href="/refund-policy.html" target="_blank" rel="noopener noreferrer">Refund Policy</a>
+            </p>
+            <button type="button" class="btn btn-primary" id="product-buy" disabled>Buy</button>
+            <p class="shop-buy-note" id="product-checkout-status" role="status"></p>
+            <p class="shop-bundle-offer" id="product-bundle-offer" hidden>
               <a class="text-link" href="/shop/bundle_planner_book">Get both and save €7</a>
             </p>
           </div>
         </div>
-
-        <div class="shop-gallery" id="product-gallery"></div>
 
         <section class="shop-copy-block">
           <h2>What it is</h2>
@@ -113,19 +125,7 @@
           <h2>FAQ</h2>
           <div id="product-faq"></div>
         </section>
-
-        <section class="shop-copy-block" id="product-buy-block">
-          <label class="shop-consent" id="product-consent">
-            <input type="checkbox" id="product-consent-box">
-            <span>I want immediate access to the digital files and I understand that I lose my 14-day right of withdrawal once the download is available.</span>
-          </label>
-          <p class="shop-consent-links" id="product-consent-links">
-            <a href="/terms.html" target="_blank" rel="noopener noreferrer">Terms</a>
-            <a href="/refund-policy.html" target="_blank" rel="noopener noreferrer">Refund Policy</a>
-          </p>
-          <button type="button" class="btn btn-primary" id="product-buy" disabled>Buy</button>
-          <p class="shop-buy-note" id="product-checkout-status" role="status"></p>
-        </section>
+
       </article>
       <p><a class="text-link" href="/shop">Back to the shop</a></p>
     </div>

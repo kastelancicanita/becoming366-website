@@ -67,17 +67,100 @@
   margin-top: 8px;
 }
 
+.shop-product-page .page-hero,
+.shop-product-main .page-hero {
+  padding: 28px 0 20px;
+}
+
+.shop-product-main .page-hero h1 {
+  font-size: clamp(1.8rem, 4vw, 2.6rem);
+  margin-bottom: 0;
+}
+
 .shop-product-hero {
   display: grid;
-  gap: 32px;
+  gap: 28px;
   align-items: start;
   margin-bottom: 40px;
 }
 
+.shop-product-media img,
 .shop-product-hero img {
   width: 100%;
   height: auto;
   background: var(--cream-dark);
+}
+
+.shop-product-media #product-hero-image {
+  display: block;
+  max-height: 460px;
+  object-fit: contain;
+  background: var(--cream);
+}
+
+.shop-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.shop-thumbs:empty {
+  display: none;
+}
+
+.shop-thumb {
+  width: 68px;
+  height: 52px;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: var(--cream);
+  cursor: pointer;
+}
+
+.shop-thumb.is-active {
+  border-color: var(--charcoal);
+}
+
+.shop-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.shop-buy-box .shop-price {
+  margin-top: 0;
+}
+
+.shop-buy-subtitle {
+  color: var(--charcoal-soft);
+  margin: 0 0 12px;
+}
+
+.shop-buy-highlights {
+  margin: 0 0 8px;
+  padding-left: 1.2rem;
+}
+
+.shop-buy-highlights li + li {
+  margin-top: 6px;
+}
+
+.shop-buy-box .shop-consent {
+  margin-top: 12px;
+}
+
+.shop-bundle-offer {
+  display: inline-block;
+  margin: 14px 0 0;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  background: var(--white);
+}
+
+.shop-bundle-offer[hidden] {
+  display: none !important;
 }
 
 .shop-copy-block {
@@ -107,10 +190,6 @@
 .shop-faq-item h3 {
   font-size: 1rem;
   margin-bottom: 6px;
-}
-
-.shop-bundle-offer {
-  margin: 8px 0 16px;
 }
 
 @media (min-width: 768px) {
@@ -179,34 +258,14 @@
   margin: 8px 0 16px;
 }
 
-.shop-gallery {
-  display: grid;
-  gap: 20px;
-  margin-top: 28px;
-}
-
-.shop-gallery figure {
-  margin: 0;
-}
-
-.shop-gallery img {
-  width: 100%;
-  height: auto;
-  display: block;
-}
-
-.shop-gallery figcaption {
-  margin-top: 8px;
-  font-size: 0.8125rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--charcoal-soft);
-}
-
 .shop-buy-note {
   margin-top: 12px;
   font-size: 0.875rem;
   color: var(--charcoal-soft);
+}
+
+.shop-buy-note:empty {
+  display: none;
 }
 
 @media (min-width: 768px) {
@@ -215,8 +274,4 @@
     gap: 64px;
   }
 
-  .shop-gallery {
-    grid-template-columns: 1fr 1fr;
-    gap: 24px;
-  }
 }

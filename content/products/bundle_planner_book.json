@@ -21,12 +21,12 @@
       "a": "Exactly the same, just €7 cheaper."
     }
   ],
-  "card_image": "/images/shop/placeholder.webp",
-  "card_image_alt": "The Planner and the Book",
+  "card_image": "/images/shop/bundle_planner_book/01.webp",
+  "card_image_alt": "The Planner + The Book",
   "card_label": "Save €7",
   "images": [
-    { "src": "/images/shop/placeholder.webp", "alt": "The Planner and the Book" }
+    { "src": "/images/shop/bundle_planner_book/01.webp", "alt": "The Planner + The Book" }
   ],
-  "show_bundle_offer": true,
+  "show_bundle_offer": false,
   "sort_order": 20
 }
