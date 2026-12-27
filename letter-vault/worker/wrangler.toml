@@ -54,6 +54,7 @@ crons = ["* * * * *", "0 4 * * *"]
 #   wrangler secret put LETTER_VAULT_MASTER_KEY_V1 --env staging
 #   wrangler secret put LETTER_VAULT_STAGING_ADMIN_TOKEN --env staging
 #   wrangler secret put RESEND_API_KEY --env staging
+#   wrangler secret put RESEND_SHOP_API_KEY --env staging
 #   wrangler secret put RESEND_WEBHOOK_SECRET --env staging
 #
 # S6 — MailerSend (Surprise recipient delivery only; staging verify first):

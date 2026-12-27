@@ -113,6 +113,7 @@ describe("book checkout stays off the Letter Vault path", () => {
         html: "<p>Book</p>",
         text: "Book",
         from: BOOK_SENDER,
+        shop: true,
       });
       expect(letter.ok).toBe(true);
       expect(book.ok).toBe(true);
@@ -120,6 +121,96 @@ describe("book checkout stays off the Letter Vault path", () => {
       globalThis.fetch = original;
     }
     expect(sentFrom).toEqual([VAULT_SENDER, BOOK_SENDER]);
+    expect(VAULT_SENDER).toBe("The Letter Vault <letters@vault.becoming366.com>");
+  });
+
+  it("sends shop mail with the shop Resend key and leaves Letter Vault on the vault key", async () => {
+    const auths: string[] = [];
+    const sentFrom: string[] = [];
+    const original = globalThis.fetch;
+    globalThis.fetch = async (_url, init) => {
+      const headers = new Headers(init && "headers" in init ? init.headers : undefined);
+      auths.push(headers.get("Authorization") ?? "");
+      const body = JSON.parse(String(init && "body" in init ? init.body : "{}")) as { from?: string };
+      sentFrom.push(body.from ?? "");
+      return new Response(JSON.stringify({ id: "msg_shop_key_test" }), { status: 200 });
+    };
+    try {
+      const env = stagingEnv({
+        RESEND_API_KEY: "re_vault_test_not_a_real_key",
+        RESEND_SHOP_API_KEY: "re_shop_test_not_a_real_key",
+      });
+      const shop = await sendViaResend(env, {
+        to: "buyer@example.com",
+        subject: "Shop",
+        html: "<p>Shop</p>",
+        text: "Shop",
+        from: BOOK_SENDER,
+        shop: true,
+      });
+      const letter = await sendViaResend(env, {
+        to: "buyer@example.com",
+        subject: "Letter",
+        html: "<p>Letter</p>",
+        text: "Letter",
+      });
+      expect(shop.ok).toBe(true);
+      expect(letter.ok).toBe(true);
+    } finally {
+      globalThis.fetch = original;
+    }
+    expect(auths).toEqual([
+      "Bearer re_shop_test_not_a_real_key",
+      "Bearer re_vault_test_not_a_real_key",
+    ]);
+    expect(sentFrom).toEqual([BOOK_SENDER, VAULT_SENDER]);
+    expect(BOOK_SENDER).toBe("Anita at Becoming 366 <hello@becoming366.com>");
+    expect(VAULT_SENDER).toBe("The Letter Vault <letters@vault.becoming366.com>");
+  });
+
+  it("falls back to the vault Resend key when the shop key is missing", async () => {
+    const auths: string[] = [];
+    const original = globalThis.fetch;
+    globalThis.fetch = async (_url, init) => {
+      const headers = new Headers(init && "headers" in init ? init.headers : undefined);
+      auths.push(headers.get("Authorization") ?? "");
+      return new Response(JSON.stringify({ id: "msg_shop_fallback_test" }), { status: 200 });
+    };
+    try {
+      const missing = await sendViaResend(
+        stagingEnv({ RESEND_API_KEY: "re_vault_test_not_a_real_key" }),
+        {
+          to: "buyer@example.com",
+          subject: "Shop",
+          html: "<p>Shop</p>",
+          text: "Shop",
+          from: BOOK_SENDER,
+          shop: true,
+        },
+      );
+      const blank = await sendViaResend(
+        stagingEnv({
+          RESEND_API_KEY: "re_vault_test_not_a_real_key",
+          RESEND_SHOP_API_KEY: "   ",
+        }),
+        {
+          to: "buyer@example.com",
+          subject: "Shop",
+          html: "<p>Shop</p>",
+          text: "Shop",
+          from: BOOK_SENDER,
+          shop: true,
+        },
+      );
+      expect(missing.ok).toBe(true);
+      expect(blank.ok).toBe(true);
+    } finally {
+      globalThis.fetch = original;
+    }
+    expect(auths).toEqual([
+      "Bearer re_vault_test_not_a_real_key",
+      "Bearer re_vault_test_not_a_real_key",
+    ]);
   });
 
   it("rejects the book as a letter package and ignores a client price", () => {

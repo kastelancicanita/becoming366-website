@@ -121,7 +121,7 @@ export async function fulfillBookPurchase(
   const deliver =
     send ??
     (async (input) => {
-      const result = await sendViaResend(env, input);
+      const result = await sendViaResend(env, { ...input, shop: true });
       return { ok: result.ok };
     });
 
