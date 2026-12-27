@@ -46,6 +46,7 @@ create table if not exists public.products (
   active boolean not null default false,
   sort_order integer not null default 0,
   email_note text,
+  email_subject text,
   created_at timestamptz not null default now(),
   constraint products_id_slug
     check (id ~ '^[a-z0-9]+(?:_[a-z0-9]+)*$'),
@@ -134,6 +135,7 @@ end $$;
 -- A staging project that already ran an earlier copy of this file keeps its products table.
 -- Add the note column before the seed insert names it.
 alter table public.products add column if not exists email_note text;
+alter table public.products add column if not exists email_subject text;
 
 create index if not exists products_active_sort_idx
   on public.products (active, sort_order, id);
@@ -168,11 +170,13 @@ comment on column public.products.includes is
   'Product ids delivered when this row is a bundle.';
 comment on column public.products.email_note is
   'Personal note placed under the payment confirmation in the shop download email. Edit this column to change the note. Not returned to the browser.';
+comment on column public.products.email_subject is
+  'Optional shop download email subject. Empty means the Worker uses Your [product name] is here. Not returned to the browser.';
 comment on column public.orders.status is
   'paid: recorded, download email not confirmed. fulfilled: download email sent.';
 
 insert into public.products (
-  id, name, short_description, price_eur, stripe_price_id, type, file_keys, includes, active, sort_order, email_note
+  id, name, short_description, price_eur, stripe_price_id, type, file_keys, includes, active, sort_order, email_note, email_subject
 ) values
   (
     'life_you_havent_lived_yet',
@@ -185,7 +189,8 @@ insert into public.products (
     '{}',
     true,
     10,
-    'Thank you for buying my book. It''s the most personal thing I''ve made. Take your time with it, and use the workbook as you go. If something in it makes you stop and think, that''s exactly where to stay a little longer.'
+    'Thank you for buying my book. It''s the most personal thing I''ve made. Take your time with it, and use the workbook as you go. If something in it makes you stop and think, that''s exactly where to stay a little longer.',
+    'Your book is here: The Life You Haven''t Lived Yet'
   ),
   (
     'planner_366_days_becoming_her',
@@ -198,7 +203,8 @@ insert into public.products (
     '{}',
     false,
     20,
-    'Thank you for buying the planner. Start with the read-me, pick the format that suits you, and give Day 1 a go. It''s undated on purpose, so if life gets in the way, you just turn the page and keep going.'
+    'Thank you for buying the planner. Start with the read-me, pick the format that suits you, and give Day 1 a go. It''s undated on purpose, so if life gets in the way, you just turn the page and keep going.',
+    null
   ),
   (
     'bundle_planner_book',
@@ -211,7 +217,8 @@ insert into public.products (
     array['planner_366_days_becoming_her', 'life_you_havent_lived_yet'],
     false,
     30,
-    'Thank you for getting both. My honest suggestion: read the first chapter of the book tonight, open the planner tomorrow morning. The book gives you the why, the planner gives you somewhere to actually do it.'
+    'Thank you for getting both. My honest suggestion: read the first chapter of the book tonight, open the planner tomorrow morning. The book gives you the why, the planner gives you somewhere to actually do it.',
+    'Your planner and book are here'
   ),
   (
     'daily_reminders_366',
@@ -224,7 +231,8 @@ insert into public.products (
     '{}',
     false,
     40,
-    'Thank you! Save the mobile version to your phone and open today''s number. One reminder, ten seconds, done. The printable cards are for the days you want it on paper, on your desk or your mirror.'
+    'Thank you! Save the mobile version to your phone and open today''s number. One reminder, ten seconds, done. The printable cards are for the days you want it on paper, on your desk or your mirror.',
+    null
   ),
   (
     'affirmation_cards_450',
@@ -237,6 +245,7 @@ insert into public.products (
     '{}',
     false,
     50,
-    'Thank you! Print, cut, and put them where you''ll actually see them. The mirror, the fridge, the car. Say them out loud if you can. It feels silly for about three days.'
+    'Thank you! Print, cut, and put them where you''ll actually see them. The mirror, the fridge, the car. Say them out loud if you can. It feels silly for about three days.',
+    null
   )
 on conflict (id) do nothing;

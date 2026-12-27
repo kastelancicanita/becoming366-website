@@ -64,6 +64,7 @@ function bookProduct(overrides: Partial<ShopProduct> = {}): ShopProduct {
     active: true,
     sort_order: 10,
     email_note: BOOK_NOTE,
+    email_subject: "Your book is here: The Life You Haven't Lived Yet",
     ...overrides,
   };
 }
@@ -185,6 +186,7 @@ describe("shop catalog", () => {
     expect(JSON.stringify(body)).not.toContain(BOOK_PDF_OBJECT_KEY);
     expect(JSON.stringify(body)).not.toContain("email_note");
     expect(JSON.stringify(body)).not.toContain(BOOK_NOTE);
+    expect(JSON.stringify(body)).not.toContain("email_subject");
   });
 
   it("creates checkout from the catalog price and keeps the book endpoint", async () => {
@@ -305,6 +307,7 @@ describe("shop catalog", () => {
         active: true,
         sort_order: 30,
         email_note: BUNDLE_NOTE,
+        email_subject: "Your planner and book are here",
       }),
     ]);
 
@@ -330,7 +333,7 @@ describe("shop catalog", () => {
           expect(input.from).toBe(SHOP_SENDER);
           expect(input.from).toBe(BOOK_SENDER);
           expect(input.from).not.toBe(VAULT_SENDER);
-          expect(input.subject).toBe("Your Planner and book is here");
+          expect(input.subject).toBe("Your planner and book are here");
           return { ok: true };
         },
       },
@@ -419,7 +422,7 @@ describe("shop catalog", () => {
           text = input.text;
           html = input.html;
           expect(input.from).toBe(SHOP_SENDER);
-          expect(input.subject).toBe("Your The Life You Haven't Lived Yet is here");
+          expect(input.subject).toBe("Your book is here: The Life You Haven't Lived Yet");
           return { ok: true };
         },
       },
@@ -455,6 +458,7 @@ describe("shop catalog", () => {
         ],
         active: true,
         email_note: PLANNER_NOTE,
+        email_subject: null,
       }),
     ]);
     const payload = eventBody();
@@ -476,6 +480,7 @@ describe("shop catalog", () => {
         sendBookEmail: async (input) => {
           text = input.text;
           html = input.html;
+          expect(input.subject).toBe("Your 366 Days of Becoming Her is here");
           return { ok: true };
         },
       },

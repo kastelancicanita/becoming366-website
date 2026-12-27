@@ -14,6 +14,7 @@ Run migrations manually in the Supabase SQL Editor (staging project first).
 | `020_access_recovery.sql` | Access code recovery tokens + atomic reset RPC |
 | `033_shop_catalog.sql` | Shop `products` and `orders`. Not applied to production from this branch. |
 | `034_shop_email_note.sql` | Adds `products.email_note` and seeds the five shop download notes. Staging only from this branch. |
+| `035_shop_email_subject.sql` | Adds `products.email_subject` and sets the book and bundle subjects. Staging only from this branch. |
 
 ## How to apply
 

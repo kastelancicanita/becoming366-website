@@ -178,7 +178,7 @@ export async function fulfillShopPurchase(
       url: `${origin}/v1/shop/download?token=${encodeURIComponent(token)}`,
     });
   }
-  const message = shopDownloadEmail(product.name, links, product.email_note);
+  const message = shopDownloadEmail(product.name, links, product.email_note, product.email_subject);
 
   const deliver =
     send ??

@@ -19,12 +19,18 @@ export type ShopDownloadLink = {
 };
 
 /** Same plain confirmation style as the book email. One message, one link per file. */
+export function shopEmailSubject(productName: string, emailSubject?: string | null): string {
+  const custom = emailSubject?.trim() ?? "";
+  return custom || `Your ${productName} is here`;
+}
+
 export function shopDownloadEmail(
   productName: string,
   links: ShopDownloadLink[],
   emailNote?: string | null,
+  emailSubject?: string | null,
 ): { subject: string; html: string; text: string } {
-  const subject = `Your ${productName} is here`;
+  const subject = shopEmailSubject(productName, emailSubject);
   const note = emailNote?.trim() ?? "";
   const textLines = [
     "Your payment is confirmed.",

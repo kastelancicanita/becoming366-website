@@ -1,6 +1,6 @@
 import { BOOK_PAGE_COUNT, BOOK_TITLE } from "../../lib/book-product";
 import { SHOP_CONSENT_EMAIL_LINE, SHOP_DOWNLOAD_HELP_LINE } from "../../lib/shop-catalog";
-import { SHOP_EMAIL_SIGNOFF, SHOP_SENDER } from "./shop-download";
+import { SHOP_EMAIL_SIGNOFF, SHOP_SENDER, shopEmailSubject } from "./shop-download";
 
 /** Shop book mail uses the shop sender. Letter Vault keeps its own sender. */
 export const BOOK_SENDER = SHOP_SENDER;
@@ -18,8 +18,9 @@ function escapeHtml(value: string): string {
 export function bookDownloadEmail(
   downloadUrl: string,
   emailNote?: string | null,
+  emailSubject?: string | null,
 ): { subject: string; html: string; text: string } {
-  const subject = `Your ${BOOK_TITLE} is here`;
+  const subject = shopEmailSubject(BOOK_TITLE, emailSubject);
   const note = emailNote?.trim() ?? "";
   const href = escapeHtml(downloadUrl);
   const text = [

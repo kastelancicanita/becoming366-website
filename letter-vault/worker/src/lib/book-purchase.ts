@@ -106,14 +106,18 @@ export async function fulfillBookPurchase(
   });
   const downloadUrl = `${new URL(request.url).origin}/v1/shop/book/download?token=${encodeURIComponent(token)}`;
   let emailNote: string | null = null;
+  let emailSubject: string | null = null;
   if (store) {
     try {
-      emailNote = (await store.getProduct(BOOK_PRODUCT_ID))?.email_note ?? null;
+      const product = await store.getProduct(BOOK_PRODUCT_ID);
+      emailNote = product?.email_note ?? null;
+      emailSubject = product?.email_subject ?? null;
     } catch {
       emailNote = null;
+      emailSubject = null;
     }
   }
-  const message = bookDownloadEmail(downloadUrl, emailNote);
+  const message = bookDownloadEmail(downloadUrl, emailNote, emailSubject);
   const deliver =
     send ??
     (async (input) => {
