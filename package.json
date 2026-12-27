@@ -2,6 +2,7 @@
   "name": "becoming366-website",
   "private": true,
   "scripts": {
-    "pages:build": "node scripts/pages-public-build.mjs"
+    "journal:build": "node scripts/build-journal.mjs",
+    "pages:build": "node scripts/build-journal.mjs && node scripts/pages-public-build.mjs"
   }
 }

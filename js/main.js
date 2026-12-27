@@ -94,7 +94,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   initJournalFilter();
 
-  initJournalReadTracking();
+  markCurrentJournalPostRead();
 
   initNewsletterForm();
 
@@ -444,10 +444,6 @@ function getReadJournalPosts() {
   }
 }
 
-function isJournalPostRead(postId) {
-  return getReadJournalPosts().includes(postId);
-}
-
 function markJournalPostRead(postId) {
   if (!postId) return;
 
@@ -458,30 +454,11 @@ function markJournalPostRead(postId) {
   localStorage.setItem(JOURNAL_READ_KEY, JSON.stringify(readPosts));
 }
 
-function initJournalReadTracking() {
+function markCurrentJournalPostRead() {
   const postId = document.body.dataset.journalPost;
   if (postId) {
     markJournalPostRead(postId);
   }
-
-  document.querySelectorAll("[data-journal-id]").forEach((item) => {
-    const id = item.dataset.journalId;
-    if (!id || isJournalPostRead(id)) return;
-
-    const category = item.querySelector(".journal-editorial-cat");
-    if (!category) return;
-
-    const meta = document.createElement("div");
-    meta.className = "journal-editorial-meta";
-    category.parentNode.insertBefore(meta, category);
-    meta.appendChild(category);
-
-    const badge = document.createElement("span");
-    badge.className = "journal-new-badge";
-    badge.textContent = "New";
-    badge.setAttribute("aria-label", "Unread journal entry");
-    meta.appendChild(badge);
-  });
 }
 
 function initJournalFilter() {
