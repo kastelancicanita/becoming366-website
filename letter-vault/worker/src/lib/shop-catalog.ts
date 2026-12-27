@@ -8,6 +8,11 @@ import { configuredBookPriceId } from "./book-checkout-session";
 
 export type ShopProductType = "single" | "bundle";
 
+export type ShopFile = {
+  key: string;
+  label: string;
+};
+
 export type ShopProduct = {
   id: string;
   name: string;
@@ -15,7 +20,7 @@ export type ShopProduct = {
   price_eur: number | null;
   stripe_price_id: string | null;
   type: ShopProductType;
-  file_keys: string[];
+  file_keys: ShopFile[];
   includes: string[];
   active: boolean;
   sort_order: number;
@@ -149,35 +154,42 @@ export function fulfillmentPriceIdsForProduct(
   return [...ids];
 }
 
-export async function fileKeysForPurchase(
+export function isShopFileLabel(value: string): boolean {
+  const label = value.trim();
+  return label.length >= 1 && label.length <= 120;
+}
+
+export async function filesForPurchase(
   store: ShopCatalogStore,
   product: ShopProduct,
-): Promise<string[] | null> {
-  const keys: string[] = [];
+): Promise<ShopFile[] | null> {
+  const files: ShopFile[] = [];
   const seen = new Set<string>();
-  const add = (key: string) => {
-    if (!isPrivateFileKey(key) || seen.has(key)) return;
+  const add = (file: ShopFile) => {
+    const key = file.key.trim();
+    const label = file.label.trim();
+    if (!isPrivateFileKey(key) || !isShopFileLabel(label) || seen.has(key)) return;
     seen.add(key);
-    keys.push(key);
+    files.push({ key, label });
   };
-  for (const key of product.file_keys) add(key);
+  for (const file of product.file_keys) add(file);
   if (product.type === "bundle") {
     for (const includedId of product.includes) {
       if (!isShopProductId(includedId)) return null;
       const included = await store.getProduct(includedId);
       if (!included) return null;
-      for (const key of included.file_keys) add(key);
+      for (const file of included.file_keys) add(file);
       if (included.type === "bundle") {
         for (const nestedId of included.includes) {
           if (!isShopProductId(nestedId)) return null;
           const nested = await store.getProduct(nestedId);
           if (!nested) return null;
-          for (const key of nested.file_keys) add(key);
+          for (const file of nested.file_keys) add(file);
         }
       }
     }
   }
-  return keys.length > 0 ? keys : null;
+  return files.length > 0 ? files : null;
 }
 
 export function shopUiBase(env: Env): string | null {

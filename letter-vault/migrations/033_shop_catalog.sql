@@ -7,6 +7,32 @@
 -- The live Price ID stays in the Worker secret STRIPE_PRICE_BOOK_LIFE and is not stored in git.
 -- Before production checkout uses this table, replace the book row's stripe_price_id with that live Price ID.
 -- Placeholders stay inactive. Their prices, Stripe Price IDs, and files are unset.
+-- products.file_keys is a JSON array of objects: [{"key":"<private R2 object key>","label":"<buyer-facing name>"}].
+
+create or replace function public.shop_product_files_valid(files jsonb)
+returns boolean
+language sql
+immutable
+as $$
+  select jsonb_typeof(files) = 'array'
+    and not exists (
+      select 1
+      from jsonb_array_elements(files) as item
+      where jsonb_typeof(item) <> 'object'
+         or coalesce(item->>'key', '') = ''
+         or char_length(btrim(coalesce(item->>'label', ''))) < 1
+         or char_length(item->>'label') > 120
+         or (item->>'key') !~ '^[A-Za-z0-9][A-Za-z0-9._/-]{0,240}$'
+         or (item->>'key') like '%..%'
+         or (item->>'key') like '/%'
+         or (item->>'key') like '%//%'
+    );
+$$;
+
+revoke all on function public.shop_product_files_valid(jsonb) from public;
+revoke all on function public.shop_product_files_valid(jsonb) from anon;
+revoke all on function public.shop_product_files_valid(jsonb) from authenticated;
+grant execute on function public.shop_product_files_valid(jsonb) to service_role;
 
 create table if not exists public.products (
   id text primary key,
@@ -15,7 +41,7 @@ create table if not exists public.products (
   price_eur numeric(10, 2),
   stripe_price_id text,
   type text not null,
-  file_keys text[] not null default '{}',
+  file_keys jsonb not null default '[]'::jsonb,
   includes text[] not null default '{}',
   active boolean not null default false,
   sort_order integer not null default 0,
@@ -30,6 +56,8 @@ create table if not exists public.products (
     check (price_eur is null or price_eur > 0),
   constraint products_stripe_price_shape
     check (stripe_price_id is null or stripe_price_id ~ '^price_[A-Za-z0-9]+$'),
+  constraint products_file_keys_shape
+    check (public.shop_product_files_valid(file_keys)),
   constraint products_active_ready
     check (
       active = false
@@ -37,7 +65,7 @@ create table if not exists public.products (
         price_eur is not null
         and stripe_price_id is not null
         and (
-          (type = 'single' and cardinality(file_keys) >= 1)
+          (type = 'single' and jsonb_array_length(file_keys) >= 1)
           or (type = 'bundle' and cardinality(includes) >= 1)
         )
       )
@@ -95,7 +123,7 @@ comment on table public.products is
 comment on table public.orders is
   'One paid shop order per Stripe Checkout Session. Unique on stripe_session_id.';
 comment on column public.products.file_keys is
-  'Private R2 object keys in the book files bucket. Not public URLs.';
+  'JSON array of {key, label}. key is a private R2 object key in the book files bucket. label is the name shown in the download email. Not public URLs.';
 comment on column public.products.includes is
   'Product ids delivered when this row is a bundle.';
 comment on column public.orders.status is
@@ -111,7 +139,7 @@ insert into public.products (
     19.00,
     'price_1Ul4WHS2ZQXG53XXX4HW1FL0',
     'single',
-    array['The-Life-You-Havent-Lived-Yet-Ebook-Workbook.pdf'],
+    '[{"key":"The-Life-You-Havent-Lived-Yet-Ebook-Workbook.pdf","label":"Book and workbook PDF"}]'::jsonb,
     '{}',
     true,
     10
@@ -123,7 +151,7 @@ insert into public.products (
     null,
     null,
     'single',
-    '{}',
+    '[]'::jsonb,
     '{}',
     false,
     20
@@ -135,7 +163,7 @@ insert into public.products (
     null,
     null,
     'bundle',
-    '{}',
+    '[]'::jsonb,
     array['planner_366_days_becoming_her', 'life_you_havent_lived_yet'],
     false,
     30
@@ -147,7 +175,7 @@ insert into public.products (
     null,
     null,
     'single',
-    '{}',
+    '[]'::jsonb,
     '{}',
     false,
     40
@@ -159,7 +187,7 @@ insert into public.products (
     null,
     null,
     'single',
-    '{}',
+    '[]'::jsonb,
     '{}',
     false,
     50

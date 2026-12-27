@@ -1,7 +1,16 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Env } from "../env";
 import { hasSupabaseConfig } from "../env";
-import type { ShopCatalogStore, ShopOrder, ShopOrderStatus, ShopProduct, ShopProductType } from "../lib/shop-catalog";
+import {
+  isPrivateFileKey,
+  isShopFileLabel,
+  type ShopCatalogStore,
+  type ShopFile,
+  type ShopOrder,
+  type ShopOrderStatus,
+  type ShopProduct,
+  type ShopProductType,
+} from "../lib/shop-catalog";
 
 function client(env: Env) {
   if (!hasSupabaseConfig(env)) throw new Error("supabase_not_configured");
@@ -13,6 +22,20 @@ function client(env: Env) {
 function asStringArray(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   return value.filter((item): item is string => typeof item === "string" && item.trim() !== "");
+}
+
+function asFiles(value: unknown): ShopFile[] {
+  if (!Array.isArray(value)) return [];
+  const files: ShopFile[] = [];
+  for (const item of value) {
+    if (item == null || typeof item !== "object" || Array.isArray(item)) continue;
+    const record = item as Record<string, unknown>;
+    const key = typeof record.key === "string" ? record.key.trim() : "";
+    const label = typeof record.label === "string" ? record.label.trim() : "";
+    if (!isPrivateFileKey(key) || !isShopFileLabel(label)) continue;
+    files.push({ key, label });
+  }
+  return files;
 }
 
 function asNumber(value: unknown): number | null {
@@ -34,7 +57,7 @@ function asProduct(row: Record<string, unknown> | null): ShopProduct | null {
     price_eur: asNumber(row.price_eur),
     stripe_price_id: typeof row.stripe_price_id === "string" ? row.stripe_price_id : null,
     type: row.type as ShopProductType,
-    file_keys: asStringArray(row.file_keys),
+    file_keys: asFiles(row.file_keys),
     includes: asStringArray(row.includes),
     active: row.active === true,
     sort_order: typeof row.sort_order === "number" ? row.sort_order : 0,

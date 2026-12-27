@@ -46,9 +46,3 @@ export function shopDownloadEmail(
   htmlParts.push("<p>Becoming 366</p>");
   return { subject, html: htmlParts.join(""), text: textLines.join("\n") };
 }
-
-export function downloadLabelForFile(fileKey: string, index: number, total: number): string {
-  const name = fileKey.split("/").pop() || fileKey;
-  if (total === 1) return "Download your file";
-  return `Download ${name || `file ${index + 1}`}`;
-}

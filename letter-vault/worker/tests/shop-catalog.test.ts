@@ -37,7 +37,7 @@ function bookProduct(overrides: Partial<ShopProduct> = {}): ShopProduct {
     price_eur: 19,
     stripe_price_id: BOOK_SANDBOX_PRICE_ID,
     type: "single",
-    file_keys: [BOOK_PDF_OBJECT_KEY],
+    file_keys: [{ key: BOOK_PDF_OBJECT_KEY, label: "Book and workbook PDF" }],
     includes: [],
     active: true,
     sort_order: 10,
@@ -167,7 +167,7 @@ describe("shop catalog", () => {
         name: "366 Daily Reminders",
         price_eur: 9,
         stripe_price_id: "price_TestDailyReminders01",
-        file_keys: ["daily-reminders.pdf"],
+        file_keys: [{ key: "daily-reminders.pdf", label: "Daily reminders PDF" }],
         sort_order: 40,
       }),
       bookProduct({
@@ -245,7 +245,10 @@ describe("shop catalog", () => {
         name: "366 Days of Becoming Her",
         price_eur: 12,
         stripe_price_id: "price_TestPlanner01",
-        file_keys: ["planner-letter.pdf", "planner-a4.pdf"],
+        file_keys: [
+          { key: "planner-letter.pdf", label: "US Letter printable" },
+          { key: "planner-a4.pdf", label: "A4 printable" },
+        ],
         active: true,
       }),
       bookProduct({
@@ -294,6 +297,9 @@ describe("shop catalog", () => {
     expect(emails).toHaveLength(1);
     expect(emails[0]).toContain("Your payment is confirmed.");
     expect(emails[0]).toContain("This download link works for 14 days.");
+    expect(emails[0]).toContain("US Letter printable:");
+    expect(emails[0]).toContain("A4 printable:");
+    expect(emails[0]).toContain("Book and workbook PDF:");
     const links = [...emails[0].matchAll(/https:\/\/api\.example\/v1\/shop\/download\?token=\S+/g)].map((match) => match[0]);
     expect(links).toHaveLength(3);
 
@@ -361,5 +367,53 @@ describe("shop catalog", () => {
     expect(store.orders).toHaveLength(1);
     expect(text).toContain("/v1/shop/book/download?token=");
     expect(text).toContain("142 pages");
+  });
+
+  it("emails each labeled file for a single product with several files", async () => {
+    const store = memoryStore([
+      bookProduct({
+        id: "planner_366_days_becoming_her",
+        name: "366 Days of Becoming Her",
+        price_eur: 12,
+        stripe_price_id: "price_TestPlanner01",
+        file_keys: [
+          { key: "planner-letter.pdf", label: "US Letter printable" },
+          { key: "planner-a4.pdf", label: "A4 printable" },
+          { key: "planner-ipad.pdf", label: "iPad / digital version" },
+        ],
+        active: true,
+      }),
+    ]);
+    const payload = eventBody();
+    let text = "";
+    let html = "";
+    const response = await handleStripeWebhook(
+      new Request("https://api.example/v1/webhooks/stripe", {
+        method: "POST",
+        headers: { "stripe-signature": await sign(payload) },
+        body: payload,
+      }),
+      stagingEnv(),
+      {
+        shopStore: store,
+        retrieveSession: async () => paidSession("planner_366_days_becoming_her", "price_TestPlanner01", 1200),
+        fulfill: async () => {
+          throw new Error("letter fulfillment must not run");
+        },
+        sendBookEmail: async (input) => {
+          text = input.text;
+          html = input.html;
+          return { ok: true };
+        },
+      },
+    );
+    expect(response.status).toBe(200);
+    expect(text).toContain("US Letter printable:");
+    expect(text).toContain("A4 printable:");
+    expect(text).toContain("iPad / digital version:");
+    expect(html).toContain(">US Letter printable</a>");
+    expect(html).toContain(">A4 printable</a>");
+    expect(html).toContain(">iPad / digital version</a>");
+    expect([...text.matchAll(/\/v1\/shop\/download\?token=/g)]).toHaveLength(3);
   });
 });

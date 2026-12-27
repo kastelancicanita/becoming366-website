@@ -2,7 +2,7 @@ import type { Env } from "../env";
 import { getVaultEnvironment } from "../env";
 import { jsonResponse } from "./access-response";
 import { BOOK_SENDER, bookDownloadEmail } from "../email/templates/book-download";
-import { downloadLabelForFile, shopDownloadEmail } from "../email/templates/shop-download";
+import { shopDownloadEmail } from "../email/templates/shop-download";
 import { sendViaResend } from "../email/resend-client";
 import type { RetrievedCheckoutSession } from "./stripe-checkout-retrieve";
 import {
@@ -16,10 +16,11 @@ import {
   BOOK_PRODUCT_ID,
 } from "./book-product";
 import {
-  fileKeysForPurchase,
+  filesForPurchase,
   fulfillmentPriceIdsForProduct,
   priceEurToCents,
   type ShopCatalogStore,
+  type ShopFile,
   type ShopProduct,
 } from "./shop-catalog";
 import type { BookEmailSender } from "./book-purchase";
@@ -130,13 +131,13 @@ export async function fulfillShopPurchase(
     return jsonResponse({ received: true }, 200);
   }
 
-  let fileKeys: string[] | null;
+  let files: ShopFile[] | null;
   try {
-    fileKeys = await fileKeysForPurchase(store, product);
+    files = await filesForPurchase(store, product);
   } catch {
     return jsonResponse({ error: "shop_catalog_unavailable" }, 503);
   }
-  if (!fileKeys) {
+  if (!files) {
     return jsonResponse({ error: "shop_files_unavailable" }, 500);
   }
 
@@ -144,8 +145,8 @@ export async function fulfillShopPurchase(
   const expiresAt = bookDownloadExpiry(session.created);
   const onlyBookFile =
     product.id === BOOK_PRODUCT_ID &&
-    fileKeys.length === 1 &&
-    fileKeys[0] === BOOK_PDF_OBJECT_KEY;
+    files.length === 1 &&
+    files[0]?.key === BOOK_PDF_OBJECT_KEY;
 
   let message: { subject: string; html: string; text: string };
   if (onlyBookFile) {
@@ -154,15 +155,15 @@ export async function fulfillShopPurchase(
     message = bookDownloadEmail(downloadUrl);
   } else {
     const links = [];
-    for (const [index, fileKey] of fileKeys.entries()) {
+    for (const file of files) {
       const token = await signShopDownloadToken(secret, {
         sessionId: session.id,
         expiresAt,
         productId: product.id,
-        fileKey,
+        fileKey: file.key,
       });
       links.push({
-        label: downloadLabelForFile(fileKey, index, fileKeys.length),
+        label: file.label,
         url: `${origin}/v1/shop/download?token=${encodeURIComponent(token)}`,
       });
     }
