@@ -45,6 +45,7 @@ create table if not exists public.products (
   includes text[] not null default '{}',
   active boolean not null default false,
   sort_order integer not null default 0,
+  email_note text,
   created_at timestamptz not null default now(),
   constraint products_id_slug
     check (id ~ '^[a-z0-9]+(?:_[a-z0-9]+)*$'),
@@ -130,6 +131,10 @@ exception
   when duplicate_object then null;
 end $$;
 
+-- A staging project that already ran an earlier copy of this file keeps its products table.
+-- Add the note column before the seed insert names it.
+alter table public.products add column if not exists email_note text;
+
 create index if not exists products_active_sort_idx
   on public.products (active, sort_order, id);
 
@@ -161,11 +166,13 @@ comment on column public.products.file_keys is
   'JSON array of {key, label}. key is a private R2 object key in the book files bucket. label is the name shown in the download email. Not public URLs.';
 comment on column public.products.includes is
   'Product ids delivered when this row is a bundle.';
+comment on column public.products.email_note is
+  'Personal note placed under the payment confirmation in the shop download email. Edit this column to change the note. Not returned to the browser.';
 comment on column public.orders.status is
   'paid: recorded, download email not confirmed. fulfilled: download email sent.';
 
 insert into public.products (
-  id, name, short_description, price_eur, stripe_price_id, type, file_keys, includes, active, sort_order
+  id, name, short_description, price_eur, stripe_price_id, type, file_keys, includes, active, sort_order, email_note
 ) values
   (
     'life_you_havent_lived_yet',
@@ -177,7 +184,8 @@ insert into public.products (
     '[{"key":"The-Life-You-Havent-Lived-Yet-Ebook-Workbook.pdf","label":"Book and workbook PDF"}]'::jsonb,
     '{}',
     true,
-    10
+    10,
+    'Thank you for buying my book. It''s the most personal thing I''ve made. Take your time with it, and use the workbook as you go. If something in it makes you stop and think, that''s exactly where to stay a little longer.'
   ),
   (
     'planner_366_days_becoming_her',
@@ -189,7 +197,8 @@ insert into public.products (
     '[]'::jsonb,
     '{}',
     false,
-    20
+    20,
+    'Thank you for buying the planner. Start with the read-me, pick the format that suits you, and give Day 1 a go. It''s undated on purpose, so if life gets in the way, you just turn the page and keep going.'
   ),
   (
     'bundle_planner_book',
@@ -201,7 +210,8 @@ insert into public.products (
     '[]'::jsonb,
     array['planner_366_days_becoming_her', 'life_you_havent_lived_yet'],
     false,
-    30
+    30,
+    'Thank you for getting both. My honest suggestion: read the first chapter of the book tonight, open the planner tomorrow morning. The book gives you the why, the planner gives you somewhere to actually do it.'
   ),
   (
     'daily_reminders_366',
@@ -213,7 +223,8 @@ insert into public.products (
     '[]'::jsonb,
     '{}',
     false,
-    40
+    40,
+    'Thank you! Save the mobile version to your phone and open today''s number. One reminder, ten seconds, done. The printable cards are for the days you want it on paper, on your desk or your mirror.'
   ),
   (
     'affirmation_cards_450',
@@ -225,6 +236,7 @@ insert into public.products (
     '[]'::jsonb,
     '{}',
     false,
-    50
+    50,
+    'Thank you! Print, cut, and put them where you''ll actually see them. The mirror, the fridge, the car. Say them out loud if you can. It feels silly for about three days.'
   )
 on conflict (id) do nothing;

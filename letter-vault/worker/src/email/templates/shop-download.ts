@@ -1,7 +1,9 @@
 import { SHOP_CONSENT_EMAIL_LINE, SHOP_DOWNLOAD_HELP_LINE } from "../../lib/shop-catalog";
-import { BOOK_SENDER } from "./book-download";
 
-export { BOOK_SENDER as SHOP_SENDER };
+/** Shop download mail only. Letter Vault keeps The Letter Vault sender. */
+export const SHOP_SENDER = "Anita at Becoming 366 <hello@becoming366.com>" as const;
+
+export const SHOP_EMAIL_SIGNOFF = "Anita, Becoming 366";
 
 function escapeHtml(value: string): string {
   return value
@@ -20,11 +22,14 @@ export type ShopDownloadLink = {
 export function shopDownloadEmail(
   productName: string,
   links: ShopDownloadLink[],
+  emailNote?: string | null,
 ): { subject: string; html: string; text: string } {
-  const subject = `Your download: ${productName}`;
+  const subject = `Your ${productName} is here`;
+  const note = emailNote?.trim() ?? "";
   const textLines = [
     "Your payment is confirmed.",
     "",
+    ...(note ? [note, ""] : []),
     productName,
     "",
     "This download link works for 14 days.",
@@ -33,6 +38,7 @@ export function shopDownloadEmail(
   ];
   const htmlParts = [
     "<p>Your payment is confirmed.</p>",
+    ...(note ? [`<p>${escapeHtml(note)}</p>`] : []),
     `<p>${escapeHtml(productName)}</p>`,
     "<p>This download link works for 14 days.</p>",
     `<p>${SHOP_CONSENT_EMAIL_LINE}</p>`,
@@ -47,7 +53,7 @@ export function shopDownloadEmail(
       `<p><a href="${href}" style="display:inline-block;background:#2a2826;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:999px;">${escapeHtml(link.label)}</a></p>`,
     );
   }
-  textLines.push("Becoming 366");
-  htmlParts.push("<p>Becoming 366</p>");
+  textLines.push(SHOP_EMAIL_SIGNOFF);
+  htmlParts.push(`<p>${SHOP_EMAIL_SIGNOFF}</p>`);
   return { subject, html: htmlParts.join(""), text: textLines.join("\n") };
 }

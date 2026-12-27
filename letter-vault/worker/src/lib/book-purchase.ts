@@ -15,6 +15,7 @@ import {
   BOOK_CURRENCY,
   BOOK_PRODUCT_ID,
 } from "./book-product";
+import type { ShopCatalogStore } from "./shop-catalog";
 
 const PAID_EVENT_TYPES = new Set([
   "checkout.session.completed",
@@ -84,6 +85,7 @@ export async function fulfillBookPurchase(
   session: RetrievedCheckoutSession,
   eventType: string,
   send?: BookEmailSender,
+  store?: ShopCatalogStore,
 ): Promise<Response> {
   const environment = getVaultEnvironment(env);
   const priceId = bookFulfillmentPriceId(env, environment);
@@ -103,7 +105,15 @@ export async function fulfillBookPurchase(
     expiresAt: bookDownloadExpiry(session.created),
   });
   const downloadUrl = `${new URL(request.url).origin}/v1/shop/book/download?token=${encodeURIComponent(token)}`;
-  const message = bookDownloadEmail(downloadUrl);
+  let emailNote: string | null = null;
+  if (store) {
+    try {
+      emailNote = (await store.getProduct(BOOK_PRODUCT_ID))?.email_note ?? null;
+    } catch {
+      emailNote = null;
+    }
+  }
+  const message = bookDownloadEmail(downloadUrl, emailNote);
   const deliver =
     send ??
     (async (input) => {

@@ -181,7 +181,14 @@ export async function handleStripeWebhook(
       }
     }
     if (shopProductId === BOOK_PRODUCT_ID) {
-      return fulfillBookPurchase(env, request, session, event.type, deps.sendBookEmail);
+      return fulfillBookPurchase(
+        env,
+        request,
+        session,
+        event.type,
+        deps.sendBookEmail,
+        shopStoreFromEnv(env, deps.shopStore ?? overrides?.shopStore) ?? undefined,
+      );
     }
     return jsonResponse({ error: "shop_product_unknown" }, 400);
   }

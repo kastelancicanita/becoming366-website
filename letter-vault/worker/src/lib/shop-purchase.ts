@@ -1,8 +1,7 @@
 import type { Env } from "../env";
 import { getVaultEnvironment } from "../env";
 import { jsonResponse } from "./access-response";
-import { BOOK_SENDER } from "../email/templates/book-download";
-import { shopDownloadEmail } from "../email/templates/shop-download";
+import { SHOP_SENDER, shopDownloadEmail } from "../email/templates/shop-download";
 import { sendViaResend } from "../email/resend-client";
 import type { RetrievedCheckoutSession } from "./stripe-checkout-retrieve";
 import {
@@ -179,7 +178,7 @@ export async function fulfillShopPurchase(
       url: `${origin}/v1/shop/download?token=${encodeURIComponent(token)}`,
     });
   }
-  const message = shopDownloadEmail(product.name, links);
+  const message = shopDownloadEmail(product.name, links, product.email_note);
 
   const deliver =
     send ??
@@ -189,7 +188,7 @@ export async function fulfillShopPurchase(
     });
   const sent = await deliver({
     to: session.customer_email?.trim() ?? "",
-    from: BOOK_SENDER,
+    from: SHOP_SENDER,
     subject: message.subject,
     html: message.html,
     text: message.text,

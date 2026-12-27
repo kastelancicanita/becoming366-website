@@ -420,10 +420,11 @@ describe("book checkout stays off the Letter Vault path", () => {
     expect(letterCalls).toBe(0);
     expect(emails).toHaveLength(1);
     expect(emails[0].from).toBe(BOOK_SENDER);
-    expect(emails[0].from.startsWith("Becoming 366 <")).toBe(true);
-    expect(VAULT_SENDER.startsWith("The Letter Vault <")).toBe(true);
+    expect(emails[0].from).toBe("Anita at Becoming 366 <hello@becoming366.com>");
+    expect(VAULT_SENDER).toBe("The Letter Vault <letters@vault.becoming366.com>");
     expect(emails[0].text).toContain("142 pages");
     expect(emails[0].text).toContain("This download link works for 14 days.");
+    expect(emails[0].text.trim().endsWith("Anita, Becoming 366")).toBe(true);
     expect(emails[0].html).toContain("This download link works for 14 days.");
     expect(emails[0].html).toContain(">Download your book &amp; workbook</a>");
     expect(emails[0].text).toContain(BOOK_DOWNLOAD_BUTTON);

@@ -18,7 +18,7 @@ export async function sendViaResend(
     html: string;
     text: string;
     replyTo?: string;
-    /** Book mail only. Every other caller keeps The Letter Vault sender. */
+    /** Shop download mail only. Every other caller keeps The Letter Vault sender. */
     from?: string;
   },
 ): Promise<ResendSendResult> {

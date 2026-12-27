@@ -24,6 +24,7 @@ export type ShopProduct = {
   includes: string[];
   active: boolean;
   sort_order: number;
+  email_note: string | null;
 };
 
 /** Exact checkbox sentence. The Worker stores this text, not a browser paraphrase. */

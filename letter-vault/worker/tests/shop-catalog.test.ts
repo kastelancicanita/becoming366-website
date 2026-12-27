@@ -23,6 +23,15 @@ import { handleShopDownload } from "../src/routes/shop-download";
 import { handleShopProducts } from "../src/routes/shop-products";
 import { handleStripeWebhook } from "../src/routes/stripe-webhook";
 import { BOOK_SENDER } from "../src/email/templates/book-download";
+import { SHOP_EMAIL_SIGNOFF, SHOP_SENDER } from "../src/email/templates/shop-download";
+import { VAULT_SENDER } from "../src/email/resend-client";
+
+const BOOK_NOTE =
+  "Thank you for buying my book. It's the most personal thing I've made. Take your time with it, and use the workbook as you go. If something in it makes you stop and think, that's exactly where to stay a little longer.";
+const PLANNER_NOTE =
+  "Thank you for buying the planner. Start with the read-me, pick the format that suits you, and give Day 1 a go. It's undated on purpose, so if life gets in the way, you just turn the page and keep going.";
+const BUNDLE_NOTE =
+  "Thank you for getting both. My honest suggestion: read the first chapter of the book tonight, open the planner tomorrow morning. The book gives you the why, the planner gives you somewhere to actually do it.";
 
 const WEBHOOK_SECRET = "whsec_test_letter_vault_not_a_real_secret";
 const TEST_API_KEY = "sk_test_letter_vault_not_a_real_key";
@@ -54,6 +63,7 @@ function bookProduct(overrides: Partial<ShopProduct> = {}): ShopProduct {
     includes: [],
     active: true,
     sort_order: 10,
+    email_note: BOOK_NOTE,
     ...overrides,
   };
 }
@@ -173,6 +183,8 @@ describe("shop catalog", () => {
     expect(JSON.stringify(body)).not.toContain("stripe_price_id");
     expect(JSON.stringify(body)).not.toContain(BOOK_SANDBOX_PRICE_ID);
     expect(JSON.stringify(body)).not.toContain(BOOK_PDF_OBJECT_KEY);
+    expect(JSON.stringify(body)).not.toContain("email_note");
+    expect(JSON.stringify(body)).not.toContain(BOOK_NOTE);
   });
 
   it("creates checkout from the catalog price and keeps the book endpoint", async () => {
@@ -292,6 +304,7 @@ describe("shop catalog", () => {
         includes: ["planner_366_days_becoming_her", BOOK_PRODUCT_ID],
         active: true,
         sort_order: 30,
+        email_note: BUNDLE_NOTE,
       }),
     ]);
 
@@ -314,7 +327,10 @@ describe("shop catalog", () => {
         },
         sendBookEmail: async (input) => {
           emails.push(input.text);
+          expect(input.from).toBe(SHOP_SENDER);
           expect(input.from).toBe(BOOK_SENDER);
+          expect(input.from).not.toBe(VAULT_SENDER);
+          expect(input.subject).toBe("Your Planner and book is here");
           return { ok: true };
         },
       },
@@ -331,7 +347,11 @@ describe("shop catalog", () => {
     expect(emails[0]).toContain(SHOP_CONSENT_EMAIL_LINE);
     expect(emails[0]).toContain(SHOP_DOWNLOAD_HELP_LINE);
     expect(emails[0]).toContain("Your payment is confirmed.");
+    expect(emails[0]).toContain(BUNDLE_NOTE);
+    expect(emails[0].indexOf(BUNDLE_NOTE)).toBeGreaterThan(emails[0].indexOf("Your payment is confirmed."));
     expect(emails[0]).toContain("This download link works for 14 days.");
+    expect(emails[0]).toContain(SHOP_EMAIL_SIGNOFF);
+    expect(emails[0].trim().endsWith(SHOP_EMAIL_SIGNOFF)).toBe(true);
     expect(emails[0]).toContain("US Letter printable:");
     expect(emails[0]).toContain("A4 printable:");
     expect(emails[0]).toContain("Book and workbook PDF:");
@@ -398,6 +418,8 @@ describe("shop catalog", () => {
         sendBookEmail: async (input) => {
           text = input.text;
           html = input.html;
+          expect(input.from).toBe(SHOP_SENDER);
+          expect(input.subject).toBe("Your The Life You Haven't Lived Yet is here");
           return { ok: true };
         },
       },
@@ -405,8 +427,12 @@ describe("shop catalog", () => {
     expect(response.status).toBe(200);
     expect(store.orders).toHaveLength(1);
     expect(text).toContain("Your payment is confirmed.");
+    expect(text).toContain(BOOK_NOTE);
+    expect(text.indexOf(BOOK_NOTE)).toBeGreaterThan(text.indexOf("Your payment is confirmed."));
     expect(text).toContain(SHOP_CONSENT_EMAIL_LINE);
     expect(text).toContain(SHOP_DOWNLOAD_HELP_LINE);
+    expect(text).toContain("This download link works for 14 days.");
+    expect(text.trim().endsWith(SHOP_EMAIL_SIGNOFF)).toBe(true);
     expect(store.orders[0]?.consent_given).toBe(true);
     expect(text).toContain("Book and workbook PDF:");
     expect(text).toContain("/v1/shop/book/download?token=");
@@ -428,6 +454,7 @@ describe("shop catalog", () => {
           { key: "planner-ipad.pdf", label: "iPad / digital version" },
         ],
         active: true,
+        email_note: PLANNER_NOTE,
       }),
     ]);
     const payload = eventBody();
@@ -454,6 +481,7 @@ describe("shop catalog", () => {
       },
     );
     expect(response.status).toBe(200);
+    expect(text).toContain(PLANNER_NOTE);
     expect(text).toContain("US Letter printable:");
     expect(text).toContain("A4 printable:");
     expect(text).toContain("iPad / digital version:");

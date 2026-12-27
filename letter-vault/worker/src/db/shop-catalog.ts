@@ -61,6 +61,7 @@ function asProduct(row: Record<string, unknown> | null): ShopProduct | null {
     includes: asStringArray(row.includes),
     active: row.active === true,
     sort_order: typeof row.sort_order === "number" ? row.sort_order : 0,
+    email_note: typeof row.email_note === "string" ? row.email_note : null,
   };
 }
 
@@ -88,7 +89,7 @@ const ORDER_COLUMNS =
   "id, product_id, customer_email, stripe_session_id, amount_eur, status, consent_given, consent_text, consent_at";
 
 const PRODUCT_COLUMNS =
-  "id, name, short_description, price_eur, stripe_price_id, type, file_keys, includes, active, sort_order";
+  "id, name, short_description, price_eur, stripe_price_id, type, file_keys, includes, active, sort_order, email_note";
 
 export function createSupabaseShopCatalogStore(env: Env): ShopCatalogStore {
   const supabase = client(env);
