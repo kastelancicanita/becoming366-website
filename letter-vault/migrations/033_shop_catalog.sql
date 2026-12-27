@@ -79,6 +79,9 @@ create table if not exists public.orders (
   stripe_session_id text not null,
   amount_eur numeric(10, 2) not null,
   status text not null,
+  consent_given boolean not null,
+  consent_text text not null,
+  consent_at timestamptz not null,
   created_at timestamptz not null default now(),
   constraint orders_product_fk
     foreign key (product_id)
@@ -92,8 +95,40 @@ create table if not exists public.orders (
   constraint orders_amount_positive
     check (amount_eur > 0),
   constraint orders_email
-    check (customer_email like '%@%' and char_length(customer_email) <= 320)
+    check (customer_email like '%@%' and char_length(customer_email) <= 320),
+  constraint orders_consent_given
+    check (consent_given = true),
+  constraint orders_consent_text
+    check (consent_text = 'I want immediate access to the digital files and I understand that I lose my 14-day right of withdrawal once the download is available.')
 );
+
+-- Earlier copies of this migration created orders without consent columns.
+-- Adding the columns here lets a non-production re-run record consent.
+-- Empty tables only: NOT NULL is refused if a row already exists without these values.
+alter table public.orders add column if not exists consent_given boolean;
+alter table public.orders add column if not exists consent_text text;
+alter table public.orders add column if not exists consent_at timestamptz;
+alter table public.orders alter column consent_given set not null;
+alter table public.orders alter column consent_text set not null;
+alter table public.orders alter column consent_at set not null;
+
+do $$
+begin
+  alter table public.orders
+    add constraint orders_consent_given check (consent_given = true);
+exception
+  when duplicate_object then null;
+end $$;
+
+do $$
+begin
+  alter table public.orders
+    add constraint orders_consent_text check (
+      consent_text = 'I want immediate access to the digital files and I understand that I lose my 14-day right of withdrawal once the download is available.'
+    );
+exception
+  when duplicate_object then null;
+end $$;
 
 create index if not exists products_active_sort_idx
   on public.products (active, sort_order, id);

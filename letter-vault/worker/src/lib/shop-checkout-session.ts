@@ -4,6 +4,8 @@ import { BOOK_PRODUCT_ID } from "./book-product";
 import {
   checkoutPriceIdForProduct,
   readProductIdFromBody,
+  shopConsentAccepted,
+  shopConsentMetadata,
   shopUiBase,
   type ShopCatalogStore,
   type ShopProduct,
@@ -19,13 +21,14 @@ export type ShopCheckoutPrepareResult =
         | "shop_checkout_product_unknown"
         | "shop_checkout_product_inactive"
         | "shop_checkout_not_configured"
+        | "shop_checkout_consent_required"
         | "shop_catalog_unavailable";
     };
 
 function allowedCheckoutKeys(record: Record<string, unknown>, bookEndpoint: boolean): boolean {
   const allowed = bookEndpoint
-    ? new Set(["product", "product_id", "review_token"])
-    : new Set(["product", "product_id"]);
+    ? new Set(["product", "product_id", "review_token", "consent_given", "consent_text"])
+    : new Set(["product", "product_id", "consent_given", "consent_text"]);
   return Object.keys(record).every((key) => allowed.has(key));
 }
 
@@ -45,6 +48,9 @@ export async function prepareShopCheckoutSession(
   }
   if (record.review_token != null && typeof record.review_token !== "string") {
     return { ok: false, status: 400, reason: "shop_checkout_request_invalid" };
+  }
+  if (!shopConsentAccepted(body)) {
+    return { ok: false, status: 400, reason: "shop_checkout_consent_required" };
   }
   const productId = readProductIdFromBody(body);
   if (!productId) {
@@ -89,7 +95,7 @@ export async function prepareShopCheckoutSession(
       line_items: [{ price: priceId, quantity: 1 }],
       success_url: successPath,
       cancel_url: cancelPath,
-      metadata: { product: product.id },
+      metadata: { product: product.id, ...shopConsentMetadata() },
     },
   };
 }

@@ -15,8 +15,10 @@ import { BOOK_PDF_OBJECT_KEY } from "./book-product";
 import {
   filesForPurchase,
   fulfillmentPriceIdsForProduct,
+  SHOP_DIGITAL_CONSENT_TEXT,
   priceEurToCents,
   type ShopCatalogStore,
+  type ShopConsent,
   type ShopFile,
   type ShopProduct,
 } from "./shop-catalog";
@@ -76,6 +78,14 @@ function downloadName(fileKey: string): string {
   return fileKey.split("/").pop() || "download";
 }
 
+function consentFromSession(session: RetrievedCheckoutSession): ShopConsent | null {
+  if (session.metadata_consent_given !== "true") return null;
+  if (session.metadata_consent_text !== SHOP_DIGITAL_CONSENT_TEXT) return null;
+  const at = session.metadata_consent_at?.trim() ?? "";
+  if (!at || Number.isNaN(Date.parse(at))) return null;
+  return { consent_given: true, consent_text: SHOP_DIGITAL_CONSENT_TEXT, consent_at: at };
+}
+
 export async function fulfillShopPurchase(
   env: Env,
   request: Request,
@@ -107,6 +117,10 @@ export async function fulfillShopPurchase(
   })) {
     return jsonResponse({ error: "shop_payment_not_eligible" }, 400);
   }
+  const consent = consentFromSession(session);
+  if (!consent) {
+    return jsonResponse({ error: "shop_consent_missing" }, 400);
+  }
 
   const secret = bookDownloadSecret(env);
   if (!secret || session.created == null) {
@@ -120,6 +134,9 @@ export async function fulfillShopPurchase(
       customer_email: session.customer_email?.trim() ?? "",
       stripe_session_id: session.id,
       amount_eur: amountCents / 100,
+      consent_given: consent.consent_given,
+      consent_text: consent.consent_text,
+      consent_at: consent.consent_at,
     });
   } catch {
     return jsonResponse({ error: "shop_order_unrecorded" }, 500);

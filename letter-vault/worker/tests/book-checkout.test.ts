@@ -8,6 +8,7 @@ import { BOOK_DOWNLOAD_BUTTON, BOOK_SENDER } from "../src/email/templates/book-d
 import { sendViaResend, VAULT_SENDER } from "../src/email/resend-client";
 import { BOOK_PRODUCT_ID, BOOK_SANDBOX_PRICE_ID } from "../src/lib/book-product";
 import { prepareBookCheckoutSession } from "../src/lib/book-checkout-session";
+import { SHOP_DIGITAL_CONSENT_TEXT } from "../src/lib/shop-catalog";
 import { prepareStripeCheckoutSession } from "../src/lib/stripe-checkout-session";
 import type { RetrievedCheckoutSession } from "../src/lib/stripe-checkout-retrieve";
 import { handleBookCheckout } from "../src/routes/book-checkout";
@@ -136,21 +137,28 @@ describe("book checkout stays off the Letter Vault path", () => {
     });
     expect(withPrice.ok).toBe(false);
     if (!withPrice.ok) expect(withPrice.reason).toBe("book_checkout_request_invalid");
+
+    const withoutConsent = prepareBookCheckoutSession(env, "staging", { product: BOOK_PRODUCT_ID });
+    expect(withoutConsent.ok).toBe(false);
+    if (!withoutConsent.ok) expect(withoutConsent.reason).toBe("book_checkout_request_invalid");
   });
 
   it("uses the sandbox price only outside production", () => {
-    const prepared = prepareBookCheckoutSession(stagingEnv(), "staging", { product: BOOK_PRODUCT_ID });
+    const prepared = prepareBookCheckoutSession(stagingEnv(), "staging", { product: BOOK_PRODUCT_ID, consent_given: true, consent_text: SHOP_DIGITAL_CONSENT_TEXT });
     expect(prepared.ok).toBe(true);
     if (!prepared.ok) return;
     expect(prepared.params.line_items).toEqual([{ price: BOOK_SANDBOX_PRICE_ID, quantity: 1 }]);
-    expect(prepared.params.metadata).toEqual({ product: BOOK_PRODUCT_ID });
+    expect(prepared.params.metadata?.product).toBe(BOOK_PRODUCT_ID);
+    expect(prepared.params.metadata?.consent_given).toBe("true");
+    expect(prepared.params.metadata?.consent_text).toBe(SHOP_DIGITAL_CONSENT_TEXT);
+    expect(String(prepared.params.metadata?.consent_at ?? "")).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(prepared.params.success_url).toBe(
       "https://preview.example/shop/the-life-you-havent-lived-yet.html?checkout=success",
     );
     const bookPage = prepareBookCheckoutSession(
       stagingEnv({ BOOK_UI_BASE_URL: "https://book-sandbox.example" }),
       "staging",
-      { product: BOOK_PRODUCT_ID },
+      { product: BOOK_PRODUCT_ID, consent_given: true, consent_text: SHOP_DIGITAL_CONSENT_TEXT },
     );
     expect(bookPage.ok).toBe(true);
     if (bookPage.ok) {
@@ -164,7 +172,7 @@ describe("book checkout stays off the Letter Vault path", () => {
     const production = prepareBookCheckoutSession(
       stagingEnv({ VAULT_ENV: "production", STRIPE_SECRET_KEY: "sk_live_letter_vault_not_a_real_key" }),
       "production",
-      { product: BOOK_PRODUCT_ID },
+      { product: BOOK_PRODUCT_ID, consent_given: true, consent_text: SHOP_DIGITAL_CONSENT_TEXT },
     );
     expect(production.ok).toBe(false);
     if (!production.ok) expect(production.reason).toBe("book_checkout_not_configured");
@@ -178,7 +186,7 @@ describe("book checkout stays off the Letter Vault path", () => {
         LETTER_VAULT_UI_BASE_URL: "https://becoming366.com",
       }),
       "production",
-      { product: BOOK_PRODUCT_ID },
+      { product: BOOK_PRODUCT_ID, consent_given: true, consent_text: SHOP_DIGITAL_CONSENT_TEXT },
     );
     expect(explicitOff.ok).toBe(false);
     if (!explicitOff.ok) expect(explicitOff.reason).toBe("book_checkout_not_configured");
@@ -193,7 +201,7 @@ describe("book checkout stays off the Letter Vault path", () => {
         LETTER_VAULT_UI_BASE_URL: "https://becoming366.com",
       }),
       "production",
-      { product: BOOK_PRODUCT_ID, review_token: "review-token-for-test-only" },
+      { product: BOOK_PRODUCT_ID, review_token: "review-token-for-test-only", consent_given: true, consent_text: SHOP_DIGITAL_CONSENT_TEXT },
     );
     expect(retiredReviewLink.ok).toBe(false);
     if (!retiredReviewLink.ok) expect(retiredReviewLink.reason).toBe("book_checkout_not_configured");
@@ -207,7 +215,7 @@ describe("book checkout stays off the Letter Vault path", () => {
         LETTER_VAULT_UI_BASE_URL: "https://becoming366.com",
       }),
       "production",
-      { product: BOOK_PRODUCT_ID, review_token: "wrong" },
+      { product: BOOK_PRODUCT_ID, review_token: "wrong", consent_given: true, consent_text: SHOP_DIGITAL_CONSENT_TEXT },
     );
     expect(wrongReview.ok).toBe(false);
 
@@ -219,7 +227,7 @@ describe("book checkout stays off the Letter Vault path", () => {
         LETTER_VAULT_UI_BASE_URL: "https://becoming366.com",
       }),
       "production",
-      { product: BOOK_PRODUCT_ID },
+      { product: BOOK_PRODUCT_ID, consent_given: true, consent_text: SHOP_DIGITAL_CONSENT_TEXT },
     );
     expect(livePriceHeld.ok).toBe(false);
     if (!livePriceHeld.ok) expect(livePriceHeld.reason).toBe("book_checkout_not_configured");
@@ -232,7 +240,7 @@ describe("book checkout stays off the Letter Vault path", () => {
         LETTER_VAULT_UI_BASE_URL: "https://becoming366.com",
       }),
       "production",
-      { product: BOOK_PRODUCT_ID },
+      { product: BOOK_PRODUCT_ID, consent_given: true, consent_text: SHOP_DIGITAL_CONSENT_TEXT },
     );
     expect(armedWithSandboxPrice.ok).toBe(false);
 
@@ -245,7 +253,7 @@ describe("book checkout stays off the Letter Vault path", () => {
         LETTER_VAULT_UI_BASE_URL: "https://becoming366.com",
       }),
       "production",
-      { product: BOOK_PRODUCT_ID },
+      { product: BOOK_PRODUCT_ID, consent_given: true, consent_text: SHOP_DIGITAL_CONSENT_TEXT },
     );
     expect(liveReady.ok).toBe(true);
     if (liveReady.ok) {
@@ -370,7 +378,7 @@ describe("book checkout stays off the Letter Vault path", () => {
     const response = await handleBookCheckout(
       new Request("https://api.example/v1/shop/book/checkout", {
         method: "POST",
-        body: JSON.stringify({ product: BOOK_PRODUCT_ID }),
+        body: JSON.stringify({ product: BOOK_PRODUCT_ID, consent_given: true, consent_text: SHOP_DIGITAL_CONSENT_TEXT }),
       }),
       stagingEnv(),
       {

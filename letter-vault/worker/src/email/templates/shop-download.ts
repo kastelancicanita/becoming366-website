@@ -1,3 +1,4 @@
+import { SHOP_CONSENT_EMAIL_LINE } from "../../lib/shop-catalog";
 import { BOOK_SENDER } from "./book-download";
 
 export { BOOK_SENDER as SHOP_SENDER };
@@ -27,11 +28,13 @@ export function shopDownloadEmail(
     productName,
     "",
     "This download link works for 14 days.",
+    SHOP_CONSENT_EMAIL_LINE,
   ];
   const htmlParts = [
     "<p>Your payment is confirmed.</p>",
     `<p>${escapeHtml(productName)}</p>`,
     "<p>This download link works for 14 days.</p>",
+    `<p>${SHOP_CONSENT_EMAIL_LINE}</p>`,
   ];
   for (const link of links) {
     textLines.push(`${link.label}:`);

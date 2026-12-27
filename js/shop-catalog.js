@@ -1,4 +1,6 @@
 (function () {
+  var CONSENT_TEXT =
+    "I want immediate access to the digital files and I understand that I lose my 14-day right of withdrawal once the download is available.";
   var catalog = document.getElementById("shop-catalog");
   var status = document.getElementById("shop-catalog-status");
   if (!catalog) return;
@@ -26,13 +28,18 @@
     return "€" + amount.toFixed(2);
   }
 
-  function startCheckout(productId, button) {
-    if (button) button.disabled = true;
+  function startCheckout(productId, button, box) {
+    if (!box.checked) return;
+    button.disabled = true;
     if (status) status.textContent = "Opening checkout…";
     fetch(api + "/v1/shop/checkout", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ product_id: productId }),
+      body: JSON.stringify({
+        product_id: productId,
+        consent_given: true,
+        consent_text: CONSENT_TEXT,
+      }),
     })
       .then(function (response) {
         return response.json().then(function (data) {
@@ -42,14 +49,14 @@
       .then(function (result) {
         if (!result.ok || !result.data || typeof result.data.url !== "string") {
           if (status) status.textContent = "Checkout could not start. Nothing was charged.";
-          if (button) button.disabled = false;
+          button.disabled = !box.checked;
           return;
         }
         window.location.href = result.data.url;
       })
       .catch(function () {
         if (status) status.textContent = "Checkout could not start. Nothing was charged.";
-        if (button) button.disabled = false;
+        button.disabled = !box.checked;
       });
   }
 
@@ -77,18 +84,32 @@
     description.className = "home-featured-copy";
     description.textContent = product.short_description || "After payment, the download link arrives by email.";
 
+    var consent = document.createElement("label");
+    consent.className = "shop-consent";
+    var box = document.createElement("input");
+    box.type = "checkbox";
+    var sentence = document.createElement("span");
+    sentence.textContent = CONSENT_TEXT;
+    consent.appendChild(box);
+    consent.appendChild(sentence);
+
     var buy = document.createElement("button");
     buy.type = "button";
     buy.className = "btn btn-primary";
     buy.textContent = "Buy";
+    buy.disabled = true;
+    box.addEventListener("change", function () {
+      buy.disabled = !box.checked;
+    });
     buy.addEventListener("click", function () {
-      startCheckout(product.id, buy);
+      startCheckout(product.id, buy, box);
     });
 
     copy.appendChild(label);
     copy.appendChild(title);
     copy.appendChild(price);
     copy.appendChild(description);
+    copy.appendChild(consent);
     copy.appendChild(buy);
 
     if (product.id === "life_you_havent_lived_yet") {

@@ -2,7 +2,19 @@ import { describe, expect, it } from "vitest";
 import Stripe from "stripe";
 import type { Env } from "../src/env";
 import { BOOK_PRODUCT_ID, BOOK_SANDBOX_PRICE_ID, BOOK_PDF_OBJECT_KEY } from "../src/lib/book-product";
-import type { ShopCatalogStore, ShopOrder, ShopProduct } from "../src/lib/shop-catalog";
+import {
+  SHOP_CONSENT_EMAIL_LINE,
+  SHOP_DIGITAL_CONSENT_TEXT,
+  type ShopCatalogStore,
+  type ShopOrder,
+  type ShopProduct,
+} from "../src/lib/shop-catalog";
+
+const CONSENT = {
+  consent_given: true,
+  consent_text: SHOP_DIGITAL_CONSENT_TEXT,
+};
+const CONSENT_AT = "2026-12-27T12:00:00.000Z";
 import type { RetrievedCheckoutSession } from "../src/lib/stripe-checkout-retrieve";
 import { handleBookCheckout } from "../src/routes/book-checkout";
 import { handleShopCheckout } from "../src/routes/shop-checkout";
@@ -104,6 +116,9 @@ function paidSession(productId: string, priceId: string, amount: number, overrid
     locale: "en",
     metadata_ui_locale: null,
     metadata_product: productId,
+    metadata_consent_given: "true",
+    metadata_consent_text: SHOP_DIGITAL_CONSENT_TEXT,
+    metadata_consent_at: CONSENT_AT,
     created: CREATED,
     ...overrides,
   };
@@ -183,7 +198,7 @@ describe("shop catalog", () => {
     const inactive = await handleShopCheckout(
       new Request("https://api.example/v1/shop/checkout", {
         method: "POST",
-        body: JSON.stringify({ product_id: "planner_366_days_becoming_her" }),
+        body: JSON.stringify({ product_id: "planner_366_days_becoming_her", ...CONSENT }),
       }),
       stagingEnv(),
       { shopStore: store, createSession: async () => ({ url: "https://checkout.stripe.com/c/pay/cs_test_no" }) },
@@ -193,25 +208,39 @@ describe("shop catalog", () => {
     const withPrice = await handleShopCheckout(
       new Request("https://api.example/v1/shop/checkout", {
         method: "POST",
-        body: JSON.stringify({ product_id: "daily_reminders_366", price: "price_TestDailyReminders01" }),
+        body: JSON.stringify({ product_id: "daily_reminders_366", price: "price_TestDailyReminders01", ...CONSENT }),
       }),
       stagingEnv(),
       { shopStore: store },
     );
     expect(withPrice.status).toBe(400);
 
+    const withoutConsent = await handleShopCheckout(
+      new Request("https://api.example/v1/shop/checkout", {
+        method: "POST",
+        body: JSON.stringify({ product_id: "daily_reminders_366" }),
+      }),
+      stagingEnv(),
+      { shopStore: store },
+    );
+    expect(withoutConsent.status).toBe(400);
+    expect(await withoutConsent.json()).toEqual({ error: "shop_checkout_consent_required" });
+
     let usedPrice = "";
     const created = await handleShopCheckout(
       new Request("https://api.example/v1/shop/checkout", {
         method: "POST",
-        body: JSON.stringify({ product_id: "daily_reminders_366" }),
+        body: JSON.stringify({ product_id: "daily_reminders_366", ...CONSENT }),
       }),
       stagingEnv(),
       {
         shopStore: store,
         createSession: async (params) => {
           usedPrice = String((params.line_items?.[0] as { price?: string }).price ?? "");
-          expect(params.metadata).toEqual({ product: "daily_reminders_366" });
+          expect(params.metadata?.product).toBe("daily_reminders_366");
+          expect(params.metadata?.consent_given).toBe("true");
+          expect(params.metadata?.consent_text).toBe(SHOP_DIGITAL_CONSENT_TEXT);
+          expect(String(params.metadata?.consent_at ?? "")).toMatch(/^\d{4}-\d{2}-\d{2}T/);
           return { url: "https://checkout.stripe.com/c/pay/cs_test_shop" };
         },
       },
@@ -223,7 +252,7 @@ describe("shop catalog", () => {
     const book = await handleBookCheckout(
       new Request("https://api.example/v1/shop/book/checkout", {
         method: "POST",
-        body: JSON.stringify({ product: BOOK_PRODUCT_ID }),
+        body: JSON.stringify({ product: BOOK_PRODUCT_ID, ...CONSENT }),
       }),
       stagingEnv(),
       {
@@ -294,7 +323,11 @@ describe("shop catalog", () => {
     expect(store.orders).toHaveLength(1);
     expect(store.orders[0]?.status).toBe("fulfilled");
     expect(store.orders[0]?.product_id).toBe("bundle_planner_book");
+    expect(store.orders[0]?.consent_given).toBe(true);
+    expect(store.orders[0]?.consent_text).toBe(SHOP_DIGITAL_CONSENT_TEXT);
+    expect(store.orders[0]?.consent_at).toBe(CONSENT_AT);
     expect(emails).toHaveLength(1);
+    expect(emails[0]).toContain(SHOP_CONSENT_EMAIL_LINE);
     expect(emails[0]).toContain("Your payment is confirmed.");
     expect(emails[0]).toContain("This download link works for 14 days.");
     expect(emails[0]).toContain("US Letter printable:");
@@ -370,6 +403,8 @@ describe("shop catalog", () => {
     expect(response.status).toBe(200);
     expect(store.orders).toHaveLength(1);
     expect(text).toContain("Your payment is confirmed.");
+    expect(text).toContain(SHOP_CONSENT_EMAIL_LINE);
+    expect(store.orders[0]?.consent_given).toBe(true);
     expect(text).toContain("Book and workbook PDF:");
     expect(text).toContain("/v1/shop/book/download?token=");
     expect(text).not.toContain("/v1/shop/download?token=");

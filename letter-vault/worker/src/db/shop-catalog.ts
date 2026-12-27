@@ -70,6 +70,7 @@ function asOrder(row: Record<string, unknown> | null): ShopOrder | null {
   if (row.status !== "paid" && row.status !== "fulfilled") return null;
   const amount = asNumber(row.amount_eur);
   if (amount == null) return null;
+  if (typeof row.consent_text !== "string" || typeof row.consent_at !== "string") return null;
   return {
     id: row.id,
     product_id: row.product_id,
@@ -77,8 +78,14 @@ function asOrder(row: Record<string, unknown> | null): ShopOrder | null {
     stripe_session_id: row.stripe_session_id,
     amount_eur: amount,
     status: row.status as ShopOrderStatus,
+    consent_given: row.consent_given === true,
+    consent_text: row.consent_text,
+    consent_at: row.consent_at,
   };
 }
+
+const ORDER_COLUMNS =
+  "id, product_id, customer_email, stripe_session_id, amount_eur, status, consent_given, consent_text, consent_at";
 
 const PRODUCT_COLUMNS =
   "id, name, short_description, price_eur, stripe_price_id, type, file_keys, includes, active, sort_order";
@@ -110,7 +117,7 @@ export function createSupabaseShopCatalogStore(env: Env): ShopCatalogStore {
     async getOrderBySession(sessionId: string) {
       const { data, error } = await supabase
         .from("orders")
-        .select("id, product_id, customer_email, stripe_session_id, amount_eur, status")
+        .select(ORDER_COLUMNS)
         .eq("stripe_session_id", sessionId)
         .maybeSingle();
       if (error) throw new Error("shop_catalog_unavailable");
@@ -127,8 +134,11 @@ export function createSupabaseShopCatalogStore(env: Env): ShopCatalogStore {
           stripe_session_id: order.stripe_session_id,
           amount_eur: order.amount_eur,
           status: "paid",
+          consent_given: order.consent_given,
+          consent_text: order.consent_text,
+          consent_at: order.consent_at,
         })
-        .select("id, product_id, customer_email, stripe_session_id, amount_eur, status")
+        .select(ORDER_COLUMNS)
         .maybeSingle();
       if (error) {
         const raced = await this.getOrderBySession(order.stripe_session_id);

@@ -6,9 +6,9 @@
 (function (root) {
   "use strict";
   root.LV_SITE_PRIVACY_BODY_HR = `
-    <p class="legal-updated"><strong>Posljednje ažuriranje: 5. prosinca 2026.</strong></p>
+    <p class="legal-updated"><strong>Posljednje ažuriranje: 27. prosinca 2026.</strong></p>
 
-    <p>Vaša privatnost nam je važna. Ova Politika privatnosti objašnjava kako se osobni podaci prikupljaju, koriste i štite kada posjećujete Becoming 366, pretplatite se na The Becoming Letter ili na drugi način koristite ovu web-stranicu.</p>
+    <p>Vaša privatnost nam je važna. Ova Politika privatnosti objašnjava kako se osobni podaci prikupljaju, koriste i štite kada posjećujete Becoming 366, pretplatite se na The Becoming Letter, zatražite besplatnu vježbu, kupite digitalni proizvod u trgovini ili na drugi način koristite ovu web-stranicu.</p>
 
     <p>Becoming 366 brend je kojim upravlja:</p>
     <p><strong>A DIGITAL, obrt za usluge i izdavaštvo, vl. Anita Kaštelančić</strong><br>
@@ -25,6 +25,13 @@
     <p><strong>Podaci za newsletter</strong></p>
     <p>Ako se pretplatite na The Becoming Letter, prikupljamo vašu e-mail adresu.</p>
     <p>Za prijavu na newsletter koristi se postupak dvostruke potvrde (<em>double opt-in</em>). To znači da nakon unosa e-mail adrese možete biti zamoljeni da potvrdite pretplatu putem e-maila za potvrdu prije nego što ona postane aktivna.</p>
+
+    <p><strong>Obrazac za besplatnu vježbu</strong></p>
+    <p>Stranica besplatne vježbe na becoming366.com traži vašu e-mail adresu kako bismo vam poslali vježbu. Obrazac obrađuje MailerLite. Nakon slanja stranica nudi i preuzimanje PDF-a vježbe. Obrazac navodi da ćete vježbu dobiti e-mailom, uz povremene bilješke Becominga. Od tih se bilješki možete odjaviti u bilo kojem trenutku.</p>
+
+    <p><strong>Narudžbe iz trgovine</strong></p>
+    <p>Ako digitalni proizvod kupite izravno na becoming366.com, uključujući knjigu, drugi proizvod ili paket, obrađujemo e-mail adresu korištenu za kupnju, proizvod, plaćeni iznos, identifikator Stripe Checkout Session, status narudžbe i zapis o vašoj privoli za digitalni sadržaj: je li privola dana, točnu rečenicu privole i vrijeme privole.</p>
+    <p>Ne pohranjujemo pune brojeve platnih kartica. Plaćanje obrađuje Stripe. Nakon plaćanja Resend šalje e-mail s preuzimanjem. Zapisi narudžbi pohranjuju se u Supabaseu. Kupljene datoteke ostaju u privatnoj pohrani Cloudflare R2 i isporučuju se putem potpisanih poveznica za preuzimanje.</p>
 
     <p><strong>Tehnički podaci</strong></p>
     <p>Kada posjetite web-stranicu, određeni tehnički podaci mogu se automatski obrađivati putem naše web-infrastrukture i pružatelja usluga. To može uključivati:</p>
@@ -50,6 +57,8 @@
       <li>upravljanje pretplatama na The Becoming Letter;</li>
       <li>slanje newslettera, poruka dobrodošlice, novosti iz rubrike Journal i drugih sadržaja koje ste odlučili primati;</li>
       <li>obrada potvrda pretplate i zahtjeva za odjavu;</li>
+      <li>isporuka besplatne vježbe i, gdje ste se složili, povremenih bilješki Becominga;</li>
+      <li>naplata narudžbe iz trgovine, evidentiranje narudžbe i privole dane pri naplati te slanje poveznica za preuzimanje;</li>
       <li>rad, održavanje i pružanje web-stranice Becoming 366;</li>
       <li>održavanje sigurnosti, integriteta i tehničkih performansi web-stranice;</li>
       <li>razumijevanje zbirnih podataka o korištenju web-stranice, poput posjeta, pregleda stranica i izvora dolazaka, putem analitike koja vodi računa o privatnosti;</li>
@@ -65,6 +74,7 @@
 
     <p><strong>Privola</strong></p>
     <p>Kada se pretplatite na The Becoming Letter, vašu e-mail adresu obrađujemo na temelju vaše privole.</p>
+    <p>Kada pošaljete obrazac za besplatnu vježbu, vašu e-mail adresu obrađujemo kako bismo poslali vježbu i, kako obrazac navodi, povremene bilješke Becominga. Od tih se bilješki možete odjaviti u bilo kojem trenutku.</p>
     <p>Privolu možete povući u bilo kojem trenutku putem poveznice za odjavu u našim e-mailovima ili kontaktiranjem na <strong><a href="mailto:hello@becoming366.com">hello@becoming366.com</a></strong>.</p>
     <p>Povlačenje privole ne utječe na zakonitost obrade provedene prije njezina povlačenja.</p>
 
@@ -74,6 +84,9 @@
 
     <p><strong>Zakonske obveze</strong></p>
     <p>Podatke možemo obrađivati ili čuvati kada je to potrebno radi ispunjavanja zakonskih obveza koje se na nas primjenjuju.</p>
+
+    <p><strong>Ugovor</strong></p>
+    <p>Kada kupite digitalni proizvod u trgovini na becoming366.com, podatke o narudžbi opisane gore obrađujemo jer su potrebni za izvršenje ugovora o kupnji: naplatu, evidentiranje narudžbe i privole te isporuku preuzimanja.</p>
 
     <h2>4. The Becoming Letter i MailerLite</h2>
     <p>Za upravljanje newsletterom The Becoming Letter koristimo MailerLite, pružatelja usluge e-mail marketinga.</p>
@@ -87,6 +100,7 @@
     </ul>
     <p>MailerLite u vezi s tim aktivnostima djeluje kao pružatelj usluge i obrađuje osobne podatke u skladu sa svojim primjenjivim pravilima privatnosti i uvjetima obrade podataka.</p>
     <p>Za pregledavanje web-stranice Becoming 366 nije potrebna pretplata na The Becoming Letter.</p>
+    <p>Obrazac za besplatnu vježbu također koristi MailerLite. E-mail adresa koju tamo unesete može se obrađivati putem MailerLitea kako bi se vježba poslala i kako bi se mogle upravljati povremene bilješke Becominga, uključujući zahtjeve za odjavu.</p>
 
     <h2>5. Cloudflare</h2>
     <p>Becoming 366 koristi Cloudflare za web-infrastrukturu, isporuku sadržaja, DNS i usluge povezane sa sigurnošću.</p>
@@ -100,7 +114,8 @@
     <p>Proizvodi brenda Becoming 366 mogu se kupiti putem različitih prodajnih kanala, ovisno o proizvodu.</p>
     <p>Neki proizvodi nude se putem Etsyja. Becoming 366 može sadržavati poveznice na te proizvode. Ako slijedite poveznicu s Becoming 366 na Etsy, napuštate našu web-stranicu i koristite Etsy kao zasebnu platformu. Podaci koje dostavite Etsyju, uključujući podatke povezane s kupnjom i plaćanjem, obrađuju se u skladu s Etsyjevim uvjetima i pravilima privatnosti.</p>
     <p>The Letter Vault može se kupiti izravno na becoming366.com. Izravna naplata proizvoda The Letter Vault obrađuje se putem Stripea (Stripe Checkout). Stripe obrađuje podatke o plaćanju kao neovisni pružatelj platnih usluga, u skladu sa svojim uvjetima i pravilima privatnosti.</p>
-    <p>Becoming 366 na ovoj web-stranici ne pohranjuje pune brojeve platnih kartica. Podatke o karticama unesene tijekom izravne kupnje proizvoda The Letter Vault prikuplja i obrađuje Stripe. Podatke o karticama za kupnje putem Etsyja obrađuje Etsy.</p>
+    <p>Digitalni proizvodi iz trgovine također se mogu kupiti izravno na becoming366.com. Naplata u trgovini obrađuje se putem Stripea. Stripe obrađuje podatke o plaćanju kao neovisni pružatelj platnih usluga, u skladu sa svojim uvjetima i pravilima privatnosti. Nakon plaćene narudžbe iz trgovine Resend šalje e-mail s preuzimanjem na e-mail adresu kupnje. Zapisi narudžbi, uključujući e-mail adresu, proizvod, iznos, identifikator Stripe sesije i zapis o privoli, pohranjuju se u Supabaseu. Digitalne datoteke pohranjuju se u privatnoj pohrani Cloudflare R2 i nisu javne. Poveznice za preuzimanje potpisane su i istječu nakon 14 dana.</p>
+    <p>Becoming 366 na ovoj web-stranici ne pohranjuje pune brojeve platnih kartica. Podatke o karticama unesene tijekom izravne kupnje proizvoda The Letter Vault i izravne kupnje u trgovini prikuplja i obrađuje Stripe. Podatke o karticama za kupnje putem Etsyja obrađuje Etsy.</p>
     <p>Način na koji The Letter Vault obrađuje osobne podatke kupaca i podatke povezane s pismima opisan je u dokumentu <a href="letter-vault/privacy-safety/" data-lv-lang-href>„The Letter Vault – Privatnost i sigurnost”</a>.</p>
 
     <h2>7. Ostale vanjske poveznice</h2>
@@ -112,6 +127,7 @@
     <p>Osobne podatke čuvamo samo onoliko dugo koliko je razumno potrebno za svrhu u koju su prikupljeni i koliko zahtijeva primjenjivi zakon.</p>
     <p>Ako se pretplatite na The Becoming Letter, vaši podaci o pretplati u pravilu se čuvaju dok je pretplata aktivna.</p>
     <p>Ako se odjavite ili povučete privolu, prestat ćemo koristiti vašu e-mail adresu za slanje marketinških poruka. Ograničeni podaci mogu se zadržati kada je to potrebno radi evidentiranja zahtjeva za odjavu, dokazivanja usklađenosti sa zakonom, rješavanja sporova ili postavljanja, ostvarivanja ili obrane pravnih zahtjeva.</p>
+    <p>Zapisi narudžbi iz trgovine, uključujući e-mail kupnje, podatke o narudžbi i zapis o privoli, čuvaju se koliko je potrebno za isporuku kupnje, rješavanje oštećene ili nedostajuće datoteke, obradu povrata kada je dužan, vođenje poslovnih evidencija i ispunjavanje zakonskih obveza. Zatim se brišu ili se s njima postupa kako zahtijeva primjenjivi zakon.</p>
     <p>Tehnički i sigurnosni podaci koje obrađuju naši pružatelji usluga mogu se čuvati u skladu s njihovim rokovima čuvanja i našim legitimnim operativnim i sigurnosnim potrebama.</p>
     <p>Kada osobni podaci više nisu potrebni za odgovarajuću svrhu i ne postoji zakonski razlog za njihovo zadržavanje, bit će izbrisani ili će se s njima postupiti na drugi odgovarajući način.</p>
 
@@ -154,6 +170,8 @@
     <p>Davanje e-mail adrese za The Becoming Letter dobrovoljno je.</p>
     <p>Ne morate dati svoju e-mail adresu kako biste pregledavali web-stranicu ili čitali Journal.</p>
     <p>Ako odlučite ne dati e-mail adresu, jednostavno se nećete moći pretplatiti na The Becoming Letter niti primati e-mail sadržaje namijenjene pretplatnicima.</p>
+    <p>Besplatna vježba također treba e-mail adresu. Bez nje obrazac ne može poslati vježbu.</p>
+    <p>Kupnja u trgovini treba e-mail adresu korištenu pri naplati kako bi se preuzimanje moglo poslati i narudžba evidentirati. Bez nje kupnja se ne može dovršiti i isporučiti.</p>
 
     <h2>14. Automatizirano donošenje odluka</h2>
     <p>Becoming 366 trenutačno ne koristi osobne podatke prikupljene putem ove web-stranice za donošenje odluka o vama koje se temelje isključivo na automatiziranoj obradi i proizvode pravne učinke ili na sličan način značajno utječu na vas.</p>

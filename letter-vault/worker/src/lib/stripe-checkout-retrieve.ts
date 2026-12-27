@@ -21,6 +21,10 @@ export type RetrievedCheckoutSession = {
   metadata_ui_locale: string | null;
   /** Shop product id from session metadata. Absent for Letter Vault checkout. */
   metadata_product?: string | null;
+  /** Shop digital-content consent copied from checkout metadata. */
+  metadata_consent_given?: string | null;
+  metadata_consent_text?: string | null;
+  metadata_consent_at?: string | null;
   /** Checkout Session created time, unix seconds. Used to keep book download links stable. */
   created?: number | null;
   /** Server-written partner code. Absent when the pilot is off or the buyer declined. */
@@ -57,6 +61,18 @@ export async function retrieveStripeCheckoutSession(
     typeof meta.product === "string" && meta.product.trim() !== ""
       ? meta.product.trim()
       : null;
+  const metaConsentGiven =
+    typeof meta.consent_given === "string" && meta.consent_given.trim() !== ""
+      ? meta.consent_given.trim()
+      : null;
+  const metaConsentText =
+    typeof meta.consent_text === "string" && meta.consent_text.trim() !== ""
+      ? meta.consent_text.trim()
+      : null;
+  const metaConsentAt =
+    typeof meta.consent_at === "string" && meta.consent_at.trim() !== ""
+      ? meta.consent_at.trim()
+      : null;
   const affiliateCode =
     typeof meta.affiliate_code === "string" && meta.affiliate_code.trim() !== ""
       ? meta.affiliate_code.trim().toLowerCase()
@@ -84,6 +100,9 @@ export async function retrieveStripeCheckoutSession(
     locale: typeof session.locale === "string" ? session.locale : null,
     metadata_ui_locale: metaUi,
     metadata_product: metaProduct,
+    metadata_consent_given: metaConsentGiven,
+    metadata_consent_text: metaConsentText,
+    metadata_consent_at: metaConsentAt,
     created: typeof session.created === "number" ? session.created : null,
     metadata_affiliate_code: affiliateCode,
     amount_tax: typeof reportedTax === "number" ? reportedTax : null,

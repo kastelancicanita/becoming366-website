@@ -26,6 +26,35 @@ export type ShopProduct = {
   sort_order: number;
 };
 
+/** Exact checkbox sentence. The Worker stores this text, not a browser paraphrase. */
+export const SHOP_DIGITAL_CONSENT_TEXT =
+  "I want immediate access to the digital files and I understand that I lose my 14-day right of withdrawal once the download is available.";
+
+/** One line in the download email that confirms the recorded consent. */
+export const SHOP_CONSENT_EMAIL_LINE =
+  "You asked for immediate access to the digital files and confirmed that you lose your 14-day right of withdrawal once the download is available.";
+
+export type ShopConsent = {
+  consent_given: true;
+  consent_text: string;
+  consent_at: string;
+};
+
+/** Browser must send the exact sentence and consent_given true. The Worker stamps consent_at. */
+export function shopConsentAccepted(body: unknown): boolean {
+  if (body == null || typeof body !== "object" || Array.isArray(body)) return false;
+  const record = body as Record<string, unknown>;
+  return record.consent_given === true && record.consent_text === SHOP_DIGITAL_CONSENT_TEXT;
+}
+
+export function shopConsentMetadata(now = new Date()): Record<string, string> {
+  return {
+    consent_given: "true",
+    consent_text: SHOP_DIGITAL_CONSENT_TEXT,
+    consent_at: now.toISOString(),
+  };
+}
+
 export type ShopOrderStatus = "paid" | "fulfilled";
 
 export type ShopOrder = {
@@ -35,6 +64,9 @@ export type ShopOrder = {
   stripe_session_id: string;
   amount_eur: number;
   status: ShopOrderStatus;
+  consent_given: boolean;
+  consent_text: string;
+  consent_at: string;
 };
 
 export type ShopCatalogStore = {
@@ -46,6 +78,9 @@ export type ShopCatalogStore = {
     customer_email: string;
     stripe_session_id: string;
     amount_eur: number;
+    consent_given: boolean;
+    consent_text: string;
+    consent_at: string;
   }): Promise<ShopOrder>;
   markOrderFulfilled(sessionId: string): Promise<void>;
 };
