@@ -1,0 +1,365 @@
+import { describe, expect, it } from "vitest";
+import Stripe from "stripe";
+import type { Env } from "../src/env";
+import { BOOK_PRODUCT_ID, BOOK_SANDBOX_PRICE_ID, BOOK_PDF_OBJECT_KEY } from "../src/lib/book-product";
+import type { ShopCatalogStore, ShopOrder, ShopProduct } from "../src/lib/shop-catalog";
+import type { RetrievedCheckoutSession } from "../src/lib/stripe-checkout-retrieve";
+import { handleBookCheckout } from "../src/routes/book-checkout";
+import { handleShopCheckout } from "../src/routes/shop-checkout";
+import { handleShopDownload } from "../src/routes/shop-download";
+import { handleShopProducts } from "../src/routes/shop-products";
+import { handleStripeWebhook } from "../src/routes/stripe-webhook";
+import { BOOK_SENDER } from "../src/email/templates/book-download";
+
+const WEBHOOK_SECRET = "whsec_test_letter_vault_not_a_real_secret";
+const TEST_API_KEY = "sk_test_letter_vault_not_a_real_key";
+const CREATED = 1_760_000_000;
+const SESSION_ID = "cs_test_ShopCatalogPdf0001";
+const cryptoProvider = Stripe.createSubtleCryptoProvider();
+
+function stagingEnv(overrides: Partial<Env> = {}): Env {
+  return {
+    VAULT_ENV: "staging",
+    LETTER_VAULT_UI_BASE_URL: "https://preview.example",
+    STRIPE_SECRET_KEY: TEST_API_KEY,
+    STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
+    STRIPE_PRICE_BOOK_LIFE: BOOK_SANDBOX_PRICE_ID,
+    BOOK_DOWNLOAD_SECRET: "download-secret-for-test",
+    ...overrides,
+  };
+}
+
+function bookProduct(overrides: Partial<ShopProduct> = {}): ShopProduct {
+  return {
+    id: BOOK_PRODUCT_ID,
+    name: "The Life You Haven't Lived Yet",
+    short_description: "The book and the workbook together, in one PDF of 142 pages.",
+    price_eur: 19,
+    stripe_price_id: BOOK_SANDBOX_PRICE_ID,
+    type: "single",
+    file_keys: [BOOK_PDF_OBJECT_KEY],
+    includes: [],
+    active: true,
+    sort_order: 10,
+    ...overrides,
+  };
+}
+
+function memoryStore(products: ShopProduct[]): ShopCatalogStore & { orders: ShopOrder[] } {
+  const orders: ShopOrder[] = [];
+  return {
+    orders,
+    async listActiveProducts() {
+      return products.filter((product) => product.active).sort((a, b) => a.sort_order - b.sort_order);
+    },
+    async getProduct(id: string) {
+      return products.find((product) => product.id === id) ?? null;
+    },
+    async getOrderBySession(sessionId: string) {
+      return orders.find((order) => order.stripe_session_id === sessionId) ?? null;
+    },
+    async insertPaidOrder(order) {
+      const existing = orders.find((row) => row.stripe_session_id === order.stripe_session_id);
+      if (existing) return existing;
+      const saved: ShopOrder = {
+        id: `order_${orders.length + 1}`,
+        status: "paid",
+        ...order,
+      };
+      orders.push(saved);
+      return saved;
+    },
+    async markOrderFulfilled(sessionId: string) {
+      const order = orders.find((row) => row.stripe_session_id === sessionId);
+      if (order && order.status === "paid") order.status = "fulfilled";
+    },
+  };
+}
+
+function paidSession(productId: string, priceId: string, amount: number, overrides?: Partial<RetrievedCheckoutSession>): RetrievedCheckoutSession {
+  return {
+    id: SESSION_ID,
+    livemode: false,
+    mode: "payment",
+    payment_status: "paid",
+    currency: "eur",
+    amount_subtotal: amount,
+    amount_total: amount,
+    presentment_details: null,
+    customer_email: "buyer@example.com",
+    line_items: {
+      data: [
+        {
+          quantity: 1,
+          price: {
+            id: priceId,
+            currency: "eur",
+            unit_amount: amount,
+            type: "one_time",
+            recurring: null,
+          },
+        },
+      ],
+    },
+    locale: "en",
+    metadata_ui_locale: null,
+    metadata_product: productId,
+    created: CREATED,
+    ...overrides,
+  };
+}
+
+async function sign(payload: string) {
+  return Stripe.webhooks.generateTestHeaderStringAsync({
+    payload,
+    secret: WEBHOOK_SECRET,
+    timestamp: Math.floor(Date.now() / 1000),
+    cryptoProvider,
+  });
+}
+
+function eventBody(sessionId = SESSION_ID): string {
+  return JSON.stringify({
+    id: "evt_shop_paid_01",
+    object: "event",
+    type: "checkout.session.completed",
+    livemode: false,
+    data: { object: { id: sessionId, object: "checkout.session" } },
+  });
+}
+
+describe("shop catalog", () => {
+  it("lists only active products and hides stripe ids and file keys", async () => {
+    const store = memoryStore([
+      bookProduct(),
+      bookProduct({
+        id: "daily_reminders_366",
+        name: "366 Daily Reminders",
+        active: false,
+        price_eur: null,
+        stripe_price_id: null,
+        file_keys: [],
+        sort_order: 40,
+      }),
+    ]);
+    const response = await handleShopProducts(stagingEnv(), { shopStore: store });
+    expect(response.status).toBe(200);
+    const body = await response.json() as { products: Array<Record<string, unknown>> };
+    expect(body.products).toEqual([
+      {
+        id: BOOK_PRODUCT_ID,
+        name: "The Life You Haven't Lived Yet",
+        short_description: "The book and the workbook together, in one PDF of 142 pages.",
+        price_eur: 19,
+        type: "single",
+      },
+    ]);
+    expect(JSON.stringify(body)).not.toContain("stripe_price_id");
+    expect(JSON.stringify(body)).not.toContain(BOOK_SANDBOX_PRICE_ID);
+    expect(JSON.stringify(body)).not.toContain(BOOK_PDF_OBJECT_KEY);
+  });
+
+  it("creates checkout from the catalog price and keeps the book endpoint", async () => {
+    const store = memoryStore([
+      bookProduct(),
+      bookProduct({
+        id: "daily_reminders_366",
+        name: "366 Daily Reminders",
+        price_eur: 9,
+        stripe_price_id: "price_TestDailyReminders01",
+        file_keys: ["daily-reminders.pdf"],
+        sort_order: 40,
+      }),
+      bookProduct({
+        id: "planner_366_days_becoming_her",
+        name: "366 Days of Becoming Her",
+        active: false,
+        price_eur: null,
+        stripe_price_id: null,
+        file_keys: [],
+      }),
+    ]);
+
+    const inactive = await handleShopCheckout(
+      new Request("https://api.example/v1/shop/checkout", {
+        method: "POST",
+        body: JSON.stringify({ product_id: "planner_366_days_becoming_her" }),
+      }),
+      stagingEnv(),
+      { shopStore: store, createSession: async () => ({ url: "https://checkout.stripe.com/c/pay/cs_test_no" }) },
+    );
+    expect(inactive.status).toBe(400);
+
+    const withPrice = await handleShopCheckout(
+      new Request("https://api.example/v1/shop/checkout", {
+        method: "POST",
+        body: JSON.stringify({ product_id: "daily_reminders_366", price: "price_TestDailyReminders01" }),
+      }),
+      stagingEnv(),
+      { shopStore: store },
+    );
+    expect(withPrice.status).toBe(400);
+
+    let usedPrice = "";
+    const created = await handleShopCheckout(
+      new Request("https://api.example/v1/shop/checkout", {
+        method: "POST",
+        body: JSON.stringify({ product_id: "daily_reminders_366" }),
+      }),
+      stagingEnv(),
+      {
+        shopStore: store,
+        createSession: async (params) => {
+          usedPrice = String((params.line_items?.[0] as { price?: string }).price ?? "");
+          expect(params.metadata).toEqual({ product: "daily_reminders_366" });
+          return { url: "https://checkout.stripe.com/c/pay/cs_test_shop" };
+        },
+      },
+    );
+    expect(created.status).toBe(200);
+    expect(usedPrice).toBe("price_TestDailyReminders01");
+    expect(await created.json()).toEqual({ url: "https://checkout.stripe.com/c/pay/cs_test_shop" });
+
+    const book = await handleBookCheckout(
+      new Request("https://api.example/v1/shop/book/checkout", {
+        method: "POST",
+        body: JSON.stringify({ product: BOOK_PRODUCT_ID }),
+      }),
+      stagingEnv(),
+      {
+        shopStore: store,
+        createSession: async (params) => {
+          expect(params.line_items).toEqual([{ price: BOOK_SANDBOX_PRICE_ID, quantity: 1 }]);
+          return { url: "https://checkout.stripe.com/c/pay/cs_test_book" };
+        },
+      },
+    );
+    expect(book.status).toBe(200);
+  });
+
+  it("records one order, emails bundle files, and ignores a repeated session", async () => {
+    const store = memoryStore([
+      bookProduct(),
+      bookProduct({
+        id: "planner_366_days_becoming_her",
+        name: "366 Days of Becoming Her",
+        price_eur: 12,
+        stripe_price_id: "price_TestPlanner01",
+        file_keys: ["planner-letter.pdf", "planner-a4.pdf"],
+        active: true,
+      }),
+      bookProduct({
+        id: "bundle_planner_book",
+        name: "Planner and book",
+        short_description: "Planner and book together.",
+        price_eur: 27,
+        stripe_price_id: "price_TestBundle01",
+        type: "bundle",
+        file_keys: [],
+        includes: ["planner_366_days_becoming_her", BOOK_PRODUCT_ID],
+        active: true,
+        sort_order: 30,
+      }),
+    ]);
+
+    const payload = eventBody();
+    const emails: string[] = [];
+    let letterCalls = 0;
+    const first = await handleStripeWebhook(
+      new Request("https://api.example/v1/webhooks/stripe", {
+        method: "POST",
+        headers: { "stripe-signature": await sign(payload) },
+        body: payload,
+      }),
+      stagingEnv(),
+      {
+        shopStore: store,
+        retrieveSession: async () => paidSession("bundle_planner_book", "price_TestBundle01", 2700),
+        fulfill: async () => {
+          letterCalls += 1;
+          throw new Error("letter fulfillment must not run");
+        },
+        sendBookEmail: async (input) => {
+          emails.push(input.text);
+          expect(input.from).toBe(BOOK_SENDER);
+          return { ok: true };
+        },
+      },
+    );
+    expect(first.status).toBe(200);
+    expect(letterCalls).toBe(0);
+    expect(store.orders).toHaveLength(1);
+    expect(store.orders[0]?.status).toBe("fulfilled");
+    expect(store.orders[0]?.product_id).toBe("bundle_planner_book");
+    expect(emails).toHaveLength(1);
+    expect(emails[0]).toContain("Your payment is confirmed.");
+    expect(emails[0]).toContain("This download link works for 14 days.");
+    const links = [...emails[0].matchAll(/https:\/\/api\.example\/v1\/shop\/download\?token=\S+/g)].map((match) => match[0]);
+    expect(links).toHaveLength(3);
+
+    const file = new TextEncoder().encode("%PDF-shop");
+    const download = await handleShopDownload(new Request(links[0]!), stagingEnv(), {
+      now: CREATED + 60,
+      readFile: async (key) => {
+        expect(["planner-letter.pdf", "planner-a4.pdf", BOOK_PDF_OBJECT_KEY]).toContain(key);
+        return file;
+      },
+    });
+    expect(download.status).toBe(200);
+    expect(download.headers.get("Cache-Control")).toContain("private");
+
+    const second = await handleStripeWebhook(
+      new Request("https://api.example/v1/webhooks/stripe", {
+        method: "POST",
+        headers: { "stripe-signature": await sign(payload) },
+        body: payload,
+      }),
+      stagingEnv(),
+      {
+        shopStore: store,
+        retrieveSession: async () => paidSession("bundle_planner_book", "price_TestBundle01", 2700),
+        fulfill: async () => {
+          letterCalls += 1;
+          throw new Error("letter fulfillment must not run");
+        },
+        sendBookEmail: async (input) => {
+          emails.push(input.text);
+          return { ok: true };
+        },
+      },
+    );
+    expect(second.status).toBe(200);
+    expect(store.orders).toHaveLength(1);
+    expect(emails).toHaveLength(1);
+    expect(letterCalls).toBe(0);
+  });
+
+  it("still emails the book through the catalog and does not grant letters", async () => {
+    const store = memoryStore([bookProduct()]);
+    const payload = eventBody();
+    let text = "";
+    const response = await handleStripeWebhook(
+      new Request("https://api.example/v1/webhooks/stripe", {
+        method: "POST",
+        headers: { "stripe-signature": await sign(payload) },
+        body: payload,
+      }),
+      stagingEnv(),
+      {
+        shopStore: store,
+        retrieveSession: async () => paidSession(BOOK_PRODUCT_ID, BOOK_SANDBOX_PRICE_ID, 1900),
+        fulfill: async () => {
+          throw new Error("letter fulfillment must not run");
+        },
+        sendBookEmail: async (input) => {
+          text = input.text;
+          return { ok: true };
+        },
+      },
+    );
+    expect(response.status).toBe(200);
+    expect(store.orders).toHaveLength(1);
+    expect(text).toContain("/v1/shop/book/download?token=");
+    expect(text).toContain("142 pages");
+  });
+});

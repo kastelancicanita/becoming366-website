@@ -12,6 +12,7 @@ Run migrations manually in the Supabase SQL Editor (staging project first).
 | `006_phase6_management.sql` | Management tokens, sessions, delivery email changes |
 | `007_phase7_collections.sql` | Collections, letter slots, vault sessions, atomic seal RPC |
 | `020_access_recovery.sql` | Access code recovery tokens + atomic reset RPC |
+| `033_shop_catalog.sql` | Shop `products` and `orders`. Not applied to production from this branch. |
 
 ## How to apply
 

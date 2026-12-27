@@ -20,6 +20,9 @@ import { commissionAmountTaxCents } from "../lib/affiliate-commission";
 import { affiliatePilotEnabled } from "../lib/affiliate-pilot";
 import { BOOK_PRODUCT_ID } from "../lib/book-product";
 import { fulfillBookPurchase, type BookEmailSender } from "../lib/book-purchase";
+import { fulfillShopPurchase } from "../lib/shop-purchase";
+import type { ShopCatalogStore } from "../lib/shop-catalog";
+import { shopStoreFromEnv } from "./shop-checkout";
 import type Stripe from "stripe";
 
 const PAID_EVENT_TYPES = new Set([
@@ -39,6 +42,7 @@ export type StripeWebhookDependencies = {
   /** Marks the webhook event fulfilled only after a required commission write. */
   markEventFulfilled?: (eventId: string) => Promise<void>;
   sendBookEmail?: BookEmailSender;
+  shopStore?: ShopCatalogStore;
 };
 
 function configuredSecret(value: string | undefined): string | null {
@@ -161,8 +165,25 @@ export async function handleStripeWebhook(
     return jsonResponse({ error: "stripe_environment_mismatch" }, 400);
   }
 
-  if (session.metadata_product === BOOK_PRODUCT_ID) {
-    return fulfillBookPurchase(env, request, session, event.type, deps.sendBookEmail);
+  const shopProductId = session.metadata_product?.trim() ?? "";
+  if (shopProductId) {
+    const store = shopStoreFromEnv(env, deps.shopStore ?? overrides?.shopStore);
+    if (store) {
+      try {
+        const product = await store.getProduct(shopProductId);
+        if (product) {
+          return fulfillShopPurchase(env, request, session, event.type, store, deps.sendBookEmail);
+        }
+      } catch {
+        if (shopProductId !== BOOK_PRODUCT_ID) {
+          return jsonResponse({ error: "shop_catalog_unavailable" }, 503);
+        }
+      }
+    }
+    if (shopProductId === BOOK_PRODUCT_ID) {
+      return fulfillBookPurchase(env, request, session, event.type, deps.sendBookEmail);
+    }
+    return jsonResponse({ error: "shop_product_unknown" }, 400);
   }
 
   const priceCatalog = stripePriceCatalogForEnvironment(env, environment);
