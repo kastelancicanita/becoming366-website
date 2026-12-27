@@ -43,6 +43,7 @@
     { "src": "/images/shop/the-life-you-havent-lived-yet/09-rewrite-the-dream.webp", "alt": "Rewrite the dream", "caption": "Rewrite the dream" },
     { "src": "/images/shop/the-life-you-havent-lived-yet/10-digital-download.webp", "alt": "Digital download of the book and workbook", "caption": "Digital download" }
   ],
+  "price_eur": 19,
   "show_bundle_offer": true,
   "sort_order": 30
 }

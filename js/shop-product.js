@@ -38,6 +38,7 @@
       ? "http://127.0.0.1:8787"
       : "https://letter-vault-api-staging.kastelancic-anita.workers.dev";
 
+  var compareAtEur = null;
   var params = new URLSearchParams(window.location.search);
   var checkout = params.get("checkout");
   if (checkout === "success") {
@@ -50,6 +51,21 @@
     var amount = Number(value);
     if (!isFinite(amount)) return "";
     return "€" + amount.toFixed(2);
+  }
+
+  function renderPrice(price, compareAt) {
+    if (!priceEl) return;
+    var formatted = formatPrice(price);
+    priceEl.textContent = "";
+    if (!formatted) return;
+    priceEl.appendChild(document.createTextNode(formatted));
+    var compare = formatPrice(compareAt);
+    if (compare && compare !== formatted) {
+      var was = document.createElement("span");
+      was.className = "shop-price-compare";
+      was.textContent = compare;
+      priceEl.appendChild(was);
+    }
   }
 
   function syncBuy() {
@@ -115,6 +131,8 @@
     .then(function (content) {
       document.title = content.title + " — Becoming 366";
       titleEl.textContent = content.title;
+      compareAtEur = content.compare_at_eur;
+      renderPrice(content.price_eur, compareAtEur);
       subtitleEl.textContent = content.subtitle || "";
       whatEl.textContent = content.what_it_is || "";
       whoEl.textContent = content.who_its_for || "";
@@ -130,13 +148,21 @@
         thumbsEl.textContent = "";
         if (images.length > 1) {
           images.forEach(function (item, index) {
+            if (!item || typeof item.src !== "string" || !item.src) return;
             var thumb = document.createElement("button");
             thumb.type = "button";
             thumb.className = "shop-thumb" + (index === 0 ? " is-active" : "");
             thumb.setAttribute("aria-label", item.alt || content.title);
             var img = document.createElement("img");
-            img.src = item.src;
             img.alt = "";
+            img.addEventListener("error", function () {
+              thumb.remove();
+              if (!thumbsEl.children.length) thumbsEl.textContent = "";
+            });
+            img.addEventListener("load", function () {
+              if (!img.naturalWidth || !img.naturalHeight) thumb.remove();
+            });
+            img.src = item.src;
             thumb.appendChild(img);
             thumb.addEventListener("click", function () {
               showImage(item, content.title);
@@ -188,7 +214,7 @@
       var match = result.data.products.filter(function (product) {
         return product && product.id === productId;
       })[0];
-      if (match && match.price_eur != null) priceEl.textContent = formatPrice(match.price_eur);
+      if (match && match.price_eur != null) renderPrice(match.price_eur, compareAtEur);
     })
     .catch(function () {
       status.textContent = "This product page could not be loaded just now.";

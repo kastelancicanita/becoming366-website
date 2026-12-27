@@ -122,11 +122,13 @@
   border-color: var(--charcoal);
 }
 
+.shop-product-hero .shop-thumb img,
 .shop-thumb img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
+  background: var(--cream);
 }
 
 .shop-buy-box .shop-price {
@@ -256,6 +258,18 @@
   font-weight: 500;
   line-height: 1.2;
   margin: 8px 0 16px;
+}
+
+.shop-price:empty {
+  display: none;
+}
+
+.shop-price-compare {
+  margin-left: 12px;
+  font-size: 1.25rem;
+  font-weight: 400;
+  color: var(--charcoal-soft);
+  text-decoration: line-through;
 }
 
 .shop-buy-note {

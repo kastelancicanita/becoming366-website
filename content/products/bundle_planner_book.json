@@ -27,6 +27,8 @@
   "images": [
     { "src": "/images/shop/bundle_planner_book/01.webp", "alt": "The Planner + The Book" }
   ],
+  "price_eur": 39,
+  "compare_at_eur": 46,
   "show_bundle_offer": false,
   "sort_order": 20
 }

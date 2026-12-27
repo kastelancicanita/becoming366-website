@@ -30,6 +30,7 @@
     { "src": "/images/shop/daily_reminders_366/03.webp", "alt": "Daily reminders preview 3" },
     { "src": "/images/shop/daily_reminders_366/04.webp", "alt": "Daily reminders preview 4" }
   ],
+  "price_eur": 7,
   "show_bundle_offer": false,
   "sort_order": 40
 }

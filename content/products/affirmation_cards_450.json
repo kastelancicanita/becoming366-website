@@ -26,6 +26,7 @@
   "images": [
     { "src": "/images/shop/affirmation_cards_450/01.webp", "alt": "450 Affirmation Cards preview" }
   ],
+  "price_eur": 5,
   "show_bundle_offer": false,
   "sort_order": 50
 }
