@@ -760,6 +760,16 @@ a {
   color: var(--charcoal-soft);
 }
 
+.post-content a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.post-content a:hover {
+  opacity: 0.75;
+}
+
 .post-content ul {
   margin: 0 0 20px 24px;
   color: var(--charcoal-soft);
