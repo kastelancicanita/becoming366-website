@@ -5,5 +5,5 @@ import { getVaultEnvironment } from "../env";
 export function affiliatePilotEnabled(env: Env): boolean {
   if (env.AFFILIATE_PILOT_ENABLED !== "true") return false;
   const name = getVaultEnvironment(env);
-  return name === "staging" || name === "development";
+  return name === "staging" || name === "development" || name === "production";
 }

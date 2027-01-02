@@ -1,0 +1,291 @@
+/* Layout for shop listing, product pages, and the book sales page. Loaded after the site stylesheet. */
+#buy-book[hidden],
+#book-consent[hidden],
+#book-consent-links[hidden],
+#product-buy[hidden],
+#product-consent[hidden],
+#product-consent-links[hidden] {
+  display: none !important;
+}
+
+.shop-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 28px;
+}
+
+.shop-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--white);
+  border: 1px solid var(--line);
+  min-height: 100%;
+}
+
+.shop-card-image {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: var(--cream-dark);
+}
+
+.shop-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 24px;
+  flex: 1;
+}
+
+.shop-card-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.shop-card-title {
+  font-family: var(--font-serif);
+  font-size: 1.75rem;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.shop-card-price {
+  font-family: var(--font-serif);
+  font-size: 1.5rem;
+}
+
+.shop-card-copy {
+  color: var(--charcoal-soft);
+  flex: 1;
+}
+
+.shop-card .btn {
+  align-self: flex-start;
+  margin-top: 8px;
+}
+
+.shop-product-page .page-hero,
+.shop-product-main .page-hero {
+  padding: 28px 0 20px;
+}
+
+.shop-product-main .page-hero h1 {
+  font-size: clamp(1.8rem, 4vw, 2.6rem);
+  margin-bottom: 0;
+}
+
+.shop-product-hero {
+  display: grid;
+  gap: 28px;
+  align-items: start;
+  margin-bottom: 40px;
+}
+
+.shop-product-media img,
+.shop-product-hero img {
+  width: 100%;
+  height: auto;
+  background: var(--cream-dark);
+}
+
+.shop-product-media #product-hero-image {
+  display: block;
+  max-height: 460px;
+  object-fit: contain;
+  background: var(--cream);
+}
+
+.shop-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.shop-thumbs:empty {
+  display: none;
+}
+
+.shop-thumb {
+  width: 68px;
+  height: 52px;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: var(--cream);
+  cursor: pointer;
+}
+
+.shop-thumb.is-active {
+  border-color: var(--charcoal);
+}
+
+.shop-product-hero .shop-thumb img,
+.shop-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  background: var(--cream);
+}
+
+.shop-buy-box .shop-price {
+  margin-top: 0;
+}
+
+.shop-buy-subtitle {
+  color: var(--charcoal-soft);
+  margin: 0 0 12px;
+}
+
+.shop-buy-highlights {
+  margin: 0 0 8px;
+  padding-left: 1.2rem;
+}
+
+.shop-buy-highlights li + li {
+  margin-top: 6px;
+}
+
+.shop-buy-box .shop-consent {
+  margin-top: 12px;
+}
+
+.shop-bundle-offer {
+  display: inline-block;
+  margin: 14px 0 0;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  background: var(--white);
+}
+
+.shop-bundle-offer[hidden] {
+  display: none !important;
+}
+
+.shop-copy-block {
+  padding: 28px 0;
+  border-top: 1px solid var(--line);
+}
+
+.shop-copy-block h2 {
+  font-family: var(--font-serif);
+  font-size: 1.75rem;
+  font-weight: 500;
+  margin-bottom: 12px;
+}
+
+.shop-copy-block ul {
+  padding-left: 1.2rem;
+}
+
+.shop-copy-block li + li {
+  margin-top: 8px;
+}
+
+.shop-faq-item + .shop-faq-item {
+  margin-top: 18px;
+}
+
+.shop-faq-item h3 {
+  font-size: 1rem;
+  margin-bottom: 6px;
+}
+
+@media (min-width: 768px) {
+  .shop-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 32px;
+  }
+
+  .shop-product-hero {
+    grid-template-columns: 1fr 1fr;
+    gap: 48px;
+  }
+}
+
+.shop-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 16px 0 6px;
+  font-size: 0.875rem;
+  color: var(--charcoal-soft);
+}
+
+.shop-consent-links {
+  margin: 0 0 12px;
+  font-size: 0.75rem;
+}
+
+.shop-consent-links a {
+  margin-right: 12px;
+}
+
+.shop-consent input {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin-top: 2px;
+  flex: none;
+}
+
+.shop-product-block .btn-primary:disabled,
+.shop-product-page .btn-primary:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  transform: none;
+}
+.shop-featured {
+  display: grid;
+  gap: 48px;
+  align-items: start;
+}
+
+.shop-product-block {
+  padding: 40px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.shop-product-block:first-child {
+  border-top: 1px solid var(--line);
+}
+
+.shop-price {
+  font-family: var(--font-serif);
+  font-size: 2rem;
+  font-weight: 500;
+  line-height: 1.2;
+  margin: 8px 0 16px;
+}
+
+.shop-price:empty {
+  display: none;
+}
+
+.shop-price-compare {
+  margin-left: 12px;
+  font-size: 1.25rem;
+  font-weight: 400;
+  color: var(--charcoal-soft);
+  text-decoration: line-through;
+}
+
+.shop-buy-note {
+  margin-top: 12px;
+  font-size: 0.875rem;
+  color: var(--charcoal-soft);
+}
+
+.shop-buy-note:empty {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .shop-featured {
+    grid-template-columns: 1fr 1fr;
+    gap: 64px;
+  }
+
+}

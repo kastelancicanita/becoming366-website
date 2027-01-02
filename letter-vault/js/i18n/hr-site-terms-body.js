@@ -5,7 +5,7 @@
 (function (root) {
   "use strict";
   root.LV_SITE_TERMS_BODY_HR = `
-    <p class="legal-updated"><strong>Posljednje ažuriranje: 21. listopada 2026.</strong></p>
+    <p class="legal-updated"><strong>Posljednje ažuriranje: 27. prosinca 2026.</strong></p>
 
     <p>Dobro došli na Becoming 366.</p>
     <p>Ovi Uvjeti korištenja uređuju vaš pristup web-stranici becoming366.com i njezino korištenje, uključujući Journal, The Becoming Letter te druge sadržaje i funkcionalnosti dostupne putem web-stranice.</p>
@@ -16,12 +16,13 @@
     Sv. Martina 105<br>
     Podstrana – Sveti Martin<br>
     Hrvatska</p>
+    <p>OIB: 25953623967</p>
     <p>E-mail: <strong><a href="mailto:hello@becoming366.com">hello@becoming366.com</a></strong></p>
 
     <h2>1. O brendu Becoming 366</h2>
     <p>Becoming 366 nudi sadržaje o osobnom razvoju, članke u rubrici Journal, digitalne resurse i informacije o proizvodima nastalima pod brendom Becoming 366.</p>
     <p>Web-stranica namijenjena je pružanju informativnih, edukativnih i sadržaja iz područja osobnog razvoja.</p>
-    <p>Proizvodi prikazani na becoming366.com mogu se nuditi za kupnju putem Etsyja i/ili izravno putem ove web-stranice. The Letter Vault kupuje se izravno na becoming366.com putem sustava Stripe Checkout.</p>
+    <p>Proizvodi prikazani na becoming366.com mogu se kupiti izravno putem ove web-stranice. The Letter Vault kupuje se izravno na becoming366.com putem sustava Stripe Checkout. Digitalni proizvodi iz trgovine, uključujući knjigu, druge proizvode i pakete, također se mogu kupiti izravno na ovoj web-stranici putem sustava Stripe Checkout. Ranije kupnje putem Etsyja i dalje su obuhvaćene odjeljkom 5.1.</p>
 
     <h2>2. Korištenje web-stranice</h2>
     <p>Web-stranicu becoming366.com smijete koristiti u zakonite, osobne i nekomercijalne svrhe.</p>
@@ -83,6 +84,13 @@
       <li><strong>Otkazivanje zapečaćenog pisma</strong> — unutar The Letter Vaulta zaustavlja buduću dostavu tog pisma. To nije odustanak od kupnje i samo po sebi ne daje pravo na povrat novca.</li>
     </ul>
     <p>Posebni uvjeti proizvoda The Letter Vault navedeni su u dokumentu <a href="letter-vault/privacy-safety/" data-lv-lang-href>„The Letter Vault – Privatnost i sigurnost”</a>, uključujući odjeljak s uvjetima korištenja usluge The Letter Vault.</p>
+
+    <h3>5.3. Izravne kupnje digitalnih datoteka u trgovini</h3>
+    <p>Digitalni proizvodi koji se prodaju izravno na becoming366.com, uključujući knjigu, druge pojedinačne proizvode i pakete, isporučuju se kao preuzimanja. Plaćanje se obrađuje putem sustava Stripe Checkout. Nakon plaćanja privatna poveznica za preuzimanje šalje se e-mailom. Datoteke se čuvaju privatno i nisu objavljene kao otvorene datoteke web-stranice.</p>
+    <p>Prije kupnje morate označiti okvir koji na početku nije označen: „I want immediate access to the digital files and I understand that I lose my 14-day right of withdrawal once the download is available.” Gumb za kupnju ostaje nedostupan dok taj okvir nije označen. Web-stranica neće pokrenuti naplatu ako ta privola nedostaje. Privolu bilježimo uz narudžbu.</p>
+    <p>Tražite trenutačni pristup. Kad preuzimanje postane dostupno, gubite 14-dnevno pravo na odustajanje za taj digitalni sadržaj, tamo gdje primjenjivo pravo dopušta tu posljedicu nakon privole i potvrde iz prethodnog stavka. Prava koja se zakonito ne mogu odreći ostaju.</p>
+    <p>Ako je datoteka oštećena, nedostaje ili ne odgovara onome što je prodano, obratite nam se. Problem ćemo ispraviti ili vratiti novac za kupnju. Dodatne pojedinosti nalaze se u <a href="refund-policy.html" data-lv-lang-href>Politici povrata i digitalnih proizvoda</a>.</p>
+
     <p>Ništa u ovim Uvjetima nema za cilj isključiti, ograničiti ili zamijeniti obvezna prava potrošača koja se na vas primjenjuju prema zakonu.</p>
     <p>Za dodatne informacije o digitalnim proizvodima kupljenima od Becoming 366 pregledajte našu <a href="refund-policy.html" data-lv-lang-href>Politiku povrata i digitalnih proizvoda</a>.</p>
 
@@ -91,7 +99,7 @@
     <p>Digitalni proizvodi mogu se isporučivati u PDF-u ili drugim formatima navedenima u opisu pojedinog proizvoda.</p>
     <p>Odgovorni ste za to da imate odgovarajući softver i hardver za otvaranje, pregledavanje, ispis ili drugo korištenje proizvoda na opisani način.</p>
     <p>Ako proizvod zahtijeva određeni softver, aplikaciju, uređaj ili specifikacije ispisa ili je za njih namijenjen, to će, gdje je primjenjivo, biti navedeno u informacijama o proizvodu.</p>
-    <p>Ako je datoteka neispravna, oštećena, nepotpuna ili se bitno razlikuje od opisa proizvoda, obratite nam se ili upotrijebite odgovarajući Etsyjev postupak podrške kako bi se problem mogao razmotriti.</p>
+    <p>Ako je datoteka neispravna, oštećena, nepotpuna ili se bitno razlikuje od opisa proizvoda, obratite nam se ili upotrijebite odgovarajući Etsyjev postupak podrške kako bi se problem mogao razmotriti. Za izravnu kupnju u trgovini problem ćemo ispraviti ili vratiti novac ako datoteke ne možemo isporučiti kako je opisano.</p>
     <p>Ovi Uvjeti ne utječu na vaša zakonska prava u vezi s neispravnim ili neusklađenim digitalnim sadržajem.</p>
 
     <h2>7. The Becoming Letter</h2>
@@ -123,7 +131,7 @@
     <p>Možemo ažurirati, ispraviti, ukloniti ili promijeniti sadržaj web-stranice kada je to razumno potrebno.</p>
 
     <h2>12. Vanjske poveznice</h2>
-    <p>Becoming 366 može sadržavati poveznice na Etsy, društvene mreže i druge web-stranice ili usluge trećih strana.</p>
+    <p>Becoming 366 može sadržavati poveznice na društvene mreže i druge web-stranice ili usluge trećih strana.</p>
     <p>Ne upravljamo tim vanjskim uslugama i nismo odgovorni za njihov neovisni sadržaj, dostupnost, sigurnost, uvjete korištenja ili prakse zaštite privatnosti.</p>
     <p>Vanjske poveznice otvarate prema vlastitoj odluci, a mogu se primjenjivati uvjeti i pravila odgovarajuće treće strane.</p>
 
@@ -155,6 +163,7 @@
     Sv. Martina 105<br>
     Podstrana – Sveti Martin<br>
     Hrvatska</p>
+    <p>OIB: 25953623967</p>
     <p>E-mail: <strong><a href="mailto:hello@becoming366.com">hello@becoming366.com</a></strong></p>
   `;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -44,6 +44,7 @@ function keyMatchesEnvironment(environment: VaultEnvironment, secretKey: string)
 
 export function stripeCheckoutReturnUrls(
   uiBaseUrl: string | undefined,
+  locale: "en" | "hr" = "en",
 ): { success_url: string; cancel_url: string } | null {
   const raw = uiBaseUrl?.trim() ?? "";
   if (!raw) return null;
@@ -55,9 +56,14 @@ export function stripeCheckoutReturnUrls(
   }
   if (base.protocol !== "https:" || base.username || base.password) return null;
   const origin = base.origin;
+  const lang = locale === "hr" ? "hr" : "en";
+  const success = new URL("/letter-vault/checkout-success.html", `${origin}/`);
+  const cancel = new URL("/letter-vault/checkout-cancelled.html", `${origin}/`);
+  success.searchParams.set("lang", lang);
+  cancel.searchParams.set("lang", lang);
   return {
-    success_url: new URL("/letter-vault/checkout-success.html", `${origin}/`).toString(),
-    cancel_url: new URL("/letter-vault/checkout-cancelled.html", `${origin}/`).toString(),
+    success_url: success.toString(),
+    cancel_url: cancel.toString(),
   };
 }
 
@@ -117,7 +123,7 @@ export function prepareStripeCheckoutSession(
 
   const packageId = record.package as StripeCheckoutPackageId;
   const secretKey = env.STRIPE_SECRET_KEY?.trim() ?? "";
-  const urls = stripeCheckoutReturnUrls(env.LETTER_VAULT_UI_BASE_URL);
+  const urls = stripeCheckoutReturnUrls(env.LETTER_VAULT_UI_BASE_URL, uiLocale);
   const priceId = configuredStripePriceId(env, packageId);
   if (!secretKey || !keyMatchesEnvironment(environment, secretKey) || !urls || !priceId) {
     return { ok: false, status: 503, reason: "stripe_checkout_not_configured" };
@@ -143,7 +149,7 @@ export function prepareStripeCheckoutSession(
     ok: true,
     params: {
       mode: "payment",
-      locale: "auto",
+      locale: uiLocale,
       adaptive_pricing: { enabled: true },
       billing_address_collection: "required",
       name_collection: { individual: { enabled: true, optional: false } },

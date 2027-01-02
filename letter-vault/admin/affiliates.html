@@ -4,81 +4,689 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex">
-  <title>Affiliate admin — The Letter Vault</title>
+  <title>Affiliate admin — staging test</title>
+  <link rel="stylesheet" href="../css/fonts.css">
   <style>
-    body { margin: 0; font-family: Georgia, serif; background: #f7f4ef; color: #2a2826; }
-    main { max-width: 46rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
-    label { display: block; margin-top: 0.8rem; }
-    input, button { font: inherit; }
-    button { margin-top: 0.8rem; }
+    :root {
+      --cream: #faf7f2;
+      --paper: #fffdf9;
+      --charcoal: #2a2826;
+      --muted: #5c5854;
+      --accent: #78969f;
+      --gold: #b8956a;
+      --gold-soft: #f3ead7;
+      --line: rgba(42, 40, 38, 0.12);
+      --serif: "Cormorant Garamond", Georgia, serif;
+      --sans: "DM Sans", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(1100px 420px at 90% -20%, rgba(120, 150, 159, 0.16), transparent 50%),
+        var(--cream);
+      color: var(--charcoal);
+      font-family: var(--sans);
+      line-height: 1.5;
+    }
+    .banner {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.55rem 0.8rem;
+      align-items: center;
+      margin: 0;
+      padding: 0.7rem 4vw;
+      background: rgba(243, 234, 215, 0.92);
+      border-bottom: 1px solid rgba(184, 149, 106, 0.35);
+      color: var(--muted);
+    }
+    .badge {
+      padding: 0.18rem 0.55rem;
+      border-radius: 999px;
+      background: var(--charcoal);
+      color: var(--cream);
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+    }
+    .badge.sandbox { background: var(--accent); }
+    main { max-width: 92rem; margin: 0 auto; padding: 1.5rem 4vw 4rem; }
+    .brand { margin: 0; font-family: var(--serif); letter-spacing: 0.14em; text-transform: uppercase; }
+    h1, h2, .figure { font-family: var(--serif); font-weight: 500; line-height: 1.1; }
+    h1 { margin: 0.3rem 0 0.4rem; font-size: clamp(2.4rem, 4vw, 3.5rem); }
+    h2 { margin: 0 0 0.4rem; font-size: 1.8rem; }
+    .lede, .hint { margin: 0; color: var(--muted); }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 0.75rem;
+      margin-top: 1.3rem;
+    }
+    .metric {
+      padding: 0.9rem 1rem 1rem;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+    }
+    .metric span { display: block; color: var(--muted); font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; }
+    .metric p, .figure { margin: 0.3rem 0 0; font-family: var(--serif); font-size: 1.8rem; }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
+      gap: 1rem;
+      align-items: start;
+      margin-top: 1rem;
+    }
+    .panel {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 1.15rem 1.2rem 1.3rem;
+    }
+    .access { border-top: 3px solid var(--gold); }
+    label { display: block; margin: 0.8rem 0 0.3rem; font-size: 0.92rem; }
+    input, select, button { font: inherit; color: inherit; }
+    input, select {
+      width: 100%;
+      min-height: 2.75rem;
+      padding: 0.5rem 0.7rem;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #fff;
+    }
+    button {
+      min-height: 2.75rem;
+      padding: 0.5rem 0.9rem;
+      border-radius: 999px;
+      border: 1px solid var(--charcoal);
+      background: var(--charcoal);
+      color: var(--cream);
+      cursor: pointer;
+    }
+    button.secondary { background: transparent; color: var(--charcoal); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
+    .access-row { display: grid; grid-template-columns: 1fr auto; gap: 0.6rem; align-items: end; }
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 52rem; }
+    th, td { padding: 0.7rem 0.5rem; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { font-size: 0.74rem; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+    .detail { background: #fffaf3; }
+    .detail-grid { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 1rem; }
+    .qr { width: 140px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 0.4rem; }
+    .qr svg { display: block; width: 100%; height: auto; }
+    .link { overflow-wrap: anywhere; margin: 0.4rem 0; }
+    .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.7rem; }
+    .meaning { margin: 0.35rem 0 0; color: var(--muted); font-size: 0.92rem; }
+    #notice { min-height: 1.4rem; margin: 0 0 0.8rem; }
+    @media (max-width: 1100px) {
+      .metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .layout { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 700px) {
+      .metrics, .access-row, .detail-grid { grid-template-columns: 1fr; }
+      button { width: 100%; }
+    }
   </style>
 </head>
 <body>
-  <main>
-    <h1>Affiliate administracija</h1>
-    <p>Token se drži samo u memoriji ove stranice i ne upisuje se u preglednik.</p>
-    <label for="admin-token">Administratorski token</label>
-    <input id="admin-token" type="password" autocomplete="current-password">
-    <form id="create">
-      <label for="code">Kod</label>
-      <input id="code" required pattern="[a-z0-9]{4,32}">
-      <label for="name">Ime</label>
-      <input id="name" required maxlength="80">
-      <label for="email">E-mail</label>
-      <input id="email" type="email" required>
-      <button type="submit">Odobri partnera</button>
-    </form>
-    <pre id="result"></pre>
-    <form id="payout">
-      <label for="affiliate-id">ID partnera</label>
-      <input id="affiliate-id" required>
-      <label for="commission-ids">ID odabranih provizija, odvojeni zarezom</label>
-      <input id="commission-ids" required>
-      <label for="amount">Iznos u centima, točno jednak odabranim provizijama</label>
-      <input id="amount" type="number" min="0" step="1" required>
-      <button type="submit">Zabilježi isplatu</button>
-    </form>
+  <p class="banner">
+    <span class="badge">STAGING</span>
+    <span class="badge sandbox">Stripe Sandbox</span>
+    <span>Pregled testnih partnera. Priprema ne šalje novac. Potvrda bilježi da su izvan aplikacije obavljeni neto bankovna uplata i pripadajući obračun. Ne znači da je cijela bruto provizija uplaćena na račun partnera.</span>
+  </p>
+  <main id="app">
+    <p class="brand">The Letter Vault</p>
+    <h1>Administracija partnera</h1>
+    <p class="lede">Token ostaje samo u ovom polju. Ne upisuje se u preglednik, poveznicu ni QR kod.</p>
+    <section class="metrics" aria-label="Zbirni pregled">
+      <article class="metric"><span>Aktivni partneri</span><p id="sum-active">—</p></article>
+      <article class="metric"><span>Preporučene kupnje</span><p id="sum-sales">—</p></article>
+      <article class="metric"><span>Ukupno ostvarene provizije</span><p id="sum-valid">—</p></article>
+      <article class="metric"><span>Provizije na čekanju</span><p id="sum-waiting">—</p></article>
+      <article class="metric"><span>Spremno za isplatu</span><p id="sum-ready">—</p></article>
+      <article class="metric"><span>Isplaćene provizije</span><p id="sum-paid">—</p></article>
+    </section>
+    <div class="layout">
+      <section class="panel access" aria-labelledby="access-title">
+        <h2 id="access-title">Pristup</h2>
+        <p class="hint">Token se šalje samo uz zahtjev prema staging Workeru i ne ostaje spremljen.</p>
+        <div class="access-row">
+          <div>
+            <label for="admin-token">Administratorski token</label>
+            <input id="admin-token" type="password" autocomplete="off" spellcheck="false">
+          </div>
+          <button type="button" id="refresh">Prikaži partnere</button>
+        </div>
+        <h2 id="create-title" style="margin-top:1.4rem">Novi testni partner</h2>
+        <p class="hint">Obrazac je odvojen od popisa. Dodaje samo testnog partnera na stagingu.</p>
+        <form id="create">
+          <label for="code">Kod</label>
+          <input id="code" required pattern="[a-z0-9]{4,32}" autocapitalize="none" spellcheck="false">
+          <label for="name">Ime</label>
+          <input id="name" required maxlength="80">
+          <label for="email">E-mail partnera</label>
+          <input id="email" type="email" required autocomplete="off">
+          <label for="locale">Jezik partnera</label>
+          <select id="locale">
+            <option value="hr" selected>Hrvatski</option>
+            <option value="en">English</option>
+          </select>
+          <div class="actions">
+            <button type="submit">Dodaj testnog partnera</button>
+          </div>
+        </form>
+      </section>
+      <section class="panel" aria-labelledby="list-title">
+        <h2 id="list-title">Postojeći partneri</h2>
+        <p class="hint">Priprema ne šalje novac. Potvrda znači da su izvan aplikacije obavljeni neto bankovna uplata i pripadajući obračun, a ne da je cijela bruto provizija sjela na račun partnera. U aplikaciji ostaje obračunata provizija. Nepotvrđena provizija nije u zbroju.</p>
+        <p id="notice" role="status"></p>
+        <div id="partners" class="table-scroll"></div>
+      </section>
+    </div>
   </main>
+  <script src="../js/affiliate-admin-qr.js"></script>
   <script>
-    function token() {
-      return document.getElementById("admin-token").value.trim();
-    }
-    function headers() {
-      return { "Content-Type": "application/json", Authorization: "Bearer " + token() };
-    }
-    document.getElementById("create").addEventListener("submit", function (event) {
-      event.preventDefault();
-      fetch("/v1/admin/affiliates", {
-        method: "POST",
-        headers: headers(),
-        body: JSON.stringify({
-          code: document.getElementById("code").value,
-          display_name: document.getElementById("name").value,
-          contact_email: document.getElementById("email").value,
-          locale: "hr"
-        })
-      }).then(function (response) { return response.json(); })
-        .then(function (body) {
-          document.getElementById("result").textContent = JSON.stringify(body, null, 2);
+    var PREVIEW_HOST = "letter-vault-phase7-preview.becoming366-website.pages.dev";
+    var STAGING_API = "https://letter-vault-api-staging.kastelancic-anita.workers.dev";
+    var HOLD_MS = 14 * 24 * 60 * 60 * 1000;
+    var app = document.getElementById("app");
+    if (location.hostname !== PREVIEW_HOST) {
+      app.textContent = "Ova stranica radi samo na staging previewu.";
+    } else {
+      var notice = document.getElementById("notice");
+      var partnerNames = {
+        pending: "Čeka odobrenje",
+        active: "Aktivan",
+        paused: "Pauziran",
+        terminated: "Suradnja završena"
+      };
+      var commissionNames = {
+        accrued: "Evidentirano",
+        payable: "Spremno za isplatu",
+        paid: "Isplaćeno",
+        voided: "Poništeno",
+        disputed: "Sporno",
+        reversed: "Vraćeno",
+        reserved: "U pripremi isplate",
+        tax_unresolved: "Porez nije razjašnjen",
+        refund_unresolved: "Povrat nije razjašnjen",
+        waiting: "Na čekanju",
+        ready: "Spremno za isplatu"
+      };
+      function euros(cents) {
+        if (typeof cents !== "number" || !isFinite(cents)) return "nije prijavljeno";
+        var sign = cents < 0 ? "-" : "";
+        var abs = Math.abs(Math.round(cents));
+        var whole = String(Math.floor(abs / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+        var frac = String(abs % 100);
+        if (frac.length < 2) frac = "0" + frac;
+        return sign + whole + "," + frac + " €";
+      }
+      function referralUrl(code) {
+        return "https://" + PREVIEW_HOST + "/?ref=" + code;
+      }
+      function readyAt(item, now) {
+        var time = new Date(item.created_at).getTime();
+        if (!item.created_at || Number.isNaN(time)) return false;
+        return now - time >= HOLD_MS;
+      }
+      function commissionLabel(item, now) {
+        if (item.status === "accrued" || item.status === "payable") {
+          if (typeof item.commission_cents !== "number") return commissionNames.tax_unresolved;
+          return readyAt(item, now) ? commissionNames.ready : commissionNames.waiting;
+        }
+        return commissionNames[item.status] || "—";
+      }
+      function summarize(partners) {
+        var now = Date.now();
+        var result = { active: 0, sales: 0, valid: 0, waiting: 0, ready: 0, paid: 0 };
+        partners.forEach(function (partner) {
+          if (partner.status === "active") result.active += 1;
+          (Array.isArray(partner.commissions) ? partner.commissions : []).forEach(function (item) {
+            if (typeof item.amount_total_cents === "number") result.sales += item.amount_total_cents;
+            if (typeof item.commission_cents !== "number") return;
+            if (item.status === "paid") {
+              result.paid += item.commission_cents;
+              result.valid += item.commission_cents;
+            } else if (item.status === "reserved") {
+              result.valid += item.commission_cents;
+            } else if (item.status === "accrued" || item.status === "payable") {
+              result.valid += item.commission_cents;
+              if (readyAt(item, now)) result.ready += item.commission_cents;
+              else result.waiting += item.commission_cents;
+            }
+          });
         });
-    });
-    document.getElementById("payout").addEventListener("submit", function (event) {
-      event.preventDefault();
-      fetch("/v1/admin/affiliates/payouts", {
-        method: "POST",
-        headers: headers(),
-        body: JSON.stringify({
-          affiliate_id: document.getElementById("affiliate-id").value,
-          commission_ids: document.getElementById("commission-ids").value.split(",").map(function (id) {
-            return id.trim();
-          }).filter(Boolean),
-          amount_cents: Number(document.getElementById("amount").value)
-        })
-      }).then(function (response) { return response.json(); })
-        .then(function (body) {
-          document.getElementById("result").textContent = JSON.stringify(body, null, 2);
+        return result;
+      }
+      function paintSummary(partners) {
+        var sums = summarize(partners);
+        document.getElementById("sum-active").textContent = String(sums.active);
+        document.getElementById("sum-sales").textContent = euros(sums.sales);
+        document.getElementById("sum-valid").textContent = euros(sums.valid);
+        document.getElementById("sum-waiting").textContent = euros(sums.waiting);
+        document.getElementById("sum-ready").textContent = euros(sums.ready);
+        document.getElementById("sum-paid").textContent = euros(sums.paid);
+      }
+      function partnerSums(commissions, now) {
+        var result = { count: commissions.length, valid: 0, waiting: 0, ready: 0, paid: 0 };
+        commissions.forEach(function (item) {
+          if (typeof item.commission_cents !== "number") return;
+          if (item.status === "paid") {
+            result.paid += item.commission_cents;
+            result.valid += item.commission_cents;
+          } else if (item.status === "reserved") {
+            result.valid += item.commission_cents;
+          } else if (item.status === "accrued" || item.status === "payable") {
+            result.valid += item.commission_cents;
+            if (readyAt(item, now)) result.ready += item.commission_cents;
+            else result.waiting += item.commission_cents;
+          }
         });
-    });
+        return result;
+      }
+      function drawQr(host, url) {
+        var grid = letterVaultAffiliateQr.matrix(url);
+        var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("viewBox", "0 0 " + grid.length + " " + grid.length);
+        svg.setAttribute("role", "img");
+        grid.forEach(function (row, y) {
+          row.forEach(function (dark, x) {
+            if (!dark) return;
+            var rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+            rect.setAttribute("x", String(x));
+            rect.setAttribute("y", String(y));
+            rect.setAttribute("width", "1");
+            rect.setAttribute("height", "1");
+            rect.setAttribute("fill", "#2a2826");
+            svg.appendChild(rect);
+          });
+        });
+        host.appendChild(svg);
+      }
+      function downloadQr(url, code) {
+        var grid = letterVaultAffiliateQr.matrix(url);
+        var cell = 10;
+        var quiet = 4;
+        var size = (grid.length + quiet * 2) * cell;
+        var canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        var context = canvas.getContext("2d");
+        if (!context || !canvas.toBlob) {
+          showNotice("QR kod nije preuzet.");
+          return;
+        }
+        context.fillStyle = "#fffdf9";
+        context.fillRect(0, 0, size, size);
+        context.fillStyle = "#2a2826";
+        grid.forEach(function (row, y) {
+          row.forEach(function (dark, x) {
+            if (!dark) return;
+            context.fillRect((x + quiet) * cell, (y + quiet) * cell, cell, cell);
+          });
+        });
+        canvas.toBlob(function (blob) {
+          if (!blob) {
+            showNotice("QR kod nije preuzet.");
+            return;
+          }
+          var objectUrl = URL.createObjectURL(blob);
+          var link = document.createElement("a");
+          link.href = objectUrl;
+          link.download = "letter-vault-ref-" + code + ".png";
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          setTimeout(function () { URL.revokeObjectURL(objectUrl); }, 1000);
+        }, "image/png");
+      }
+      function copyLink(url, button) {
+        function done(ok) {
+          button.textContent = ok ? "Poveznica je kopirana" : "Kopiranje nije uspjelo";
+          setTimeout(function () { button.textContent = "Kopiraj poveznicu"; }, 2000);
+        }
+        function fallback() {
+          var field = document.createElement("textarea");
+          field.value = url;
+          field.setAttribute("readonly", "");
+          field.style.position = "fixed";
+          field.style.left = "-9999px";
+          document.body.appendChild(field);
+          field.select();
+          var ok = false;
+          try { ok = document.execCommand("copy"); } catch (error) { ok = false; }
+          document.body.removeChild(field);
+          done(ok);
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(url).then(function () { done(true); }, fallback);
+          return;
+        }
+        fallback();
+      }
+      function authHeaders() {
+        return {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + document.getElementById("admin-token").value.trim()
+        };
+      }
+      function showNotice(text) {
+        notice.textContent = text;
+      }
+      function cell(text) {
+        var node = document.createElement("td");
+        node.textContent = text;
+        return node;
+      }
+      function renderPartners(partners) {
+        var host = document.getElementById("partners");
+        var now = Date.now();
+        host.textContent = "";
+        paintSummary(partners);
+        if (!partners.length) {
+          host.textContent = "Nema partnera.";
+          return;
+        }
+        var table = document.createElement("table");
+        var head = document.createElement("thead");
+        var headRow = document.createElement("tr");
+        ["Partner", "Status", "Kupnje", "Ostvareno", "Provizije na čekanju", "Spremno", "Isplaćeno", ""].forEach(function (label) {
+          var th = document.createElement("th");
+          th.textContent = label;
+          headRow.appendChild(th);
+        });
+        head.appendChild(headRow);
+        var body = document.createElement("tbody");
+        table.appendChild(head);
+        table.appendChild(body);
+        partners.forEach(function (partner) {
+          if (!/^[a-z0-9]{4,32}$/.test(partner.code || "")) return;
+          var url = referralUrl(partner.code);
+          var commissions = Array.isArray(partner.commissions) ? partner.commissions : [];
+          var sums = partnerSums(commissions, now);
+          var row = document.createElement("tr");
+          var who = document.createElement("td");
+          var strong = document.createElement("strong");
+          strong.textContent = partner.display_name || partner.code;
+          var small = document.createElement("div");
+          small.textContent = partner.code;
+          who.appendChild(strong);
+          who.appendChild(small);
+          row.appendChild(who);
+          row.appendChild(cell(partnerNames[partner.status] || "—"));
+          row.appendChild(cell(String(sums.count)));
+          row.appendChild(cell(euros(sums.valid)));
+          row.appendChild(cell(euros(sums.waiting)));
+          row.appendChild(cell(euros(sums.ready)));
+          row.appendChild(cell(euros(sums.paid)));
+          var actionCell = document.createElement("td");
+          var open = document.createElement("button");
+          open.type = "button";
+          open.className = "secondary";
+          open.textContent = "Detalji";
+          actionCell.appendChild(open);
+          row.appendChild(actionCell);
+          var detailRow = document.createElement("tr");
+          detailRow.hidden = true;
+          var detailCell = document.createElement("td");
+          detailCell.colSpan = 8;
+          detailCell.className = "detail";
+          var grid = document.createElement("div");
+          grid.className = "detail-grid";
+          var info = document.createElement("div");
+          var money = document.createElement("div");
+          if (!commissions.length) {
+            money.textContent = "Nema provizija.";
+          } else {
+            commissions.forEach(function (item) {
+              var line = document.createElement("p");
+              line.textContent = [
+                commissionLabel(item, now),
+                "plaćeno " + euros(item.amount_total_cents),
+                "porez " + euros(item.amount_tax_cents),
+                "osnovica " + euros(item.base_cents),
+                "provizija " + euros(item.commission_cents)
+              ].join(" · ");
+              money.appendChild(line);
+            });
+          }
+          var linkLine = document.createElement("p");
+          linkLine.className = "link";
+          var link = document.createElement("a");
+          link.href = url;
+          link.textContent = url;
+          linkLine.appendChild(link);
+          var actions = document.createElement("div");
+          actions.className = "actions";
+          var copy = document.createElement("button");
+          copy.type = "button";
+          copy.className = "secondary";
+          copy.textContent = "Kopiraj poveznicu";
+          copy.addEventListener("click", function () { copyLink(url, copy); });
+          var save = document.createElement("button");
+          save.type = "button";
+          save.className = "secondary";
+          save.textContent = "Preuzmi QR kod";
+          save.addEventListener("click", function () { downloadQr(url, partner.code); });
+          actions.appendChild(copy);
+          actions.appendChild(save);
+          if (partner.status === "active" || partner.status === "paused" || partner.status === "pending") {
+            var toggle = document.createElement("button");
+            toggle.type = "button";
+            toggle.className = "secondary";
+            var nextStatus = partner.status === "active" ? "paused" : "active";
+            toggle.textContent = nextStatus === "paused" ? "Pauziraj" : "Aktiviraj";
+            toggle.addEventListener("click", function () {
+              toggle.disabled = true;
+              fetch(STAGING_API + "/v1/admin/affiliates/status", {
+                method: "POST",
+                headers: authHeaders(),
+                body: JSON.stringify({ affiliate_id: partner.id, status: nextStatus })
+              }).then(function (response) {
+                return response.json().then(function (body) {
+                  return { status: response.status, body: body };
+                });
+              }).then(function (result) {
+                if (result.status !== 200) {
+                  showNotice("Status nije promijenjen (" + result.status + ").");
+                  toggle.disabled = false;
+                  return;
+                }
+                return loadPartners().then(function () {
+                  showNotice(nextStatus === "paused" ? "Partner je pauziran. Nove preporuke i prijava su zaustavljene. Ranije provizije ostaju." : "Partner je ponovno aktivan.");
+                });
+              }).catch(function () {
+                showNotice("Status nije promijenjen.");
+                toggle.disabled = false;
+              });
+            });
+            actions.appendChild(toggle);
+          }
+          if (partner.status === "active" || partner.status === "paused") {
+            var endPartner = document.createElement("button");
+            endPartner.type = "button";
+            endPartner.className = "secondary";
+            endPartner.textContent = "Prekini suradnju";
+            endPartner.addEventListener("click", function () {
+              endPartner.disabled = true;
+              fetch(STAGING_API + "/v1/admin/affiliates/status", {
+                method: "POST",
+                headers: authHeaders(),
+                body: JSON.stringify({ affiliate_id: partner.id, status: "terminated" })
+              }).then(function () { loadPartners(); });
+            });
+            actions.appendChild(endPartner);
+          }
+          var payable = commissions.filter(function (item) {
+            return item.status === "accrued" || item.status === "payable";
+          });
+          if (payable.length) {
+            var reason = document.createElement("select");
+            [["regular", "Rana isplata, prag 20 €"], ["quarterly", "Tromjesečni obračun"], ["final", "Završni obračun"]].forEach(function (choice) {
+              var option = document.createElement("option");
+              option.value = choice[0];
+              option.textContent = choice[1];
+              reason.appendChild(option);
+            });
+            var details = document.createElement("input");
+            details.type = "checkbox";
+            details.setAttribute("aria-label", "Podaci za isplatu su provjereni izvan aplikacije");
+            var prepare = document.createElement("button");
+            prepare.type = "button";
+            prepare.className = "secondary";
+            prepare.textContent = "Pripremi isplatu";
+            prepare.addEventListener("click", function () {
+              var amount = payable.reduce(function (sum, item) { return sum + Number(item.commission_cents || 0); }, 0);
+              prepare.disabled = true;
+              fetch(STAGING_API + "/v1/admin/affiliates/payouts", {
+                method: "POST",
+                headers: authHeaders(),
+                body: JSON.stringify({
+                  affiliate_id: partner.id,
+                  commission_ids: payable.map(function (item) { return item.id; }),
+                  amount_cents: amount,
+                  reason: reason.value,
+                  details_confirmed: details.checked === true
+                })
+              }).then(function (response) {
+                prepare.disabled = false;
+                showNotice(response.ok ? "Obračun je pripremljen. Bankovna uplata još nije potvrđena." : "Priprema nije uspjela.");
+                if (response.ok) loadPartners();
+              }).catch(function () {
+                prepare.disabled = false;
+                showNotice("Priprema nije uspjela.");
+              });
+            });
+            actions.appendChild(reason);
+            actions.appendChild(details);
+            actions.appendChild(prepare);
+          }
+          var preparedId = "";
+          commissions.forEach(function (item) {
+            if (item.status === "reserved" && item.prepared_payout_id) preparedId = item.prepared_payout_id;
+          });
+          if (preparedId) {
+            var execute = document.createElement("button");
+            execute.type = "button";
+            execute.className = "secondary";
+            execute.textContent = "Potvrdi bankovnu uplatu";
+            execute.addEventListener("click", function () {
+              execute.disabled = true;
+              fetch(STAGING_API + "/v1/admin/affiliates/payouts/execute", {
+                method: "POST",
+                headers: authHeaders(),
+                body: JSON.stringify({ payout_id: preparedId, bank_transfer_confirmed: true })
+              }).then(function (response) {
+                execute.disabled = false;
+                showNotice(response.ok ? "Isplata je označena kao izvršena. Evidentirana je obračunata provizija. Za fizičku osobu potvrđeni su neto bankovna uplata i pripadajući obračun, ne uplata cijele bruto provizije na račun partnera." : "Potvrda nije uspjela.");
+                if (response.ok) loadPartners();
+              }).catch(function () {
+                execute.disabled = false;
+                showNotice("Potvrda nije uspjela.");
+              });
+            });
+            var release = document.createElement("button");
+            release.type = "button";
+            release.className = "secondary";
+            release.textContent = "Odustani od pripreme";
+            release.addEventListener("click", function () {
+              release.disabled = true;
+              fetch(STAGING_API + "/v1/admin/affiliates/payouts/release", {
+                method: "POST",
+                headers: authHeaders(),
+                body: JSON.stringify({ payout_id: preparedId })
+              }).then(function (response) {
+                release.disabled = false;
+                showNotice(response.ok ? "Priprema je opozvana. Uplata nije označena." : "Opoziv nije uspio.");
+                if (response.ok) loadPartners();
+              }).catch(function () {
+                release.disabled = false;
+                showNotice("Opoziv nije uspio.");
+              });
+            });
+            actions.appendChild(execute);
+            actions.appendChild(release);
+          }
+          var meaning = document.createElement("p");
+          meaning.className = "meaning";
+          meaning.textContent = "Pauza zaustavlja nove preporuke i prijavu, a ne briše ranije provizije. Prekid suradnje je konačan. Priprema isplate ne šalje novac. Potvrda bankovne uplate znači da su izvan aplikacije obavljeni neto bankovna uplata i pripadajući obračun. Ne znači da je cijela bruto provizija uplaćena na račun partnera. U aplikaciji ostaje evidentirana obračunata provizija.";
+          info.appendChild(money);
+          info.appendChild(linkLine);
+          info.appendChild(actions);
+          info.appendChild(meaning);
+          var qr = document.createElement("div");
+          qr.className = "qr";
+          drawQr(qr, url);
+          grid.appendChild(info);
+          grid.appendChild(qr);
+          detailCell.appendChild(grid);
+          detailRow.appendChild(detailCell);
+          open.addEventListener("click", function () {
+            detailRow.hidden = !detailRow.hidden;
+            open.textContent = detailRow.hidden ? "Detalji" : "Sakrij";
+          });
+          body.appendChild(row);
+          body.appendChild(detailRow);
+        });
+        host.appendChild(table);
+      }
+      function loadPartners() {
+        return fetch(STAGING_API + "/v1/admin/affiliates", { headers: authHeaders() })
+          .then(function (response) {
+            return response.json().then(function (body) {
+              return { status: response.status, body: body };
+            });
+          })
+          .then(function (result) {
+            if (result.status !== 200 || !result.body || !Array.isArray(result.body.partners)) {
+              showNotice("Pregled nije uspio (" + result.status + ").");
+              return;
+            }
+            showNotice("");
+            renderPartners(result.body.partners);
+          })
+          .catch(function () {
+            showNotice("Pregled nije uspio.");
+          });
+      }
+      document.getElementById("refresh").addEventListener("click", function () {
+        loadPartners();
+      });
+      document.getElementById("create").addEventListener("submit", function (event) {
+        event.preventDefault();
+        var code = document.getElementById("code").value;
+        fetch(STAGING_API + "/v1/admin/affiliates", {
+          method: "POST",
+          headers: authHeaders(),
+          body: JSON.stringify({
+            code: code,
+            display_name: document.getElementById("name").value,
+            contact_email: document.getElementById("email").value,
+            locale: document.getElementById("locale").value === "en" ? "en" : "hr"
+          })
+        }).then(function (response) {
+          return response.json().then(function (body) {
+            return { status: response.status, body: body };
+          });
+        }).then(function (result) {
+          if (result.status !== 201) {
+            showNotice("Partner nije dodan (" + result.status + ").");
+            return;
+          }
+          document.getElementById("email").value = "";
+          return loadPartners().then(function () {
+            if (!notice.textContent) showNotice("Testni partner " + result.body.code + " je dodan.");
+          });
+        }).catch(function () {
+          showNotice("Partner nije dodan.");
+        });
+      });
+    }
   </script>
 </body>
 </html>

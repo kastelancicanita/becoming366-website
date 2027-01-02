@@ -226,6 +226,7 @@ html[lang="hr"] .vault-card h2 {
 .choice-btn .choice-label {
   display: block;
   font-weight: 600;
+  color: var(--charcoal);
 }
 
 #date-choices .choice-label {
@@ -559,6 +560,7 @@ textarea.letter-paper {
   background: var(--cream);
   cursor: pointer;
   font: inherit;
+  color: var(--charcoal);
 }
 
 .choice-btn:focus {

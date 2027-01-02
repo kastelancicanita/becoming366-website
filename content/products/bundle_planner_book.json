@@ -1,0 +1,34 @@
+{
+  "id": "bundle_planner_book",
+  "path": "/shop/bundle_planner_book",
+  "title": "The Planner and the Book",
+  "subtitle": "The why and the how, together. Save €7.",
+  "short_description": "The why and the how, together. Save €7.",
+  "what_it_is": "The Life You Haven't Lived Yet is the book that explains why you keep postponing your own life, and what to do about it. 366 Days of Becoming Her is the planner where you actually do it, one day at a time. Together they cost €39 instead of €46.",
+  "whats_inside": [
+    "The planner: 366 guided days, all formats (A4, US Letter, iPad)",
+    "The book and its workbook (PDF)"
+  ],
+  "who_its_for": "For the woman who wants the whole picture: something to read in the evening and something to open every morning.",
+  "details": "Digital download. All files arrive in one email right after payment.",
+  "faq": [
+    {
+      "q": "Which one should I start with?",
+      "a": "Read the first chapter of the book, then open the planner the next morning."
+    },
+    {
+      "q": "Is it the same content as buying them separately?",
+      "a": "Exactly the same, just €7 cheaper."
+    }
+  ],
+  "card_image": "/images/shop/bundle_planner_book/01.webp",
+  "card_image_alt": "The Planner + The Book",
+  "card_label": "Save €7",
+  "images": [
+    { "src": "/images/shop/bundle_planner_book/01.webp", "alt": "The Planner + The Book" }
+  ],
+  "price_eur": 39,
+  "compare_at_eur": 46,
+  "show_bundle_offer": false,
+  "sort_order": 20
+}

@@ -760,6 +760,16 @@ a {
   color: var(--charcoal-soft);
 }
 
+.post-content a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.post-content a:hover {
+  opacity: 0.75;
+}
+
 .post-content ul {
   margin: 0 0 20px 24px;
   color: var(--charcoal-soft);
@@ -1673,16 +1683,42 @@ a {
   border-top: 1px solid var(--line);
 }
 
-.journal-editorial-meta {
+.journal-tags {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 12px;
+  gap: 8px;
+  margin: 0 0 12px;
 }
 
-.journal-editorial-meta .journal-editorial-cat {
+.journal-tag,
+.journal-tag.journal-editorial-cat {
+  display: inline-block;
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+  border: 1px solid rgba(120, 150, 159, 0.35);
+  padding: 3px 8px;
+  border-radius: 2px;
+  line-height: 1.3;
   margin-bottom: 0;
+}
+
+.journal-section {
+  margin-bottom: 56px;
+}
+
+.journal-section:last-child {
+  margin-bottom: 0;
+}
+
+.journal-section-title {
+  font-family: var(--font-serif);
+  font-size: clamp(1.5rem, 3vw, 1.875rem);
+  font-weight: 500;
+  text-align: center;
+  margin-bottom: 8px;
 }
 
 .journal-editorial-cat {
@@ -1692,20 +1728,6 @@ a {
   text-transform: uppercase;
   color: var(--accent);
   margin-bottom: 12px;
-}
-
-.journal-new-badge {
-  display: inline-block;
-  font-family: var(--font-sans);
-  font-size: 0.625rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--accent);
-  border: 1px solid rgba(120, 150, 159, 0.45);
-  padding: 2px 7px;
-  border-radius: 2px;
-  line-height: 1.3;
 }
 
 .journal-editorial-title {
@@ -2143,6 +2165,31 @@ body.newsletter-popup-open {
 
 .journal-list-item:first-child {
   border-top: 1px solid var(--line);
+}
+
+.journal-series-card {
+  max-width: 720px;
+  margin: 0 auto 48px;
+  padding: 32px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.journal-empty {
+  max-width: 720px;
+  margin: 0 auto;
+  text-align: center;
+  color: var(--charcoal-soft);
+  font-weight: 300;
+}
+
+.journal-series-nav {
+  max-width: 680px;
+  margin: 0 auto;
+  padding-bottom: 16px;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
 }
 
 /* Shop page */

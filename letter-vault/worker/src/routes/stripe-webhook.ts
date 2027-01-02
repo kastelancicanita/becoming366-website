@@ -16,7 +16,13 @@ import {
   verifyStripeWebhookEvent,
 } from "../lib/stripe-webhook-verify";
 import { createSupabaseAffiliateStore, type AffiliateStore } from "../db/affiliates";
+import { commissionAmountTaxCents } from "../lib/affiliate-commission";
 import { affiliatePilotEnabled } from "../lib/affiliate-pilot";
+import { BOOK_PRODUCT_ID } from "../lib/book-product";
+import { fulfillBookPurchase, type BookEmailSender } from "../lib/book-purchase";
+import { fulfillShopPurchase } from "../lib/shop-purchase";
+import type { ShopCatalogStore } from "../lib/shop-catalog";
+import { shopStoreFromEnv } from "./shop-checkout";
 import type Stripe from "stripe";
 
 const PAID_EVENT_TYPES = new Set([
@@ -35,6 +41,8 @@ export type StripeWebhookDependencies = {
   affiliateStore?: AffiliateStore;
   /** Marks the webhook event fulfilled only after a required commission write. */
   markEventFulfilled?: (eventId: string) => Promise<void>;
+  sendBookEmail?: BookEmailSender;
+  shopStore?: ShopCatalogStore;
 };
 
 function configuredSecret(value: string | undefined): string | null {
@@ -157,6 +165,34 @@ export async function handleStripeWebhook(
     return jsonResponse({ error: "stripe_environment_mismatch" }, 400);
   }
 
+  const shopProductId = session.metadata_product?.trim() ?? "";
+  if (shopProductId) {
+    const store = shopStoreFromEnv(env, deps.shopStore ?? overrides?.shopStore);
+    if (store) {
+      try {
+        const product = await store.getProduct(shopProductId);
+        if (product) {
+          return fulfillShopPurchase(env, request, session, event.type, store, deps.sendBookEmail);
+        }
+      } catch {
+        if (shopProductId !== BOOK_PRODUCT_ID) {
+          return jsonResponse({ error: "shop_catalog_unavailable" }, 503);
+        }
+      }
+    }
+    if (shopProductId === BOOK_PRODUCT_ID) {
+      return fulfillBookPurchase(
+        env,
+        request,
+        session,
+        event.type,
+        deps.sendBookEmail,
+        shopStoreFromEnv(env, deps.shopStore ?? overrides?.shopStore) ?? undefined,
+      );
+    }
+    return jsonResponse({ error: "shop_product_unknown" }, 400);
+  }
+
   const priceCatalog = stripePriceCatalogForEnvironment(env, environment);
   if (!priceCatalog.ok) {
     return jsonResponse({ error: "stripe_webhook_not_configured" }, 503);
@@ -217,9 +253,13 @@ export async function handleStripeWebhook(
           purchaseId,
           paymentIntentId: session.payment_intent_id ?? null,
           amountTotalCents: session.amount_total,
-          amountTaxCents: session.amount_tax ?? null,
+          amountTaxCents: commissionAmountTaxCents({
+            amountTaxCents: session.amount_tax,
+            taxCalculationComplete: session.tax_calculation_complete === true,
+          }),
+          customerEmail: purchaserEmail(session),
         });
-        if (recorded !== "inserted" && recorded !== "duplicate") {
+        if (recorded !== "inserted" && recorded !== "duplicate" && recorded !== "self") {
           return jsonResponse({ error: "affiliate_commission_unrecorded" }, 500);
         }
       } catch {
@@ -263,8 +303,9 @@ function affiliateAdjustment(
   };
   const paymentIntentId = paymentIntentIdentifier(object?.payment_intent);
   if (!paymentIntentId) return null;
-  if (event.type === "charge.refunded" || event.type === "refund.created") {
-    const cents = event.type === "charge.refunded" ? object.amount_refunded : object.amount;
+  if (event.type === "refund.created") return null;
+  if (event.type === "charge.refunded") {
+    const cents = object.amount_refunded;
     if (typeof cents !== "number" || cents <= 0) return null;
     return { kind: "refund", paymentIntentId, refundCents: cents };
   }

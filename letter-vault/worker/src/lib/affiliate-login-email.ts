@@ -8,7 +8,11 @@ export type AffiliateLoginSend = (
   input: { to: string; subject: string; html: string; text: string },
 ) => Promise<ResendSendResult>;
 
-export function buildAffiliateLoginUrl(uiBaseUrl: string | undefined, token: string): string | null {
+export function buildAffiliateLoginUrl(
+  uiBaseUrl: string | undefined,
+  token: string,
+  locale: "en" | "hr" = "hr",
+): string | null {
   const raw = (uiBaseUrl ?? "").trim();
   if (!raw || token.trim() === "") return null;
   let parsed: URL;
@@ -20,6 +24,7 @@ export function buildAffiliateLoginUrl(uiBaseUrl: string | undefined, token: str
   if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
   const page = new URL(`${letterVaultPublicBaseUrl(raw)}/affiliate/`);
   page.searchParams.set("token", token.trim());
+  page.searchParams.set("lang", locale === "en" ? "en" : "hr");
   return page.toString();
 }
 
@@ -67,7 +72,7 @@ export async function deliverAffiliateLoginLink(
   input: { to: string; locale: "en" | "hr"; token: string },
   send: AffiliateLoginSend = sendViaResend,
 ): Promise<{ ok: boolean }> {
-  const loginUrl = buildAffiliateLoginUrl(env.LETTER_VAULT_UI_BASE_URL, input.token);
+  const loginUrl = buildAffiliateLoginUrl(env.LETTER_VAULT_UI_BASE_URL, input.token, input.locale);
   if (!loginUrl) return { ok: false };
   const message = buildAffiliateLoginMessage({ locale: input.locale, loginUrl });
   const result = await send(env, { to: input.to, ...message });

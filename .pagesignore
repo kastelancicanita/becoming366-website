@@ -6,5 +6,7 @@ letter-vault/backups/
 letter-vault/worker/
 letter-vault/migrations/
 letter-vault/scripts/
+letter-vault/private/
 _deploy8bc/
 images/home/hero-mind-soul-master.png
+journal-unpublished/

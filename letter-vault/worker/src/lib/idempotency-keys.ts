@@ -41,6 +41,13 @@ export function welcomeEmailIdempotencyKey(
     }
     return `${WELCOME_PREFIX}${src}-${externalOrderRef}`;
   }
+  if (src === "gift") {
+    const ref = externalOrderRef.trim();
+    if (!ref || !/^GIFT-[a-z0-9][a-z0-9_-]{0,62}$/i.test(ref)) {
+      throw new Error("gift_order_ref_invalid_for_welcome_idempotency");
+    }
+    return `${WELCOME_PREFIX}${src}-${ref}`;
+  }
   throw new Error("welcome_source_not_supported");
 }
 

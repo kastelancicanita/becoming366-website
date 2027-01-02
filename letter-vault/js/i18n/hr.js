@@ -136,6 +136,16 @@
     "Checkout is not available from this page.": "Plaćanje s ove stranice nije dostupno.",
     "We couldn't open checkout. Please try again.":
       "Nismo mogli otvoriti plaćanje. Pokušaj ponovno.",
+    "Payment confirmed · The Letter Vault": "Plaćanje je potvrđeno · The Letter Vault",
+    "Payment confirmed": "Plaćanje je potvrđeno",
+    "Thank you. Stripe is confirming your payment.": "Hvala. Stripe potvrđuje tvoje plaćanje.",
+    "Your Letter Vault access code will arrive by email at the address you used at checkout, after the payment is confirmed. This page does not open your Vault and does not show an access code.":
+      "Pristupni kod za The Letter Vault stići će e-mailom na adresu koju si koristio pri plaćanju, nakon što plaćanje bude potvrđeno. Ova stranica ne otvara Vault i ne prikazuje pristupni kod.",
+    "Return to The Letter Vault": "Povratak na The Letter Vault",
+    "Checkout cancelled · The Letter Vault": "Plaćanje je otkazano · The Letter Vault",
+    "Checkout cancelled": "Plaćanje je otkazano",
+    "No purchase was made. You can return to The Letter Vault whenever you are ready.":
+      "Kupnja nije obavljena. Možeš se vratiti na The Letter Vault kad budeš spreman.",
 
     /* —— Sample letter (demo only; user letters never translated) —— */
     "Dear Emma,": "Draga Emma,",

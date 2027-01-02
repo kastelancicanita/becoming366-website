@@ -18,9 +18,17 @@ export async function sendViaResend(
     html: string;
     text: string;
     replyTo?: string;
+    /** Shop download mail only. Every other caller keeps The Letter Vault sender. */
+    from?: string;
+    /**
+     * Shop download mail only. Uses RESEND_SHOP_API_KEY when that secret is set.
+     * A missing or blank shop key falls back to RESEND_API_KEY.
+     */
+    shop?: boolean;
   },
 ): Promise<ResendSendResult> {
-  const apiKey = env.RESEND_API_KEY;
+  const shopKey = input.shop ? env.RESEND_SHOP_API_KEY?.trim() : "";
+  const apiKey = shopKey || env.RESEND_API_KEY;
   if (!apiKey) {
     return {
       ok: false,
@@ -37,7 +45,7 @@ export async function sendViaResend(
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      from: VAULT_SENDER,
+      from: input.from ?? VAULT_SENDER,
       to: [input.to],
       ...(input.replyTo ? { reply_to: [input.replyTo] } : {}),
       subject: input.subject,
