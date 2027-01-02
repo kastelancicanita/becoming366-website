@@ -2167,6 +2167,31 @@ body.newsletter-popup-open {
   border-top: 1px solid var(--line);
 }
 
+.journal-series-card {
+  max-width: 720px;
+  margin: 0 auto 48px;
+  padding: 32px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.journal-empty {
+  max-width: 720px;
+  margin: 0 auto;
+  text-align: center;
+  color: var(--charcoal-soft);
+  font-weight: 300;
+}
+
+.journal-series-nav {
+  max-width: 680px;
+  margin: 0 auto;
+  padding-bottom: 16px;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
 /* Shop page */
 .shop-featured {
   display: grid;
