@@ -141,10 +141,12 @@ function seriesLabel(article) {
 
 function listingLabels(article) {
   const labels = [];
-  if (article.section) labels.push(article.section);
-  else labels.push(...article.tags);
   const series = seriesLabel(article);
-  if (series) labels.unshift(series);
+  if (series) labels.push(series);
+  if (article.section) labels.push(article.section);
+  for (const tag of article.tags) {
+    if (tag && tag !== article.section && !labels.includes(tag)) labels.push(tag);
+  }
   return labels;
 }
 
@@ -298,9 +300,7 @@ function renderLibrary(articles, { active, prefix, sectionName, includeSeriesCar
   const filtered = sectionName
     ? articles.filter((article) => article.section === sectionName)
     : articles;
-  const emptyMessage = sectionName
-    ? "No articles in this section yet."
-    : "No Journal articles yet.";
+  const emptyMessage = sectionName ? "Coming soon" : "No Journal articles yet.";
   const seriesCard =
     includeSeriesCard && (!sectionName || sectionName === "Personal Essays")
       ? renderSeriesCard(articles, prefix)
@@ -550,9 +550,7 @@ function renderArticleLabels(article) {
     parts.push(
       `      <p class="journal-tags"><span class="journal-tag journal-editorial-cat">${escapeHtml(article.section)}</span></p>`,
     );
-    const extraTags = article.tags.filter(
-      (tag) => tag !== article.section && tag !== "Becoming Her",
-    );
+    const extraTags = article.tags.filter((tag) => tag !== article.section);
     if (extraTags.length) parts.push(`      ${renderTags(extraTags)}`);
   } else if (article.tags.length) {
     parts.push(`      ${renderTags(article.tags)}`);
